@@ -6,7 +6,6 @@ tool paths, project settings, and environment variable management.
 
 import os
 import re
-from importlib.metadata import version as meta_version
 from pathlib import Path
 from shutil import which
 from typing import ClassVar, Self, cast
@@ -296,11 +295,6 @@ class FABulousSettings(GlobalSettings):
     proj_version_created: Version = Version("0.0.1")
     # None when the project sets no FAB_PROJ_VERSION, which no 2.x project lacks.
     proj_version: Version | None = None
-    version: Version = Field(
-        default=Version(meta_version("FABulous-FPGA")),
-        deprecated=True,
-        description="Deprecated, use proj_version instead",
-    )
     max_worker: int = Field(
         default=2,
         ge=0,
@@ -340,7 +334,7 @@ class FABulousSettings(GlobalSettings):
         """
         return self._env_files
 
-    @field_validator("proj_version", "proj_version_created", "version", mode="before")
+    @field_validator("proj_version", "proj_version_created", mode="before")
     @classmethod
     def parse_version_str(cls, value: str | Version) -> Version:
         """Parse version from string or Version object."""
