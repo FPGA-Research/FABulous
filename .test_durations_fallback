@@ -2256,8 +2256,6 @@
   "tests/repl_test/test_cli.py::test_run_loads_fabric_from_any_directory[inside-project]": 4.81470528199992,
   "tests/repl_test/test_cli.py::test_run_loads_fabric_from_any_directory[outside-project]": 4.788223906999917,
   "tests/repl_test/test_cli.py::test_run_simulation": 4.641585167999949,
-  "tests/repl_test/test_cli.py::test_run_simulation_makefile_fallback": 10.101671551000038,
-  "tests/repl_test/test_cli.py::test_run_simulation_no_taskfile_no_makefile": 4.722471807999909,
   "tests/repl_test/test_cli.py::test_run_simulation_with_design_flag": 4.993300150999971,
   "tests/repl_test/test_cli.py::test_run_simulation_with_extra_flags": 4.784728599999994,
   "tests/repl_test/test_cli.py::test_run_simulation_with_extra_nvc_flag": 4.629495119999945,
