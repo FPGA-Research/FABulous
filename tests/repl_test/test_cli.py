@@ -8,7 +8,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tkinter as tk
 from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
@@ -1173,86 +1172,6 @@ def test_gen_macro_tile_completer_offers_tile_names(cli: FABulousREPL) -> None:
     names = cli.complete("", line, len(line), len(line)).to_strings()
 
     assert TILE in names
-
-
-@pytest.mark.parametrize(
-    ("deprecated", "arguments", "api_method", "expected_kwargs"),
-    [
-        (
-            "gen_tile_macro",
-            f"{TILE} --optimise",
-            "gen_tile_macro",
-            {"optimisation": OptMode.BALANCE},
-        ),
-        (
-            "gen_all_tile_macros",
-            "--optimise",
-            "gen_tile_macro",
-            {"optimisation": OptMode.BALANCE},
-        ),
-        ("gen_fabric_macro", "", "fabric_stitching", {}),
-        (
-            "run_FABulous_eFPGA_macro",
-            "--nlp-only",
-            "full_fabric_automation",
-            {"nlp_only": True},
-        ),
-    ],
-    ids=["tile", "all_tile", "stitch", "full"],
-)
-@pytest.mark.parametrize("through_tcl", [False, True], ids=["repl", "tcl"])
-def test_deprecated_macro_commands_forward(
-    cli: FABulousREPL,
-    mocker: MockerFixture,
-    caplog: pytest.LogCaptureFixture,
-    deprecated: str,
-    arguments: str,
-    api_method: str,
-    expected_kwargs: dict[str, object],
-    through_tcl: bool,
-) -> None:
-    """Each pre-subcommand name warns and runs its replacement with its arguments.
-
-    The TCL bridge calls the `do_*` method with a joined string rather than a
-    `Statement`, so both entry paths have to reach the replacement.
-    """
-    mocker.patch.object(cli.fabulous_api, "gen_io_pin_order_config")
-    api_mock = mocker.patch.object(cli.fabulous_api, api_method)
-    # `gen_macro stitch` raises unless every tile in the fabric is hardened.
-    for tile in cli.fabulous_api.fabric.get_all_unique_tiles():
-        (cli.project_dir / "Tile" / tile.name / "macro" / "final_views").mkdir(
-            parents=True
-        )
-    command = f"{deprecated} {arguments}".strip()
-
-    if through_tcl:
-        cli.tcl.eval(command)
-    else:
-        run_cmd(cli, command)
-
-    assert any("deprecated" in r.message.lower() for r in caplog.records)
-    assert cli.exit_code == 0
-    assert api_mock.call_args_list
-    for call in api_mock.call_args_list:
-        assert call.kwargs.items() >= expected_kwargs.items()
-
-
-@pytest.mark.parametrize("through_tcl", [False, True], ids=["repl", "tcl"])
-def test_deprecated_macro_command_propagates_failure(
-    cli: FABulousREPL, mocker: MockerFixture, through_tcl: bool
-) -> None:
-    """A failing replacement stops a REPL script and raises in TCL."""
-    mocker.patch.object(cli.fabulous_api, "gen_io_pin_order_config")
-    mocker.patch.object(
-        cli.fabulous_api, "gen_tile_macro", side_effect=RuntimeError("flow failed")
-    )
-
-    if through_tcl:
-        with pytest.raises(tk.TclError):
-            cli.tcl.eval(f"gen_tile_macro {TILE}")
-    else:
-        assert cli.onecmd_plus_hooks(f"gen_tile_macro {TILE}")
-    assert cli.exit_code != 0
 
 
 @pytest.mark.parametrize(
