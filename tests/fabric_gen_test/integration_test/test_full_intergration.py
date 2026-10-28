@@ -26,7 +26,7 @@ def test_compile_and_simulate_demo(
         str(lang), force=False, interactive=False, verbose=False, debug=True
     )
     run_cmd(cli, "load_fabric")
-    run_cmd(cli, "run_FABulous_fabric")
+    run_cmd(cli, "run_fab")
     design = project_dir / "user_design" / f"sequential_16bit_en{_DESIGN_SUFFIX[lang]}"
 
     run_cmd(cli, f"compile_design {design}")

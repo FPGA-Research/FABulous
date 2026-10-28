@@ -367,19 +367,6 @@ class FabricGenCommandSet(ReplCommandSet):
         if success:
             logger.info("FABulous fabric flow complete")
 
-    def do_run_FABulous_fabric(self, *_ignored: str) -> None:  # noqa: N802
-        """Generate the fabric based on the CSV file.
-
-        deprecated: Use ``run_fab`` instead.
-        """
-        repl = self._cmd
-        logger.warning(
-            "The 'run_FABulous_fabric' command is deprecated. Use 'run_fab' instead."
-        )
-        repl.onecmd_plus_hooks("run_fab")
-        if repl.exit_code != 0:
-            raise CommandError("FABulous fabric flow failed")
-
     @with_category(CMD_FABRIC_FLOW)
     @with_annotated
     def do_gen_routing_model(

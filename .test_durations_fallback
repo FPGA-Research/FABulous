@@ -2263,7 +2263,6 @@
   "tests/repl_test/test_cli.py::test_run_fab": 4.781277424999985,
   "tests/repl_test/test_cli.py::test_run_fab_sv_extension": 4.675568379999959,
   "tests/repl_test/test_cli.py::test_run_fabulous_bitstream_deprecated": 4.706657328000006,
-  "tests/repl_test/test_cli.py::test_run_fabulous_fabric_deprecated": 4.671094638999989,
   "tests/repl_test/test_cli.py::test_run_initial_fabric_load[broken-fabric]": 0.11127179799996156,
   "tests/repl_test/test_cli.py::test_run_initial_fabric_load[renamed-fabric]": 2.4177765720000366,
   "tests/repl_test/test_cli.py::test_run_loads_fabric_from_any_directory[inside-project]": 4.81470528199992,
