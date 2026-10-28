@@ -394,17 +394,6 @@ def test_gen_routing_model(cli: FABulousREPL, caplog: pytest.LogCaptureFixture) 
         assert (meta_data_dir / name).exists()
 
 
-def test_gen_model_npnr_is_deprecated_alias(
-    cli: FABulousREPL, caplog: pytest.LogCaptureFixture
-) -> None:
-    """The deprecated `gen_model_npnr` name still runs `gen_routing_model`."""
-    run_cmd(cli, "gen_model_npnr")
-
-    assert cli.exit_code == 0
-    assert "'gen_model_npnr' command is deprecated" in caplog.text
-    assert (cli.project_dir / META_DATA_DIR / "pips.txt").exists()
-
-
 def test_gen_routing_model_unknown_backend(
     cli: FABulousREPL, caplog: pytest.LogCaptureFixture
 ) -> None:

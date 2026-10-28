@@ -2244,7 +2244,6 @@
   "tests/repl_test/test_cli.py::test_gen_macro_tile_completer_offers_tile_names": 2.3068741300000113,
   "tests/repl_test/test_cli.py::test_gen_macro_tile_with_io_pin_config_skips_generation": 2.4866324139999847,
   "tests/repl_test/test_cli.py::test_gen_macro_tile_without_io_pin_config_generates_for_tile": 2.4954568890000246,
-  "tests/repl_test/test_cli.py::test_gen_model_npnr_is_deprecated_alias": 2.9311788819999833,
   "tests/repl_test/test_cli.py::test_gen_routing_model": 2.7377723410000385,
   "tests/repl_test/test_cli.py::test_gen_routing_model_unknown_backend": 2.732881712000051,
   "tests/repl_test/test_cli.py::test_gen_switch_matrix": 2.497535826999979,
