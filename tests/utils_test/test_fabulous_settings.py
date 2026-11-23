@@ -250,6 +250,13 @@ class TestFABulousSettings:
 class TestFieldValidators:
     """Test cases for field validators in FABulousSettings."""
 
+    def test_parse_oss_cad_suite_path_rejects_a_missing_directory(
+        self, tmp_path: Path
+    ) -> None:
+        """Test parse_oss_cad_suite_path raises for a path that is not a directory."""
+        with pytest.raises(ValueError, match="is not a directory"):
+            FABulousSettings.parse_oss_cad_suite_path(tmp_path / "missing")
+
     def test_parse_version_str_with_string(self) -> None:
         """Test parse_version validator with string input."""
         result = FABulousSettings.parse_version_str("3.4.5")
@@ -840,6 +847,8 @@ class TestContextMethods:
         global_env.touch()
         set_key(global_env, "FAB_YOSYS_PATH", str(tmp_path / "yosys"))
         set_key(global_env, "FAB_OSS_CAD_SUITE", str(tmp_path / "oss-cad-suite"))
+        (tmp_path / "oss-cad-suite").mkdir()
+        monkeypatch.setenv("PATH", os.environ["PATH"])
         (tmp_path / "yosys").touch()
 
         project_env = project / ".FABulous" / ".env"
