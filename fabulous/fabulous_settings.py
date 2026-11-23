@@ -247,25 +247,17 @@ class FABulousSettings(BaseSettings):
         if value is None:
             return None
 
-        ocs_path = None
-        if isinstance(value, str):
-            ocs_path = Path(value).absolute()
-        elif isinstance(value, Path):
-            ocs_path = value.absolute()
-
-        if ocs_path.is_dir():
-            if (ocs_path / "bin").is_dir():
-                ocs_path = ocs_path / "bin"
-            logger.info(f"Using oss-cad-suite path: {ocs_path}")
-
-            # Add the oss-cad-suite bin folder to PATH
-            os.environ["PATH"] += os.pathsep + ocs_path.as_posix()
-            return ocs_path
-
-        logger.warning(
-            f"Could not find oss-cad-suite path{ocs_path}, ignoring setting."
-        )
-        return None
+        ocs_path = Path(value).absolute()
+        if not ocs_path.is_dir():
+            raise ValueError(
+                f"oss-cad-suite path {ocs_path} is not a directory. Point "
+                "FAB_OSS_CAD_SUITE at the oss-cad-suite install or unset it."
+            )
+        if (ocs_path / "bin").is_dir():
+            ocs_path = ocs_path / "bin"
+        logger.info(f"Using oss-cad-suite path: {ocs_path}")
+        os.environ["PATH"] += os.pathsep + ocs_path.as_posix()
+        return ocs_path
 
     @field_validator("proj_version", "proj_version_created", "version", mode="before")
     @classmethod
