@@ -70,8 +70,8 @@ def test_run_loads_fabric_from_any_directory(
 ) -> None:
     """The project's `yosys/` folder must not replace the Yosys tool.
 
-    `run` exits 0 when `load_fabric` fails, and a warm `cache_yosys_synthesis` never
-    executes the tool, so neither the exit code nor the log alone shows the failure.
+    A warm `cache_yosys_synthesis` never executes the tool, so the resolved path is
+    checked as well as the exit code.
     """
     if use_cwd:
         monkeypatch.chdir(project)
