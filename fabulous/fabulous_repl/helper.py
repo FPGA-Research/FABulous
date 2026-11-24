@@ -885,117 +885,68 @@ class CommandPipeline:
         return self.final_exit_code
 
 
-def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> bool:
-    """Clone or update a GitHub repository.
+def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> None:
+    """Clone `repo_url` at `branch` into `target_dir`, or pull an existing clone.
 
-    Parameters
-    ----------
-    repo_url : str
-        GitHub repository URL (e.g., "https://github.com/user/repo.git")
-    target_dir : Path
-        Local directory to clone/download to
-    branch : str
-        Git branch to checkout (default: "main")
-
-    Returns
-    -------
-    bool
-        True if successful, False otherwise
-
-    Raises
-    ------
-    FileNotFoundError
-        If git application not found in PATH
+    Raises `FileNotFoundError` without git, `FileExistsError` when `target_dir` is
+    not a git repository, and `RuntimeError` when `git pull` or `git clone` fails.
     """
     if shutil.which("git") is None:
         raise FileNotFoundError("Application git not found in PATH")
 
-    try:
-        logger.info(f"Cloning repo {repo_url} (branch: {branch}) into {target_dir}")
+    logger.info(f"Cloning repo {repo_url} (branch: {branch}) into {target_dir}")
 
-        if target_dir.exists():
-            # If directory exists, try to update it
-            if (target_dir / ".git").exists():
-                logger.info("Updating existing repository...")
-                result = subprocess.run(
-                    ["git", "pull", "origin", branch],
-                    cwd=target_dir,
-                    capture_output=True,
-                    text=True,
-                    timeout=60,
-                )
-                if result.returncode != 0:
-                    logger.warning(f"Git pull failed: {result.stderr}")
-                    logger.info("Attempting fresh clone...")
-                    shutil.rmtree(target_dir)
-                else:
-                    logger.info("✓ Repository updated successfully")
-                    return True
-            else:
-                logger.error(
-                    f"Target directory {target_dir} exists but is not a git repository."
-                    " Please remove or specify a different directory.",
-                )
-                return False
-
-        if not target_dir.exists():
-            # Fresh clone
-            logger.info("Cloning repository...")
-            target_dir.parent.mkdir(parents=True, exist_ok=True)
-
-            result = subprocess.run(
-                [
-                    "git",
-                    "clone",
-                    "--branch",
-                    branch,
-                    "--depth",
-                    "1",
-                    repo_url,
-                    str(target_dir),
-                ],
-                capture_output=True,
-                text=True,
-                timeout=120,
+    if target_dir.exists():
+        if not (target_dir / ".git").exists():
+            raise FileExistsError(
+                f"Target directory {target_dir} exists but is not a git repository. "
+                "Remove it or choose a different directory."
             )
+        logger.info("Updating existing repository...")
+        result = subprocess.run(
+            ["git", "pull", "origin", branch],
+            cwd=target_dir,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(
+                f"git pull in {target_dir} failed: {result.stderr}. "
+                "Resolve the repository state or remove the directory to re-clone."
+            )
+        logger.info("✓ Repository updated successfully")
+        return
 
-            if result.returncode != 0:
-                logger.error(f"Failed to clone repository: {result.stderr}")
-                return False
-
-            logger.info("✓ Repository cloned successfully")
-            return True
-
-    except subprocess.TimeoutExpired:
-        logger.error("Git operation timed out")
-        return False
-    except Exception as e:  # noqa: BLE001
-        logger.error(f"Failed to download reference projects: {e}")
-        return False
-
-    return False
+    logger.info("Cloning repository...")
+    target_dir.parent.mkdir(parents=True, exist_ok=True)
+    result = subprocess.run(
+        [
+            "git",
+            "clone",
+            "--branch",
+            branch,
+            "--depth",
+            "1",
+            repo_url,
+            str(target_dir),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"git clone of {repo_url} failed: {result.stderr}")
+    logger.info("✓ Repository cloned successfully")
 
 
 def install_fabulator(install_dir: Path) -> Path:
-    """Install FABulator and set FABULATOR_ROOT environment variable.
+    """Clone FABulator into `install_dir` and set `FAB_FABULATOR_ROOT` globally.
 
-    Clones FABulator into the specified directory by downloading the latest release
-    and sets the FAB_FABULATOR_ROOT environment variable in the global .env file.
-
-    Parameters
-    ----------
-    install_dir : Path
-        The directory where FABulator will be installed.
-
-    Returns
-    -------
-    Path
-        The absolute path of the FABulator installation.
-
-    Raises
-    ------
-    RuntimeError
-        If the installation fails.
+    Return the absolute installation path. A failed clone raises from
+    `clone_git_repo`.
     """
     fabulator_dir = (install_dir / "FABulator").absolute()
     repo_url = "https://github.com/FPGA-Research/FABulator.git"
@@ -1007,8 +958,7 @@ def install_fabulator(install_dir: Path) -> Path:
     logger.info(f"Installing FABulator in {fabulator_dir}")
 
     # TODO: Update branch to main, when new release available
-    if not clone_git_repo(repo_url, fabulator_dir, "develop"):
-        raise RuntimeError("Failed to install FABulator. Please install manually.")
+    clone_git_repo(repo_url, fabulator_dir, "develop")
 
     if shutil.which("mvn") is None:
         logger.warning(
