@@ -21,3 +21,11 @@ tile_logical_height_variable = Variable(
     "supertile.",
     default=1,
 )
+
+ignore_default_die_area_variable = Variable(
+    "FABULOUS_IGNORE_DEFAULT_DIE_AREA",
+    bool,
+    "When true, discards the provided DIE_AREA and sizes the tile from "
+    "scratch instead of using it as the optimisation starting area.",
+    default=False,
+)

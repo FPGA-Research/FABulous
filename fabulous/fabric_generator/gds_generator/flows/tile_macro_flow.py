@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Self, cast
 
 from librelane.config.config import Config
-from librelane.config.variable import Variable
 from librelane.flows.classic import Classic
 from librelane.flows.flow import FlowException
 from librelane.flows.sequential import SequentialFlow
@@ -28,18 +27,13 @@ from fabulous.fabric_generator.gds_generator.helper import (
     round_die_area,
 )
 from fabulous.fabric_generator.gds_generator.registry import register_flow
+from fabulous.fabric_generator.gds_generator.steps.common_variables import (
+    ignore_default_die_area_variable,
+)
 from fabulous.fabric_generator.gds_generator.steps.tile_area_opt import OptMode
 from fabulous.fabulous_settings import get_context
 
-configs = Classic.config_vars + [
-    Variable(
-        "FABULOUS_IGNORE_DEFAULT_DIE_AREA",
-        bool,
-        "When true, discards the provided DIE_AREA and sizes the tile from "
-        "scratch instead of using it as the optimisation starting area.",
-        default=False,
-    ),
-]
+configs = Classic.config_vars + [ignore_default_die_area_variable]
 
 
 class FABulousTileMacroFlow(SequentialFlow):

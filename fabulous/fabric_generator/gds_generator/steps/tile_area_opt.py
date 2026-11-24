@@ -23,6 +23,7 @@ from fabulous.fabric_generator.gds_generator.helper import (
 from fabulous.fabric_generator.gds_generator.registry import register_step
 from fabulous.fabric_generator.gds_generator.steps.add_buffer import AddBuffers
 from fabulous.fabric_generator.gds_generator.steps.common_variables import (
+    ignore_default_die_area_variable,
     tile_logical_height_variable,
     tile_logical_width_variable,
 )
@@ -113,6 +114,7 @@ var = [
     ),
     tile_logical_width_variable,
     tile_logical_height_variable,
+    ignore_default_die_area_variable,
     Variable(
         "FABULOUS_BASE_OPTIMISATION_ITERATION_START",
         int,
@@ -595,12 +597,10 @@ class TileAreaOptimisation(WhileStep):
         current_w = Decimal(die_area[2]) if die_area else Decimal(0)
         current_h = Decimal(die_area[3]) if die_area else Decimal(0)
 
-        # A user DIE_AREA reaches this step whenever FABULOUS_IGNORE_DEFAULT_DIE_AREA
-        # is False.
         user_fixed = (
             die_area is not None
             and self._is_directional()
-            and not self.config.get("FABULOUS_IGNORE_DEFAULT_DIE_AREA", False)
+            and not self.config["FABULOUS_IGNORE_DEFAULT_DIE_AREA"]
         )
 
         if instance_area > 0 and (pin_w > 0 and pin_h > 0 or user_fixed):

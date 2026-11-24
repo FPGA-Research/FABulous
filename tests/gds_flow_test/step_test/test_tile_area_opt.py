@@ -331,6 +331,49 @@ class TestRunUserFixedSmartInit:
 
         assert step.config["DIE_AREA"][3] == Decimal(100)
 
+    @pytest.mark.parametrize(
+        ("ignore_default_die_area", "expected_size"),
+        [
+            pytest.param(
+                False, (Decimal(250), Decimal(20)), id="user_die_area_locks_height"
+            ),
+            pytest.param(
+                True, (Decimal(125), Decimal(40)), id="ignored_die_area_uses_pin_floor"
+            ),
+        ],
+    )
+    def test_ignore_default_die_area_reaches_step(
+        self,
+        mocker: MockerFixture,
+        mock_config: Config,
+        mock_state: State,
+        ignore_default_die_area: bool,
+        expected_size: tuple[Decimal, Decimal],
+    ) -> None:
+        mocker.patch(
+            "fabulous.fabric_generator.gds_generator.steps.tile_area_opt.get_pitch",
+            return_value=(Decimal("0.5"), Decimal("0.5")),
+        )
+        mocker.patch(
+            "fabulous.fabric_generator.gds_generator.steps.tile_area_opt.WhileStep.run",
+            return_value=({}, {}),
+        )
+        cfg = mock_config.copy(
+            FABULOUS_OPT_MODE=OptMode.FIND_MIN_WIDTH,
+            FABULOUS_PIN_MIN_WIDTH=Decimal(10),
+            FABULOUS_PIN_MIN_HEIGHT=Decimal(40),
+            FABULOUS_IGNORE_DEFAULT_DIE_AREA=ignore_default_die_area,
+            DIE_AREA=(Decimal(0), Decimal(0), Decimal(1), Decimal(20)),
+        )
+        declared = {v.name for v in TileAreaOptimisation.get_all_config_variables()}
+        step = TileAreaOptimisation(cfg)
+        step.config = Config({name: cfg[name] for name in cfg if name in declared})
+        mock_state.metrics["design__instance__area"] = 5000
+
+        step.run(mock_state)
+
+        assert step.config["DIE_AREA"][2:] == expected_size
+
     def test_zero_locked_axis_raises_clear_error(
         self, mocker: MockerFixture, mock_config: Config, mock_state: State
     ) -> None:
