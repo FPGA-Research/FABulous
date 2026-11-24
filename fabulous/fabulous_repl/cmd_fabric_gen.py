@@ -475,10 +475,7 @@ class FabricGenCommandSet(ReplCommandSet):
         repl = self._cmd
         logger.info(f"Generating IO pin config for {tile}")
 
-        tile_obj = repl.fabulousAPI.getTile(tile)
-        if tile_obj is None:
-            logger.error(f"Tile {tile} not found in fabric definition")
-            return
+        tile_obj = repl.fabulousAPI.getTile(tile, raises_on_miss=True)
 
         output_path = output
         if output_path is None:
@@ -544,8 +541,9 @@ class FabricGenCommandSet(ReplCommandSet):
         editing the tile `.csv`.
         """
         if not tile_path.is_dir():
-            logger.error(f"{tile_path} is not a directory or does not exist")
-            return
+            raise NotADirectoryError(
+                f"{tile_path} is not a directory or does not exist"
+            )
 
         # The first try checks the BELs, so the question only comes up for a
         # regeneration that would go ahead.

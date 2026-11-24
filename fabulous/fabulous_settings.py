@@ -32,7 +32,7 @@ from pydantic_settings import (
     SettingsConfigDict,
 )
 
-from fabulous.custom_exception import PluginError
+from fabulous.custom_exception import EnvironmentNotSet, PluginError
 from fabulous.fabric_definition.define import HDLType, PnRTool
 
 # User configuration directory for FABulous
@@ -702,6 +702,11 @@ def init_context(
     -------
     FABulousSettings
         The initialized FABulousSettings instance
+
+    Raises
+    ------
+    FileNotFoundError
+        If `global_dot_env` or `project_dot_env` is given but does not exist.
     """
     global _context_instance
 
@@ -724,15 +729,13 @@ def init_context(
         logger.debug(f"Loading user config .env file from {user_config_env}")
 
     # 2. User-provided global .env file
-    if global_dot_env is not None and global_dot_env.exists():
+    if global_dot_env is not None:
+        if not global_dot_env.is_file():
+            raise FileNotFoundError(
+                f"Explicit global .env file {global_dot_env} does not exist."
+            )
         env_files.append(global_dot_env)
         logger.info(f"Loading global .env file from {global_dot_env}")
-    else:
-        if global_dot_env is not None:
-            logger.warning(
-                f"Explicit Global .env file: {global_dot_env} is provided, "
-                "but this is not found, this entry is ignored"
-            )
 
     # 3. cwd project dir .env
     if project_dir is None and (Path().cwd() / ".FABulous" / ".env").exists():
@@ -745,15 +748,13 @@ def init_context(
         logger.debug(f"Loading project .env file from project_dir: {project_dir}")
 
     # 5. User-provided project .env file (highest .env priority)
-    if project_dot_env and project_dot_env.exists():
+    if project_dot_env is not None:
+        if not project_dot_env.is_file():
+            raise FileNotFoundError(
+                f"Explicit project .env file {project_dot_env} does not exist."
+            )
         env_files.append(project_dot_env)
         logger.info(f"Loading project .env file from {project_dot_env}")
-    else:
-        if project_dot_env is not None:
-            logger.warning(
-                f"Explicit project .env file: {project_dot_env} is provided, "
-                "but this is not found, this entry is ignored"
-            )
 
     if project_dir:
         _context_instance = FABulousSettings(
@@ -811,16 +812,26 @@ def add_var_to_global_env(key: str, value: str) -> None:
     set_key(env_file, key, value)
 
 
-def is_pdk_config_set() -> bool:
-    """Check if PDK root and PDK name are configured in the global context.
+def require_pdk_config() -> tuple[str, Path]:
+    """Return the PDK name and PDK root configured in the global context.
 
     Returns
     -------
-    bool
-        True if both ``pdk`` and ``pdk_root`` are set in the global context,
-        False otherwise.
+    tuple[str, Path]
+        The PDK name and the PDK family directory.
+
+    Raises
+    ------
+    EnvironmentNotSet
+        If `pdk` or `pdk_root` is not set.
     """
-    return get_context().pdk is not None and get_context().pdk_root is not None
+    context = get_context()
+    if context.pdk is None or context.pdk_root is None:
+        raise EnvironmentNotSet(
+            "PDK configuration is not set. Set FAB_PDK and FAB_PDK_ROOT, or "
+            "install the PDK with ciel."
+        )
+    return context.pdk, context.pdk_root
 
 
 def _log_settings_validation_error(error: ValidationError, project_dir: Path) -> None:

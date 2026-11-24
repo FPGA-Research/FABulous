@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Callable, Generator
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -667,17 +668,20 @@ class TestContextMethods:
         # .env file should be loaded
         assert settings.proj_lang == "system_verilog"  # From fabulous .env
 
-    def test_init_context_missing_env_file_warning(
-        self, project: Path, tmp_path: Path
+    @pytest.mark.parametrize("env_kind", ["global_dot_env", "project_dot_env"])
+    def test_init_context_missing_env_file_raises(
+        self, project: Path, tmp_path: Path, env_kind: str
     ) -> None:
-        """Test that missing global .env file produces warning but doesn't fail."""
+        """Test that an explicit .env file that does not exist raises."""
         nonexistent_env = tmp_path / "nonexistent.env"
+        init = (
+            partial(init_context, global_dot_env=nonexistent_env)
+            if env_kind == "global_dot_env"
+            else partial(init_context, project_dot_env=nonexistent_env)
+        )
 
-        # This should work without raising an exception
-        settings = init_context(project_dir=project, global_dot_env=nonexistent_env)
-
-        assert isinstance(settings, FABulousSettings)
-        assert settings.proj_dir == project
+        with pytest.raises(FileNotFoundError, match="does not exist"):
+            init(project_dir=project)
 
     def test_init_context_overwrites_existing(
         self, project: Path, tmp_path: Path
