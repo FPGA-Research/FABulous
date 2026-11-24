@@ -445,6 +445,15 @@ def test_debug_mode(
     assert exc_info.value.code == expected_code
 
 
+@pytest.fixture
+def subprocess_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Point `HOME` at a temp folder so a `FABulous` subprocess skips `~/.fabulous`."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    return home
+
+
 @pytest.mark.parametrize(
     ("argv_base", "commands_or_script", "expected_count", "search_text"),
     [
@@ -478,6 +487,7 @@ def test_debug_mode(
         ),
     ],
 )
+@pytest.mark.usefixtures("subprocess_home")
 def test_force_flag(
     project: Path,
     tmp_path: Path,
@@ -1298,6 +1308,7 @@ def test_run_command_pipeline_error(
     assert exc_info.value.code != 0
 
 
+@pytest.mark.usefixtures("subprocess_home")
 def test_legacy_logging_default_filename(project: Path) -> None:
     """Using legacy -log without path should create FABulous.log in CWD."""
     result = run(
@@ -1318,6 +1329,7 @@ def test_legacy_logging_default_filename(project: Path) -> None:
     assert log_file.stat().st_size > 0
 
 
+@pytest.mark.usefixtures("subprocess_home")
 def test_global_option_after_subcommand(project: Path) -> None:
     """Global option placed after subcommand should raise usage error (exit 2)."""
     result = run(
