@@ -173,13 +173,6 @@ class NixShell(StrEnum):
     FISH = "fish"
     ZSH = "zsh"
 
-    @classmethod
-    def _missing_(cls, value: object) -> "NixShell":
-        logger.warning(
-            f"Unsupported shell '{value}', falling back to '{cls.BASH.value}'."
-        )
-        return cls.BASH
-
 
 class ScriptType(StrEnum):
     """Script execution modes supported by the ``script`` command."""
@@ -594,6 +587,11 @@ def nix_env_cmd(
         selected_shell = (
             configured_shell or Path(os.environ.get("SHELL", "/bin/bash")).name
         )
+        if selected_shell not in NixShell:
+            raise ValueError(
+                f"Shell '{selected_shell}' is not supported by the nix environment. "
+                "Pass --shell bash|fish|zsh or set FAB_NIX_SHELL."
+            )
         shell = NixShell(selected_shell)
 
     # Tell the nix-env shellHook which shell to exec into after setup.
@@ -690,8 +688,10 @@ def script_cmd(
     )
     # Change to project directory
 
-    # Try to load fabric, but don't fail if it's not a valid FABulous project
     repl.onecmd_plus_hooks("load_fabric")
+    if repl.exit_code:
+        logger.error("Loading the fabric failed. Fix the fabric definition first.")
+        raise typer.Exit(repl.exit_code)
 
     # Check if script file exists before trying to execute
     if not script_file.exists():
@@ -781,6 +781,9 @@ def run_cmd(
     # Change to project directory
     logger.info(f"Setting current working directory to: {get_context().proj_dir}")
     repl.onecmd_plus_hooks("load_fabric")
+    if repl.exit_code:
+        logger.error("Loading the fabric failed. Fix the fabric definition first.")
+        raise typer.Exit(repl.exit_code)
     # Ensure commands is a list
     if isinstance(commands, str):
         commands = [commands]
