@@ -107,11 +107,24 @@ def _serialize_supertile_ports(
     ports_around = super_tile.get_ports_around_tile()
 
     for coord_key, port_lists in ports_around.items():
-        if not port_lists:
-            continue
-
         x, y = coord_key.split(",")
         tile_key = f"X{x}Y{y}"
+        if not port_lists:
+            interior_tile = super_tile.tileMap[int(y)][int(x)]
+            assert interior_tile is not None
+            interior_bel_pins = [
+                p.name
+                for bel in interior_tile.bels
+                for p in bel.external_input_ports + bel.external_output_ports
+            ]
+            if interior_bel_pins:
+                raise ValueError(
+                    f"Subtile {tile_key} ({interior_tile.name}) of supertile "
+                    f"{super_tile.name} has external BEL pins {interior_bel_pins} but "
+                    "no side on the supertile perimeter to place them on. Move the "
+                    "BEL to a subtile on the supertile edge."
+                )
+            continue
         config_payload[tile_key] = {
             Side.NORTH.name: [],
             Side.EAST.name: [],
@@ -201,24 +214,27 @@ def _serialize_supertile_ports(
                         tile.pinOrderConfig[external_side](pin_regexes).to_dict()
                     )
 
-    # Supertile-level BEL external ports live on the wrapper itself (named e.g.
-    # `SUPER_out_ext`, without a `Tile_X..` prefix) and are anchored at the
-    # master tile. Place them on the master tile's external side.
-    # NOTE: not verified end-to-end against the GDS flow.
-    if super_tile.bels:
-        st_pin_regexes = [
-            p.name
-            for bel in super_tile.bels
-            for p in bel.external_input_ports + bel.external_output_ports
-        ]
+    st_pin_regexes = [
+        p.name
+        for bel in super_tile.bels
+        for p in bel.external_input_ports + bel.external_output_ports
+    ]
+    if st_pin_regexes:
         mx, my = super_tile.get_master_tile_coords()
         master_key = f"X{mx}Y{my}"
-        master_tile = super_tile.tileMap[my][mx]
-        if st_pin_regexes and master_tile is not None and master_key in config_payload:
-            master_side = external_port_sides.get((mx, my), Side.SOUTH)
-            config_payload[master_key][master_side.name].append(
-                master_tile.pinOrderConfig[master_side](st_pin_regexes).to_dict()
+        if master_key not in config_payload:
+            raise ValueError(
+                f"Master subtile {master_key} of supertile {super_tile.name} has no "
+                "side on the supertile perimeter, so its supertile-level external "
+                f"BEL pins {st_pin_regexes} cannot be placed. Mark a subtile on the "
+                "supertile edge as MASTER."
             )
+        master_tile = super_tile.tileMap[my][mx]
+        assert master_tile is not None
+        master_side = external_port_sides.get((mx, my), Side.SOUTH)
+        config_payload[master_key][master_side.name].append(
+            master_tile.pinOrderConfig[master_side](st_pin_regexes).to_dict()
+        )
 
     return config_payload
 

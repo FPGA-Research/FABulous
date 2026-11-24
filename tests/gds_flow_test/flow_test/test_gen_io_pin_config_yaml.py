@@ -454,6 +454,39 @@ class TestSerializeSupertilePorts:
             "interior NORTH of bottom tile must not have frame signals"
         )
 
+    @pytest.mark.parametrize(
+        ("bel_on_subtile", "match"),
+        [
+            pytest.param(True, r"Subtile X0Y0 .*\['sub_ext'\]", id="subtile_bel"),
+            pytest.param(False, r"Master subtile X0Y0 .*\['st_ext'\]", id="st_bel"),
+        ],
+    )
+    def test_external_bel_pins_without_perimeter_side_raise(
+        self, mocker: MockerFixture, bel_on_subtile: bool, match: str
+    ) -> None:
+        """External BEL pins on a subtile with no perimeter side are rejected."""
+
+        def bel_with_external_pin(pin_name: str) -> MagicMock:
+            pin = mocker.MagicMock()
+            pin.name = pin_name
+            bel = mocker.MagicMock()
+            bel.external_input_ports = [pin]
+            bel.external_output_ports = []
+            return bel
+
+        interior_tile = mocker.MagicMock()
+        interior_tile.bels = (
+            [bel_with_external_pin("sub_ext")] if bel_on_subtile else []
+        )
+        supertile = mocker.MagicMock()
+        supertile.bels = [] if bel_on_subtile else [bel_with_external_pin("st_ext")]
+        supertile.tileMap = [[interior_tile]]
+        supertile.get_master_tile_coords.return_value = (0, 0)
+        supertile.get_ports_around_tile.return_value = {"0,0": []}
+
+        with pytest.raises(ValueError, match=match):
+            _serialize_supertile_ports(supertile, external_port_sides={})
+
     def test_serialize_supertile_ports_none_tile(self, mocker: MockerFixture) -> None:
         """A port entry for a `None` sub-tile violates the supertile invariant."""
         supertile = mocker.MagicMock()

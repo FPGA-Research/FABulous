@@ -78,15 +78,26 @@ def test_run_passes_planned_stripes(
     assert (tmp_path / "pdn_stripes.txt").read_text() == expected
 
 
-def test_run_rejects_offset_outside_logical_tile_core(
-    tile_pdn_config: Config, tile_pdn_state: State, mocker: MockerFixture
+@pytest.mark.parametrize(
+    ("offset", "match"),
+    [
+        pytest.param(Decimal(250), "PDN_VOFFSET", id="every_net_outside_core"),
+        pytest.param(Decimal(236), r"\['VSS'\]", id="later_net_outside_core"),
+    ],
+)
+def test_run_rejects_stripes_outside_logical_tile_core(
+    tile_pdn_config: Config,
+    tile_pdn_state: State,
+    mocker: MockerFixture,
+    offset: Decimal,
+    match: str,
 ) -> None:
-    """Test that an offset past the core of a logical tile is rejected."""
+    """Test that a net whose first stripe is past the logical tile core is rejected."""
     generate_pdn_run = mocker.patch("librelane.steps.openroad.GeneratePDN.run")
-    config = tile_pdn_config.copy(PDN_VOFFSET=Decimal(250))
+    config = tile_pdn_config.copy(PDN_VOFFSET=offset)
     step = FABulousTilePDN(config, tile_pdn_state)
     step.config = config
 
-    with pytest.raises(StepException, match="PDN_VOFFSET"):
+    with pytest.raises(StepException, match=match):
         step.run(tile_pdn_state)
     generate_pdn_run.assert_not_called()

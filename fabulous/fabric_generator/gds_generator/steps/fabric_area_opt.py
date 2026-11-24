@@ -783,31 +783,20 @@ class FabricAreaOptimisation(Step):
         res = minimize(problem, algorithm, termination, verbose=True)
 
         if res.X is None:
-            if hasattr(res, "pop") and res.pop is not None and len(res.pop) > 0:
-                info("No single best solution found, using best from population")
-                pop_sorted = sorted(
-                    res.pop,
-                    key=lambda ind: (
-                        ind.CV[0]
-                        if hasattr(ind, "CV") and ind.CV is not None
-                        else float("inf"),
-                        ind.F[0],
-                    ),
-                )
-                best_ind = pop_sorted[0]
-                res.X = best_ind.X
-                res.F = best_ind.F
-                res.CV = best_ind.CV if hasattr(best_ind, "CV") else None
-            else:
-                raise RuntimeError("NLP optimisation failed to find any solution")
-
-        if hasattr(res, "CV") and res.CV is not None:
-            if res.CV[0] > 1e-6:
-                warn(f"Solution has constraint violation of {res.CV[0]}")
-            else:
-                info(f"Found feasible solution with CV={res.CV[0]}")
-        else:
-            info("Found solution (constraint violation not available)")
+            raise RuntimeError(
+                f"ISRES found no feasible tile dimensions after {n_gen} generations: "
+                "pymoo returned no solution with zero constraint violation (least "
+                f"violation in the final population: {min(res.pop.get('CV')[:, 0])}). "
+                "Lower FABULOUS_NLP_AREA_MARGIN or rerun the tile optimisation to "
+                "widen the per-tile dimension samples."
+            )
+        if res.CV[0] > 1e-6:
+            raise RuntimeError(
+                f"ISRES returned tile dimensions with constraint violation "
+                f"{res.CV[0]} (tolerance 1e-6). Lower FABULOUS_NLP_AREA_MARGIN or "
+                "rerun the tile optimisation to widen the per-tile dimension samples."
+            )
+        info(f"Found feasible solution with CV={res.CV[0]}")
 
         info(f"optimisation terminated with objective={res.F[0]}")
 

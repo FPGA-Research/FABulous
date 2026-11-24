@@ -71,12 +71,23 @@ class FABulousTilePDN(OpenROAD.GeneratePDN):
                 "of a logical tile. Reduce PDN_VOFFSET or enlarge the tile."
             )
 
+        net_offsets = [
+            (net, offset + net_index * net_pitch) for net_index, net in enumerate(nets)
+        ]
+        nets_outside_core = [
+            net for net, net_offset in net_offsets if net_offset > tile_core_width
+        ]
+        if nets_outside_core:
+            raise StepException(
+                f"The first stripes of nets {nets_outside_core} lie outside the "
+                f"{tile_core_width} wide core of a logical tile, so these nets would "
+                "get no stripes. Reduce PDN_VOFFSET, PDN_VWIDTH or PDN_VSPACING, or "
+                "enlarge the tile."
+            )
+
         stripes: list[str] = []
         for tile_index in range(tile_count):
-            for net_index, net in enumerate(nets):
-                net_offset = offset + net_index * net_pitch
-                if net_offset > tile_core_width:
-                    break
+            for net, net_offset in net_offsets:
                 count = int((tile_core_width - net_offset) // pitch) + 1
                 stripes.append(f"{net} {net_offset + tile_index * tile_width} {count}")
         (Path(self.step_dir) / "pdn_stripes.txt").write_text("\n".join(stripes) + "\n")
