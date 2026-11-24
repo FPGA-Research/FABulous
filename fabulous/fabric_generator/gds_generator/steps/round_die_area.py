@@ -42,7 +42,7 @@ class RoundDieArea(OpenROAD.Floorplan):
                 all_pitches.append(pitch)
         min_pitch = min(all_pitches)
 
-        die_area = self.config.get("DIE_AREA", None)
+        die_area = self.config["DIE_AREA"]
         if die_area is None:
             raise ValueError("DIE_AREA metric not found in state.")
         _, _, width, height = die_area

@@ -44,6 +44,12 @@ def mock_config() -> Config:  # type: ignore[name-defined]
             "GND_NETS": ["VSS"],
             "VDD_PIN": "VDD",
             "GND_PIN": "VSS",
+            "DIODE_ON_PORTS": "none",
+            "DIE_AREA": None,
+            "FABULOUS_PIN_MIN_WIDTH": Decimal(0),
+            "FABULOUS_PIN_MIN_HEIGHT": Decimal(0),
+            "FABULOUS_TILE_LOGICAL_WIDTH": 1,
+            "FABULOUS_TILE_LOGICAL_HEIGHT": 1,
         }
     )
 

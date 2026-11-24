@@ -133,9 +133,7 @@ class FABulousFabric(FABulousFabricMacroFlow):
             name: Path(path) for name, path in dict(tile_macros_cfg).items()
         }
         if not tile_macro_dirs:
-            tile_lib_paths = [
-                Path(p) for p in self.config.get("FABULOUS_TILE_LIBRARY") or []
-            ]
+            tile_lib_paths = [Path(p) for p in self.config["FABULOUS_TILE_LIBRARY"]]
             macro_names = [
                 t.name for t in self.fabric.tileDic.values() if not t.partOfSuperTile
             ]

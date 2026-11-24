@@ -149,8 +149,8 @@ class FABulousFabricMacroFlow(Classic):
         base_config_path: Path | None = None,
         config_override_path: Path | None = None,
         design_dir: Path | None = None,
-        pdk_root: Path | None = None,
-        pdk: str | None = None,
+        pdk_root: Path,
+        pdk: str,
         **custom_config_overrides: object,
     ) -> None:
         self.fabric = fabric
@@ -380,22 +380,17 @@ class FABulousFabricMacroFlow(Classic):
         Raises
         ------
         ValueError
-            If overlapping macros are detected.
+            If overlapping macros are detected, or an instance has no location.
         """
         # Collect all placed rectangles: (x1, y1, x2, y2, instance_name, tile_name)
         rectangles: list[tuple[Decimal, Decimal, Decimal, Decimal, str, str]] = []
 
         for tile_name, macro in macros.items():
-            if tile_name not in tile_sizes:
-                err(f"Tile {tile_name} not found in tile_sizes")
-                continue
-
             width, height = tile_sizes[tile_name]
 
             for instance_name, instance in macro.instances.items():
                 if instance.location is None:
-                    err(f"Instance {instance_name} has no location set")
-                    continue
+                    raise ValueError(f"Instance {instance_name} has no location set")
 
                 x1, y1 = instance.location
                 x2 = x1 + width
@@ -562,17 +557,6 @@ class FABulousFabricMacroFlow(Classic):
         row_heights, column_widths = self._compute_row_and_column_sizes(
             self.fabric, self.tile_sizes
         )
-        if len(row_heights) != self.fabric.numberOfRows:
-            err(
-                f"Expected {self.fabric.numberOfRows} row heights, "
-                f"got {len(row_heights)}"
-            )
-
-        if len(column_widths) != self.fabric.numberOfColumns:
-            err(
-                f"Expected {self.fabric.numberOfColumns} column widths, got "
-                f"{len(column_widths)}"
-            )
 
         # Calculate fabric dimensions with rounded left/bottom halo
         fabric_width, fabric_height = self._compute_die_area(

@@ -253,7 +253,7 @@ class TestValidateNoMacroOverlaps:
         assert result is True
 
     def test_instance_without_location(self, flow: MagicMock) -> None:
-        """Test handling of instance without location set."""
+        """An instance without a location raises."""
         instance: Instance = Instance(location=None, orientation=Orientation.N)
         macro: Macro = create_macro({"inst1": instance})
 
@@ -262,21 +262,19 @@ class TestValidateNoMacroOverlaps:
             "tile1": (Decimal(100), Decimal(100))
         }
 
-        # Should not raise - just logs error
-        result: bool = flow._validate_no_macro_overlaps(flow, macros, tile_sizes)
-        assert result is True
+        with pytest.raises(ValueError, match="no location"):
+            flow._validate_no_macro_overlaps(flow, macros, tile_sizes)
 
     def test_tile_not_in_sizes(self, flow: MagicMock) -> None:
-        """Test handling when tile is not in tile_sizes."""
+        """A macro without a tile size raises."""
         instance: Instance = create_instance(Decimal(0), Decimal(0))
         macro: Macro = create_macro({"inst1": instance})
 
         macros: dict[str, Macro] = {"unknown_tile": macro}
-        tile_sizes: dict[str, Any] = {}  # Empty
+        tile_sizes: dict[str, Any] = {}
 
-        # Should not raise - just logs error
-        result: bool = flow._validate_no_macro_overlaps(flow, macros, tile_sizes)
-        assert result is True
+        with pytest.raises(KeyError, match="unknown_tile"):
+            flow._validate_no_macro_overlaps(flow, macros, tile_sizes)
 
     def test_empty_macros_dict(self, flow: MagicMock) -> None:
         """Test with empty macros dictionary."""

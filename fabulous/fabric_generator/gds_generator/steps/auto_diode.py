@@ -2,6 +2,7 @@
 
 import sys
 from pathlib import Path
+from typing import Literal
 
 from librelane.config.variable import Variable
 from librelane.logging.logger import info
@@ -29,7 +30,7 @@ class AutoEcoDiodeInsertion(WhileStep):
     config_vars = [
         Variable(
             "AUTO_ECO_DIODE_INSERT_MODE",
-            str,
+            Literal["none", "ratio", "all"],
             "Mode for diode insertion, options are 'none', 'ratio' or 'all'. "
             "'ratio' inserts diodes based on the ratio of partial to required antenna "
             "area, 'all' inserts diodes for all violating pins, "

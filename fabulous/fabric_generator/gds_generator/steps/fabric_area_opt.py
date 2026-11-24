@@ -43,10 +43,9 @@ class NLPTileProblem(ElementwiseProblem):
         The fabric whose tiles are being sized.
     tile_metrics : dict[OptMode, dict]
         Per-mode compilation metrics for tiles that compiled successfully.
-    all_tile_metrics : dict[OptMode, dict] | None
+    all_tile_metrics : dict[OptMode, dict]
         Retained for backwards compatibility; should contain the same
-        successful-compilation entries as *tile_metrics*. Falls back to
-        *tile_metrics* when `None`.
+        successful-compilation entries as *tile_metrics*.
     area_margin : float
         Fractional margin added to standard-cell area constraints,
         by default 0.05 (5 %).
@@ -63,13 +62,13 @@ class NLPTileProblem(ElementwiseProblem):
         self,
         fabric: Fabric,
         tile_metrics: dict[OptMode, dict],
-        all_tile_metrics: dict[OptMode, dict] | None = None,
+        all_tile_metrics: dict[OptMode, dict],
         area_margin: float = 0.05,
     ) -> None:
         self.fabric = fabric
         self.tile_metrics = tile_metrics
         self.area_margin = area_margin
-        self._all_tile_metrics = all_tile_metrics or tile_metrics
+        self._all_tile_metrics = all_tile_metrics
 
         self.tile_row_set: dict[str, set[int]] = defaultdict(set)
         self.tile_column_set: dict[str, set[int]] = defaultdict(set)
@@ -739,19 +738,14 @@ class FabricAreaOptimisation(Step):
     def run(self, state_in: State, **_kwargs: str) -> tuple[ViewsUpdate, MetricsUpdate]:
         """Solve NLP problem for optimal tile dimensions."""
         info("Formulating NLP problem using pymoo...")
-        if self.config["TILE_OPT_INFO"] is None:
+        tile_opt_info: Path | None = self.config["TILE_OPT_INFO"]
+        if tile_opt_info is None:
             raise FlowException(
                 "Values of TILE_OPT_INFO should have been set when calling this step."
             )
         fabric: Fabric = self.fabric
 
-        if isinstance(self.config["TILE_OPT_INFO"], Path):
-            valid_metrics, all_metrics = self._load_tile_metrics_from_json(
-                self.config["TILE_OPT_INFO"]
-            )
-        else:
-            valid_metrics = self.config["TILE_OPT_INFO"]
-            all_metrics = valid_metrics
+        valid_metrics, all_metrics = self._load_tile_metrics_from_json(tile_opt_info)
 
         area_margin = self.config["FABULOUS_NLP_AREA_MARGIN"]
         info(f"Using area margin: {area_margin:.1%}")

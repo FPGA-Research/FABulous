@@ -98,7 +98,8 @@ def _serialize_tile_ports(
 def _serialize_supertile_ports(
     super_tile: SuperTile,
     prefix: str = "",
-    external_port_sides: dict[tuple[int, int], Side] | None = None,
+    *,
+    external_port_sides: dict[tuple[int, int], Side],
     user_clk_side: Side = Side.SOUTH,
 ) -> dict[str, dict[str, list[dict]]]:
     """Serialize SuperTile ports, processing only perimeter sides."""
@@ -120,8 +121,7 @@ def _serialize_supertile_ports(
 
         x_int, y_int = int(x), int(y)
         tile = super_tile.tileMap[y_int][x_int]
-        if tile is None:
-            continue
+        assert tile is not None
 
         tile_prefix = f"Tile_{tile_key}_{prefix}"
 
@@ -187,7 +187,7 @@ def _serialize_supertile_ports(
                     for p in bel.external_input_ports + bel.external_output_ports
                 ]
                 if pin_regexes:
-                    if external_port_sides and (int(x), int(y)) in external_port_sides:
+                    if (int(x), int(y)) in external_port_sides:
                         external_side = external_port_sides[(int(x), int(y))]
                     elif perimeter_sides:
                         # Side is a StrEnum, so set order follows the hash seed.
@@ -215,10 +215,7 @@ def _serialize_supertile_ports(
         master_key = f"X{mx}Y{my}"
         master_tile = super_tile.tileMap[my][mx]
         if st_pin_regexes and master_tile is not None and master_key in config_payload:
-            if external_port_sides and (mx, my) in external_port_sides:
-                master_side = external_port_sides[(mx, my)]
-            else:
-                master_side = Side.SOUTH
+            master_side = external_port_sides.get((mx, my), Side.SOUTH)
             config_payload[master_key][master_side.name].append(
                 master_tile.pinOrderConfig[master_side](st_pin_regexes).to_dict()
             )
@@ -300,7 +297,10 @@ def generate_IO_pin_order_config(
             }
 
         payload = _serialize_supertile_ports(
-            tile_or_super_tile, prefix, sides, user_clk_side
+            tile_or_super_tile,
+            prefix,
+            external_port_sides=sides,
+            user_clk_side=user_clk_side,
         )
     else:
         if fabric is not None and (

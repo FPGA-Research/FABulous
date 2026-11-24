@@ -328,7 +328,7 @@ class TestSerializeSupertilePorts:
 
     def test_serialize_supertile_ports_basic(self, mock_supertile: SuperTile) -> None:
         """Test basic supertile port serialization."""
-        result = _serialize_supertile_ports(mock_supertile)
+        result = _serialize_supertile_ports(mock_supertile, external_port_sides={})
 
         # Should have keys for tiles with ports
         assert "X0Y0" in result or "X1Y1" in result
@@ -341,7 +341,7 @@ class TestSerializeSupertilePorts:
         supertile.bels = []
         supertile.get_ports_around_tile.return_value = {}
 
-        result = _serialize_supertile_ports(supertile)
+        result = _serialize_supertile_ports(supertile, external_port_sides={})
 
         assert result == {}
 
@@ -349,7 +349,9 @@ class TestSerializeSupertilePorts:
         self, mock_supertile: SuperTile
     ) -> None:
         """Test supertile serialization with prefix."""
-        result = _serialize_supertile_ports(mock_supertile, prefix="Test_")
+        result = _serialize_supertile_ports(
+            mock_supertile, prefix="Test_", external_port_sides={}
+        )
 
         # Result should contain tile coordinates
         assert isinstance(result, dict)
@@ -398,7 +400,7 @@ class TestSerializeSupertilePorts:
             "0,1": [[east_port_bot], [], []],  # EAST=[port], SOUTH=[], WEST=[]
         }
 
-        result = _serialize_supertile_ports(supertile)
+        result = _serialize_supertile_ports(supertile, external_port_sides={})
 
         def pins_for(tile_key: str, side: str) -> list[str]:
             return [p for entry in result[tile_key][side] for p in entry["pins"]]
@@ -453,7 +455,7 @@ class TestSerializeSupertilePorts:
         )
 
     def test_serialize_supertile_ports_none_tile(self, mocker: MockerFixture) -> None:
-        """Test handling when tileMap has None entries."""
+        """A port entry for a `None` sub-tile violates the supertile invariant."""
         supertile = mocker.MagicMock()
         supertile.bels = []
 
@@ -468,11 +470,8 @@ class TestSerializeSupertilePorts:
             "0,0": [[port]],
         }
 
-        result = _serialize_supertile_ports(supertile)
-
-        # Should handle None tile gracefully
-        if "X0Y0" in result:
-            assert all(not config for config in result["X0Y0"].values())
+        with pytest.raises(AssertionError):
+            _serialize_supertile_ports(supertile, external_port_sides={})
 
 
 class TestGenerateIOPinOrderConfig:

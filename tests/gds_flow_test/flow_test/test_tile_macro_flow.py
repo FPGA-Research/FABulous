@@ -597,25 +597,26 @@ class TestFABulousTileVerilogMacroFlowInit:
         verilog_files: list[str] = flow.config["VERILOG_FILES"]
         assert str(bel_src) in verilog_files
 
-    def test_nonexistent_config_files_ignored(
+    @pytest.mark.parametrize("override_first", [False, True])
+    def test_nonexistent_config_file_raises(
         self,
         mock_tile: MagicMock,
         io_pin_config: Path,
         mock_pdk_root: dict[str, Any],
         tmp_path: Path,
+        override_first: bool,
     ) -> None:
-        """Test that nonexistent config files don't cause errors."""
+        """Test that a nonexistent config file raises `FileNotFoundError`."""
         nonexistent: Path = tmp_path / "nonexistent.yaml"
 
-        flow: FABulousTileVerilogMacroFlow = self._create_flow(
-            tile_type=mock_tile,
-            io_pin_config=io_pin_config,
-            mock_pdk_root=mock_pdk_root,
-            base_config_path=nonexistent,
-            override_config_path=nonexistent,
-        )
-
-        assert flow.config["DESIGN_NAME"] == "TestTile"
+        with pytest.raises(FileNotFoundError, match="nonexistent.yaml"):
+            self._create_flow(
+                tile_type=mock_tile,
+                io_pin_config=io_pin_config,
+                mock_pdk_root=mock_pdk_root,
+                base_config_path=None if override_first else nonexistent,
+                override_config_path=nonexistent if override_first else None,
+            )
 
     def test_substituting_steps_from_base_config_applied(
         self,

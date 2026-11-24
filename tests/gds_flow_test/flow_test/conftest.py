@@ -118,8 +118,12 @@ def mock_config_load(
             "DESIGN_DIR": design_dir,
             "FABULOUS_IGNORE_DEFAULT_DIE_AREA": False,
             "ROUTING_OBSTRUCTIONS": None,
+            "DIE_AREA": None,
+            "IO_PIN_V_THICKNESS_MULT": Decimal(2),
+            "IO_PIN_H_THICKNESS_MULT": Decimal(2),
             "FABULOUS_TILE_LOGICAL_WIDTH": 1,
             "FABULOUS_TILE_LOGICAL_HEIGHT": 1,
+            "FABULOUS_SUPERTILE": False,
             "FABULOUS_CONFIG_BIT_MODE": ConfigBitMode.FRAME_BASED,
             "FABULOUS_MULTIPLEXER_STYLE": MultiplexerStyle.CUSTOM,
         }

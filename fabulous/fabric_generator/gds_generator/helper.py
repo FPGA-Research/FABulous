@@ -209,13 +209,6 @@ def merge_layered_substitutions(
         if source is None:
             continue
         if isinstance(source, Path | str):
-            if not Path(source).exists():
-                # A missing base/override config file is tolerated elsewhere
-                # in these flows (Config.load treats it as contributing
-                # nothing), so mirror that here instead of letting
-                # Config.get_meta's open() raise on a path that legitimately
-                # may not exist.
-                continue
             # Config.get_meta only special-cases `str`, not other PathLikes.
             source = str(source)
         meta = Config.get_meta(source)

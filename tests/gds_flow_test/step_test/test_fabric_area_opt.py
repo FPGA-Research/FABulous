@@ -412,7 +412,7 @@ class TestNLPTileProblemInit:
         tile_metrics = {OptMode.BALANCE: {"A": _metric(100.0, 200.0)}}
 
         with pytest.raises(RuntimeError, match="failed all exploration modes") as exc:
-            NLPTileProblem(fabric, tile_metrics)
+            NLPTileProblem(fabric, tile_metrics, tile_metrics)
         assert "C" in str(exc.value)
 
     def test_happy_path_variable_count_and_bounds(self) -> None:
@@ -426,7 +426,7 @@ class TestNLPTileProblemInit:
             OptMode.BALANCE: {"A": _metric(100.0, 200.0), "B": _metric(120.0, 200.0)}
         }
 
-        problem = NLPTileProblem(fabric, tile_metrics)
+        problem = NLPTileProblem(fabric, tile_metrics, tile_metrics)
 
         n_row_groups = len(set(problem.row_groups.values()))
         n_col_groups = len(set(problem.col_groups.values()))
@@ -452,7 +452,7 @@ class TestNLPTileProblemInit:
             OptMode.BALANCE: {"A": _metric(100.0, 200.0), "B": _metric(100.0, 250.0)}
         }
 
-        problem = NLPTileProblem(fabric, tile_metrics)
+        problem = NLPTileProblem(fabric, tile_metrics, tile_metrics)
 
         (row_a,) = problem.tile_row_set["A"]
         (row_b,) = problem.tile_row_set["B"]

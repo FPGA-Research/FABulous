@@ -201,9 +201,9 @@ class FABulousFabricOptimisationFlow(Flow):
     @staticmethod
     def _log_nlp_summary(nlp_state: State) -> None:
         """Log a summary table of NLP tile dimensions and utilization."""
-        tile_areas = nlp_state.metrics.get("nlp__tile__area", {})
-        stdcell_areas = nlp_state.metrics.get("nlp__tile__stdcell_area", {})
-        total_area = nlp_state.metrics.get("nlp__total__area", 0)
+        tile_areas = nlp_state.metrics["nlp__tile__area"]
+        stdcell_areas = nlp_state.metrics["nlp__tile__stdcell_area"]
+        total_area = nlp_state.metrics["nlp__total__area"]
         hdr = f"{'Tile':<20} {'Width':>10} {'Height':>10} {'Area':>12} {'Util':>8}"
         info(hdr)
         info("-" * len(hdr))
@@ -468,7 +468,7 @@ class FABulousFabricOptimisationFlow(Flow):
         # Step 1: Parallel compilation to find minimum dimensions
         info("\n=== Step 1: Finding minimum tile dimensions ===")
         self.progress_bar.start_stage("Finding Minimum Dimensions")
-        if self.config.get("TILE_OPT_INFO") is None:
+        if self.config["TILE_OPT_INFO"] is None:
             self._init_compile(fabric, proj_dir)
         else:
             info(
@@ -495,7 +495,7 @@ class FABulousFabricOptimisationFlow(Flow):
 
         self.progress_bar.end_stage()
 
-        if self.config.get("FABULOUS_NLP_ONLY"):
+        if self.config["FABULOUS_NLP_ONLY"]:
             info("\n=== NLP-only mode: skipping recompilation and stitching ===")
             self._log_nlp_summary(nlp_state)
             return nlp_state, []
@@ -585,16 +585,12 @@ class FABulousFabricOptimisationFlow(Flow):
         # fabric stitching flow can find them at the standard path.
         for tile_name, tile_state in tile_type_states.items():
             gds_output = tile_state.get(DesignFormat.GDS)
-            if gds_output is not None and not isinstance(gds_output, LibrelanePath):
-                raise RuntimeError(
+            if not isinstance(gds_output, LibrelanePath):
+                raise RuntimeError(  # noqa: TRY004
                     f"Tile {tile_name} has a GDS output of unexpected shape: "
                     f"{gds_output!r}"
                 )
-            gds_path = Path(str(gds_output)) if gds_output is not None else None
-            if gds_path is None:
-                raise RuntimeError(
-                    f"Tile {tile_name} has no GDS output after recompilation"
-                )
+            gds_path = Path(str(gds_output))
 
             # Walk up from the GDS path to find the run directory containing the
             # `final/` snapshot. Robust to varying step nesting (e.g. write-out
@@ -642,8 +638,8 @@ class FABulousFabricOptimisationFlow(Flow):
             },
             base_config_path=proj_dir / "Fabric" / "gds_config.yaml",
             design_dir=proj_dir / "Fabric" / "macro",
-            pdk=get_context().pdk,
-            pdk_root=get_context().pdk_root,
+            pdk=pdk,
+            pdk_root=pdk_root,
         )
 
         final_state: State = stitching_flow.start()

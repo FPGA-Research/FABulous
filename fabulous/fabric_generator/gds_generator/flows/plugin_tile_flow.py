@@ -129,7 +129,7 @@ class FABulousTile(SequentialFlow):
         init_context(api_mode=True)
 
         tile_name = self.config.get("DESIGN_NAME") or tile_dir.name
-        is_supertile = bool(self.config.get("FABULOUS_SUPERTILE", False))
+        is_supertile = bool(self.config["FABULOUS_SUPERTILE"])
 
         # A chain tile must not read a stale mapping left by a frame-based run.
         config_bit_mode = ConfigBitMode(self.config["FABULOUS_CONFIG_BIT_MODE"])

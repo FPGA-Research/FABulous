@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 from enum import StrEnum
-from typing import cast
+from typing import Literal, assert_never, cast
 
 from librelane.common import GenericImmutableDict
 from librelane.config.variable import Variable
@@ -206,12 +206,14 @@ class TileAreaOptimisation(WhileStep):
         Returns zero until the first iteration's `FABulousTileIOPlacement`
         has populated `diode_port_bits` via `post_iteration_callback`.
         """
-        mode = self.config.get("DIODE_ON_PORTS", "none")
-        if mode == "none" or self.diode_port_bits is None:
+        mode: Literal["none", "in", "out", "both"] = self.config["DIODE_ON_PORTS"]
+        if self.diode_port_bits is None:
             return Decimal(0)
 
         input_bits, output_bits = self.diode_port_bits
         match mode:
+            case "none":
+                return Decimal(0)
             case "in":
                 bits = input_bits
             case "out":
@@ -219,7 +221,7 @@ class TileAreaOptimisation(WhileStep):
             case "both":
                 bits = input_bits + output_bits
             case _:
-                return Decimal(0)
+                assert_never(mode)
 
         return Decimal(bits) * site_width * site_height
 
@@ -326,9 +328,9 @@ class TileAreaOptimisation(WhileStep):
             self._refresh_routing_obstructions()
             return pre_iteration
 
-        die_area_raw: tuple[Decimal, Decimal, Decimal, Decimal] = self.config.get(
-            "DIE_AREA", None
-        )
+        die_area_raw: tuple[Decimal, Decimal, Decimal, Decimal] | None = self.config[
+            "DIE_AREA"
+        ]
         if die_area_raw is None:
             raise ValueError("DIE_AREA metric not found in state.")
 
@@ -370,8 +372,8 @@ class TileAreaOptimisation(WhileStep):
                 core_area,
             )
 
-        logical_w = int(self.config.get("FABULOUS_TILE_LOGICAL_WIDTH", 1))
-        logical_h = int(self.config.get("FABULOUS_TILE_LOGICAL_HEIGHT", 1))
+        logical_w = int(self.config["FABULOUS_TILE_LOGICAL_WIDTH"])
+        logical_h = int(self.config["FABULOUS_TILE_LOGICAL_HEIGHT"])
         die_area = (
             Decimal(0),
             Decimal(0),
@@ -414,8 +416,8 @@ class TileAreaOptimisation(WhileStep):
             width *= scale
             height *= scale
 
-        logical_w = Decimal(self.config.get("FABULOUS_TILE_LOGICAL_WIDTH", 1))
-        logical_h = Decimal(self.config.get("FABULOUS_TILE_LOGICAL_HEIGHT", 1))
+        logical_w = Decimal(self.config["FABULOUS_TILE_LOGICAL_WIDTH"])
+        logical_h = Decimal(self.config["FABULOUS_TILE_LOGICAL_HEIGHT"])
         is_supertile = logical_w * logical_h > Decimal(1)
 
         match opt_mode:
@@ -462,12 +464,11 @@ class TileAreaOptimisation(WhileStep):
         non_target = height if target_is_width else width
 
         pin_floor = Decimal(
-            self.config.get(
+            self.config[
                 "FABULOUS_PIN_MIN_WIDTH"
                 if target_is_width
-                else "FABULOUS_PIN_MIN_HEIGHT",
-                0,
-            )
+                else "FABULOUS_PIN_MIN_HEIGHT"
+            ]
         )
 
         x_pitch, y_pitch = get_pitch(self.config)
@@ -518,7 +519,7 @@ class TileAreaOptimisation(WhileStep):
         die_bbox_str = result.metrics.get("design__die__bbox")
         if die_bbox_str is not None:
             new_die_area = tuple(Decimal(x) for x in die_bbox_str.split())
-            old_die_area = self.config.get("DIE_AREA")
+            old_die_area = self.config["DIE_AREA"]
             if (
                 old_die_area is None
                 or tuple(Decimal(x) for x in old_die_area) != new_die_area
@@ -562,8 +563,8 @@ class TileAreaOptimisation(WhileStep):
             return super().run(state_in, **_kwargs)
 
         opt_mode = self.config["FABULOUS_OPT_MODE"]
-        pin_w = Decimal(self.config.get("FABULOUS_PIN_MIN_WIDTH", 0))
-        pin_h = Decimal(self.config.get("FABULOUS_PIN_MIN_HEIGHT", 0))
+        pin_w = Decimal(self.config["FABULOUS_PIN_MIN_WIDTH"])
+        pin_h = Decimal(self.config["FABULOUS_PIN_MIN_HEIGHT"])
         site_width = Decimal(state_in.metrics.get("pdk__site_width", Decimal(1)))
         site_height = Decimal(state_in.metrics.get("pdk__site_height", Decimal(1)))
         instance_area = Decimal(
@@ -590,7 +591,7 @@ class TileAreaOptimisation(WhileStep):
         #   FIND_MIN_WIDTH:  keep h fixed (user DIE_AREA, else pin_min_h), widen.
         #   FIND_MIN_HEIGHT: keep w fixed (user DIE_AREA, else pin_min_w), grow h.
         #   BALANCE / LARGE: square bbox sized to hold the cells.
-        die_area = self.config.get("DIE_AREA")
+        die_area = self.config["DIE_AREA"]
         current_w = Decimal(die_area[2]) if die_area else Decimal(0)
         current_h = Decimal(die_area[3]) if die_area else Decimal(0)
 
@@ -603,8 +604,8 @@ class TileAreaOptimisation(WhileStep):
         )
 
         if instance_area > 0 and (pin_w > 0 and pin_h > 0 or user_fixed):
-            logical_w = Decimal(self.config.get("FABULOUS_TILE_LOGICAL_WIDTH", 1))
-            logical_h = Decimal(self.config.get("FABULOUS_TILE_LOGICAL_HEIGHT", 1))
+            logical_w = Decimal(self.config["FABULOUS_TILE_LOGICAL_WIDTH"])
+            logical_h = Decimal(self.config["FABULOUS_TILE_LOGICAL_HEIGHT"])
             match opt_mode:
                 case OptMode.FIND_MIN_WIDTH:
                     init_h = current_h if user_fixed else pin_h
@@ -655,7 +656,7 @@ class TileAreaOptimisation(WhileStep):
         # Cap exponential growth at 4x the init target: beyond that the
         # aspect is effectively infeasible at the pin floor on the other axis.
         if self._is_directional():
-            die_area = self.config.get("DIE_AREA")
+            die_area = self.config["DIE_AREA"]
             if die_area is not None:
                 _, _, w, h = die_area
                 if self.config["FABULOUS_OPT_MODE"] == OptMode.FIND_MIN_WIDTH:

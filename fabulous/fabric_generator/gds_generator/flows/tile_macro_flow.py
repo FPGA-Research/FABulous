@@ -184,8 +184,8 @@ class FABulousTileMacroFlow(SequentialFlow):
             FABULOUS_TILE_LOGICAL_WIDTH=logical_width,
             FABULOUS_TILE_LOGICAL_HEIGHT=logical_height,
         )
-        final_opt_mode = self.config.get("FABULOUS_OPT_MODE", None)
-        if final_opt_mode and final_opt_mode != OptMode.NO_OPT:
+        final_opt_mode: OptMode = self.config["FABULOUS_OPT_MODE"]
+        if final_opt_mode != OptMode.NO_OPT:
             directional = final_opt_mode in (
                 OptMode.FIND_MIN_WIDTH,
                 OptMode.FIND_MIN_HEIGHT,
@@ -256,29 +256,27 @@ class FABulousTileVHDLMacroFlow(FABulousTileMacroFlow):
 def _apply_tile_die_area_config(
     config: Config,
     tile_type: Tile | SuperTile,
-    opt_mode: OptMode | None = None,
+    opt_mode: OptMode,
 ) -> Config:
     """Populate and validate tile `DIE_AREA` using the routing pitch."""
     x_pitch, y_pitch = get_pitch(config)
     min_x, min_y = tile_type.get_min_die_area(
         x_pitch=x_pitch,
         y_pitch=y_pitch,
-        x_pin_thickness_mult=config.get("IO_PIN_V_THICKNESS_MULT", Decimal(1)),
-        y_pin_thickness_mult=config.get("IO_PIN_H_THICKNESS_MULT", Decimal(1)),
+        x_pin_thickness_mult=config["IO_PIN_V_THICKNESS_MULT"],
+        y_pin_thickness_mult=config["IO_PIN_H_THICKNESS_MULT"],
     )
 
     if opt_mode == OptMode.NO_OPT:
-        if not config.get("DIE_AREA"):
+        if not config["DIE_AREA"]:
             err("If not using any optimisatin, DIE_AREA must be set.")
             raise FlowException("Invalid DIE_AREA configuration.")
         return config
 
-    if config["FABULOUS_IGNORE_DEFAULT_DIE_AREA"] or config.get("DIE_AREA") is None:
+    die_area = config["DIE_AREA"]
+    if config["FABULOUS_IGNORE_DEFAULT_DIE_AREA"] or die_area is None:
         return config.copy(DIE_AREA=(0, 0, min_x, min_y))
 
-    die_area = config.get("DIE_AREA")
-    if die_area is None:
-        raise ValueError("DIE_AREA metric not found in state.")
     _, _, width, height = die_area
     width = Decimal(width)
     height = Decimal(height)
