@@ -886,8 +886,8 @@ class CommandPipeline:
         return self.final_exit_code
 
 
-def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> bool:
-    """Clone or update a GitHub repository.
+def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> None:
+    """Clone `repo_url` at `branch` into `target_dir`, or pull an existing clone.
 
     Parameters
     ----------
@@ -898,105 +898,84 @@ def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> boo
     branch : str
         Git branch to checkout (default: "main")
 
-    Returns
-    -------
-    bool
-        True if successful, False otherwise
-
     Raises
     ------
     FileNotFoundError
         If git application not found in PATH
+    FileExistsError
+        If `target_dir` exists but is not a checkout of `repo_url`.
+    RuntimeError
+        If `git pull` or `git clone` fails.
     """
     if shutil.which("git") is None:
         raise FileNotFoundError("Application git not found in PATH")
 
-    try:
-        logger.info(f"Cloning repo {repo_url} (branch: {branch}) into {target_dir}")
+    logger.info(f"Cloning repo {repo_url} (branch: {branch}) into {target_dir}")
 
-        if target_dir.exists():
-            # If directory exists, try to update it
-            if (target_dir / ".git").exists():
-                # Callers may run code from the checkout (FABulator's Maven
-                # build), so only update a checkout of the requested repository.
-                origin = subprocess.run(
-                    ["git", "remote", "get-url", "origin"],
-                    cwd=target_dir,
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                ).stdout.strip()
-
-                # A user may have cloned over SSH, so compare owner/repo only.
-                def repo_id(url: str) -> str:
-                    url = re.sub(r"^(https://|git@)github\.com[:/]", "", url)
-                    return url.removesuffix(".git").lower()
-
-                if repo_id(origin) != repo_id(repo_url):
-                    logger.error(
-                        f"{target_dir} is a checkout of {origin or 'an unknown remote'}"
-                        f", not {repo_url}. Please remove it or specify a "
-                        "different directory."
-                    )
-                    return False
-                logger.info("Updating existing repository...")
-                result = subprocess.run(
-                    ["git", "pull", "origin", branch],
-                    cwd=target_dir,
-                    capture_output=True,
-                    text=True,
-                    timeout=60,
-                )
-                if result.returncode != 0:
-                    logger.warning(f"Git pull failed: {result.stderr}")
-                    logger.info("Attempting fresh clone...")
-                    shutil.rmtree(target_dir)
-                else:
-                    logger.info("✓ Repository updated successfully")
-                    return True
-            else:
-                logger.error(
-                    f"Target directory {target_dir} exists but is not a git repository."
-                    " Please remove or specify a different directory.",
-                )
-                return False
-
-        if not target_dir.exists():
-            # Fresh clone
-            logger.info("Cloning repository...")
-            target_dir.parent.mkdir(parents=True, exist_ok=True)
-
-            result = subprocess.run(
-                [
-                    "git",
-                    "clone",
-                    "--branch",
-                    branch,
-                    "--depth",
-                    "1",
-                    repo_url,
-                    str(target_dir),
-                ],
-                capture_output=True,
-                text=True,
-                timeout=120,
+    if target_dir.exists():
+        if not (target_dir / ".git").exists():
+            raise FileExistsError(
+                f"Target directory {target_dir} exists but is not a git repository. "
+                "Remove it or choose a different directory."
             )
+        # Callers may run code from the checkout (FABulator's Maven
+        # build), so only update a checkout of the requested repository.
+        origin = subprocess.run(
+            ["git", "remote", "get-url", "origin"],
+            cwd=target_dir,
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
 
-            if result.returncode != 0:
-                logger.error(f"Failed to clone repository: {result.stderr}")
-                return False
+        # A user may have cloned over SSH, so compare owner/repo only.
+        def repo_id(url: str) -> str:
+            url = re.sub(r"^(https://|git@)github\.com[:/]", "", url)
+            return url.removesuffix(".git").lower()
 
-            logger.info("✓ Repository cloned successfully")
-            return True
+        if repo_id(origin) != repo_id(repo_url):
+            raise FileExistsError(
+                f"{target_dir} is a checkout of {origin or 'an unknown remote'}, "
+                f"not {repo_url}. Remove it or choose a different directory."
+            )
+        logger.info("Updating existing repository...")
+        result = subprocess.run(
+            ["git", "pull", "origin", branch],
+            cwd=target_dir,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(
+                f"git pull in {target_dir} failed: {result.stderr}. "
+                "Resolve the repository state or remove the directory to re-clone."
+            )
+        logger.info("✓ Repository updated successfully")
+        return
 
-    except subprocess.TimeoutExpired:
-        logger.error("Git operation timed out")
-        return False
-    except Exception as e:  # noqa: BLE001
-        logger.error(f"Failed to download reference projects: {e}")
-        return False
-
-    return False
+    logger.info("Cloning repository...")
+    target_dir.parent.mkdir(parents=True, exist_ok=True)
+    result = subprocess.run(
+        [
+            "git",
+            "clone",
+            "--branch",
+            branch,
+            "--depth",
+            "1",
+            repo_url,
+            str(target_dir),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"git clone of {repo_url} failed: {result.stderr}")
+    logger.info("✓ Repository cloned successfully")
 
 
 def install_fabulator(install_dir: Path, verbose: bool = False) -> Path:
@@ -1020,7 +999,8 @@ def install_fabulator(install_dir: Path, verbose: bool = False) -> Path:
     Raises
     ------
     RuntimeError
-        If the installation or the build fails.
+        If Maven is missing or the build fails. A failed clone raises from
+        `clone_git_repo`.
     """
     fabulator_dir = (install_dir / "FABulator").absolute()
     repo_url = "https://github.com/FPGA-Research/FABulator.git"
@@ -1038,8 +1018,7 @@ def install_fabulator(install_dir: Path, verbose: bool = False) -> Path:
     logger.info(f"Installing FABulator in {fabulator_dir}")
 
     # TODO: Update branch to main, when new release available
-    if not clone_git_repo(repo_url, fabulator_dir, "develop"):
-        raise RuntimeError("Failed to install FABulator. Please install manually.")
+    clone_git_repo(repo_url, fabulator_dir, "develop")
 
     logger.info("Building FABulator with Maven, this may take a while")
     # Maven reports build errors on stdout, so without -v the output is

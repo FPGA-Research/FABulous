@@ -20,20 +20,9 @@ from loguru import logger
 from pytest_mock import MockerFixture
 
 from fabulous.fabulous import main
-from fabulous.fabulous_api import FABulous_API
 from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
 from fabulous.fabulous_repl.helper import clone_git_repo, setup_logger
 from fabulous.fabulous_settings import init_context, reset_context
-
-
-@pytest.fixture(autouse=True)
-def stub_fabric_loading(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Skip the real fabric load for every test in this module."""
-
-    def stub(*_args: object) -> None:
-        raise RuntimeError("Fabric loading is stubbed out in the argument tests")
-
-    monkeypatch.setattr(FABulous_API, "loadFabric", stub)
 
 
 @pytest.mark.parametrize(
@@ -1404,9 +1393,7 @@ def test_install_fabulator_builds(
     expected_code: int,
 ) -> None:
     """Install clones, then builds with Maven; -v lets the build output through."""
-    clone = mocker.patch(
-        "fabulous.fabulous_repl.helper.clone_git_repo", return_value=True
-    )
+    clone = mocker.patch("fabulous.fabulous_repl.helper.clone_git_repo")
     mocker.patch("fabulous.fabulous_repl.helper.shutil.which", return_value=which)
     set_env = mocker.patch("fabulous.fabulous_repl.helper.add_var_to_global_env")
     mvn = mocker.patch(
@@ -1451,9 +1438,13 @@ def test_clone_git_repo_checks_origin(
         ),
     )
 
-    result = clone_git_repo("https://github.com/FPGA-Research/FABulator.git", target)
+    url = "https://github.com/FPGA-Research/FABulator.git"
+    if updated:
+        clone_git_repo(url, target)
+    else:
+        with pytest.raises(FileExistsError, match="is a checkout of"):
+            clone_git_repo(url, target)
 
-    assert result == updated
     assert any(c.args[0][1] == "pull" for c in pull.call_args_list) == updated
     assert target.exists()
 
