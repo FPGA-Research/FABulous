@@ -159,8 +159,13 @@ class FABulousFabricMacroFlow(Classic):
         # The fabric-level VHDL top uses `work.my_package` from `models_pack`, so it
         # must be analysed first by GHDL.
         hdl_files: list[str] = []
-        models_pack = get_context().models_pack
-        if self._models_pack_first and models_pack:
+        if self._models_pack_first:
+            models_pack = get_context().models_pack
+            if models_pack is None:
+                raise FlowException(
+                    "The VHDL fabric top uses `work.my_package`, but no models "
+                    "pack is set. Set FAB_MODELS_PACK to the models pack file."
+                )
             hdl_files.append(str(models_pack.resolve()))
         hdl_files += [str(i) for i in fabric_hdl_paths]
 
@@ -457,21 +462,19 @@ class FABulousFabricMacroFlow(Classic):
         Raises
         ------
         ValueError
-            If any tile dimensions are not aligned to the pitch grid.
+            If a pitch is not positive, or if any tile dimensions are not aligned
+            to the pitch grid.
         """
+        if pitch_x <= 0 or pitch_y <= 0:
+            raise ValueError(
+                f"Routing pitch must be positive, got {pitch_x}, {pitch_y}."
+            )
         tile_size_errors: list[str] = []
 
         def check_multiple(tile_name: str, width: Decimal, height: Decimal) -> None:
             # Existing pitch alignment check (rounded division -> check fractional part)
-            if pitch_x != 0:
-                width_remainder = str(round(width / pitch_x, 2))[-2:]
-            else:
-                width_remainder = "00"
-
-            if pitch_y != 0:
-                height_remainder = str(round(height / pitch_y, 2))[-2:]
-            else:
-                height_remainder = "00"
+            width_remainder = str(round(width / pitch_x, 2))[-2:]
+            height_remainder = str(round(height / pitch_y, 2))[-2:]
 
             if width_remainder != "00":
                 tile_size_errors.append(

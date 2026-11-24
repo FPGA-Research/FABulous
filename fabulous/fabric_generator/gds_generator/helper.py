@@ -72,9 +72,9 @@ def get_offset(config: Config) -> tuple[Decimal, Decimal]:
 
 
 def round_up_decimal(value: Decimal, pitch: Decimal) -> Decimal:
-    """Round up value to the next multiple of pitch."""
-    if pitch == 0:
-        return value
+    """Round up value to the next multiple of pitch, which must be positive."""
+    if pitch <= 0:
+        raise ValueError(f"Pitch must be positive to round {value} to it, got {pitch}.")
     quotient = value // pitch
 
     remainder = value % pitch

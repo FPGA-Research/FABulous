@@ -337,18 +337,15 @@ class TestValidateTileSizes:
             flow._validate_tile_sizes(flow, mock_fabric, tile_sizes, pitch_x, pitch_y)
 
     def test_zero_pitch_handling(self, flow: MagicMock, mock_fabric: MagicMock) -> None:
-        """Test validation handles zero pitch gracefully."""
+        """Test validation rejects a zero pitch."""
         tile_sizes: dict[str, tuple[Decimal, Decimal]] = {
             "tile1": (Decimal(100), Decimal(200)),
         }
-        pitch_x: Decimal = Decimal(0)
-        pitch_y: Decimal = Decimal(0)
 
-        # Should not raise - zero pitch means no alignment check
-        result: bool = flow._validate_tile_sizes(
-            flow, mock_fabric, tile_sizes, pitch_x, pitch_y
-        )
-        assert result is True
+        with pytest.raises(ValueError, match="Routing pitch must be positive"):
+            flow._validate_tile_sizes(
+                flow, mock_fabric, tile_sizes, Decimal(0), Decimal(0)
+            )
 
     def test_supertile_validation(
         self, flow: MagicMock, mock_fabric: MagicMock, mocker: MockerFixture

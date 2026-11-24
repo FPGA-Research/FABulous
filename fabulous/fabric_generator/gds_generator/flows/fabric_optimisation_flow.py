@@ -563,9 +563,8 @@ class FABulousFabricOptimisationFlow(Flow):
                     f"Tile {tile_name} compilation failed:\n{error_trace}"
                 )
             if error_trace:
-                err(
-                    f"Tile {tile_name} had errors but state was recovered:\n"
-                    f"{error_trace}"
+                raise RuntimeError(
+                    f"Tile {tile_name} compilation failed:\n{error_trace}"
                 )
 
             # Verify compilation succeeded

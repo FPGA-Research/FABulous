@@ -337,8 +337,7 @@ class TestLoadTileMetricsFromJson:
         assert valid[OptMode.BALANCE].keys() == {"good"}
         assert all_[OptMode.BALANCE].keys() == {"good"}
 
-    def test_skips_entries_without_bbox(self, tmp_path: Path) -> None:
-        # No bbox, no error -> nothing to constrain; entry is dropped.
+    def test_rejects_entries_without_bbox(self, tmp_path: Path) -> None:
         payload = {
             OptMode.BALANCE.value: {
                 "no_bbox": {},
@@ -347,9 +346,8 @@ class TestLoadTileMetricsFromJson:
         path = tmp_path / "metrics.json"
         path.write_text(json.dumps(payload))
 
-        valid, all_ = FabricAreaOptimisation._load_tile_metrics_from_json(path)
-        assert valid[OptMode.BALANCE] == {}
-        assert all_[OptMode.BALANCE] == {}
+        with pytest.raises(ValueError, match="design__die__bbox"):
+            FabricAreaOptimisation._load_tile_metrics_from_json(path)
 
 
 def _make_tile(name: str) -> Tile:

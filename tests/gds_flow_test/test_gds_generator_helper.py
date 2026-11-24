@@ -154,11 +154,9 @@ class TestRoundUpDecimal:
         assert result == Decimal(5)
 
     def test_round_up_decimal_zero_pitch(self) -> None:
-        """Test rounding with zero pitch returns original value."""
-        value = Decimal("10.5")
-        pitch = Decimal(0)
-        result = round_up_decimal(value, pitch)
-        assert result == Decimal("10.5")
+        """Test rounding with zero pitch raises."""
+        with pytest.raises(ValueError, match="Pitch must be positive"):
+            round_up_decimal(Decimal("10.5"), Decimal(0))
 
     def test_round_up_decimal_fractional_pitch(self) -> None:
         """Test rounding with fractional pitch."""

@@ -701,7 +701,8 @@ class FabricAreaOptimisation(Step):
         mislead both the NLP lower bounds and the feasibility envelope.
 
         The two dicts are returned identical for now; the second slot remains
-        for backwards compatibility with `NLPTileProblem.all_tile_metrics`.
+        for backwards compatibility with `NLPTileProblem.all_tile_metrics`. An
+        entry with neither a die bbox nor an `error` field raises `ValueError`.
         """
         tile_data_raw = json.loads(path.resolve().read_text())
         valid_data: dict[OptMode, dict] = {}
@@ -720,7 +721,11 @@ class FabricAreaOptimisation(Step):
                     continue
 
                 if not data.get("design__die__bbox"):
-                    continue
+                    raise ValueError(
+                        f"Tile {tile_name} in mode {mode} of {path} has neither a "
+                        "`design__die__bbox` nor an `error` entry. Rerun the tile "
+                        "optimisation to regenerate the summary."
+                    )
 
                 parsed = cls._parse_tile_fields(data)
                 valid_dict[tile_name] = parsed
