@@ -31,6 +31,27 @@ regenerate the fabric with a current FABulous, or stay on nextpnr 0.11.1.
 
 All of these files are produced together by the `gen_routing_model` CLI command.
 
+## Experimental Himbächel database
+
+Initialize the nextpnr submodule from the FABulous repository root.
+
+```bash
+git submodule update --init experimental_plugin/himbaechel_db/_nextpnr
+```
+
+Build nextpnr from that checkout with `-DARCH=himbaechel -DHIMBAECHEL_UARCH=fabulous`.
+Put `bbasm` and `nextpnr-himbaechel` from the build on `PATH`.
+
+```bash
+FABulous -p my-project run --plugin "$PWD/experimental_plugin/himbaechel_db" \
+  "gen_routing_model --backend nextpnr-himbaechel"
+nextpnr-himbaechel --device FABulous --chipdb my-project/.FABulous/chipdb-fabulous.bin --test
+```
+
+The exporter supports single-clock fabrics with CSV or list switch matrices.
+It uses a fixed PIP delay and omits characterized timing.
+Set `FAB_HIMBAECHEL__BACKEND` to register a different backend name.
+
 ## `bel.txt` (legacy, unused)
 
 `bel.txt` is the primitive description file, in order of tiles. Each line is one

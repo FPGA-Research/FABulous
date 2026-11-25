@@ -9,6 +9,8 @@ on:
     branches: [main]
     paths:
       - "fabulous/**"
+      - "experimental_plugin/**"
+      - ".gitmodules"
       - "tests/**"
       - "pyproject.toml"
       - "uv.lock"
@@ -171,6 +173,54 @@ jobs:
           path: .coverage*
           if-no-files-found: warn
           include-hidden-files: true
+
+  himbaechel_plugin:
+    name: Himbächel plugin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          submodules: true
+
+      - name: Prepare container environment
+        uses: ./.github/actions/prepare_FABulous_container
+        with:
+          additional_system_packages: >-
+            cmake ninja-build libeigen3-dev libboost-dev
+            libboost-filesystem-dev libboost-program-options-dev
+            libboost-iostreams-dev libboost-thread-dev
+          install_ghdl_mcode: "false"
+          install_nvc: "false"
+
+      - name: Resolve nextpnr revision
+        id: nextpnr
+        run: echo "sha=$(git rev-parse HEAD:experimental_plugin/himbaechel_db/_nextpnr)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache nextpnr build
+        id: nextpnr-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/nextpnr-himbaechel
+          key: nextpnr-himbaechel-${{ runner.os }}-${{ steps.nextpnr.outputs.sha }}
+
+      - name: Build nextpnr-himbaechel and bbasm
+        if: steps.nextpnr-cache.outputs.cache-hit != 'true'
+        run: |
+          cmake -S experimental_plugin/himbaechel_db/_nextpnr -B "$RUNNER_TEMP/nextpnr-build" -G Ninja \
+            -DARCH=himbaechel -DHIMBAECHEL_UARCH=fabulous -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_PYTHON=OFF -DBUILD_GUI=OFF
+          ninja -C "$RUNNER_TEMP/nextpnr-build" nextpnr-himbaechel bbasm
+          mkdir -p "$RUNNER_TEMP/nextpnr-himbaechel"
+          cp "$RUNNER_TEMP/nextpnr-build/nextpnr-himbaechel" "$RUNNER_TEMP/nextpnr-build/bba/bbasm" \
+            "$RUNNER_TEMP/nextpnr-himbaechel/"
+
+      - name: Run Himbächel exporter test
+        run: |
+          export PATH="$RUNNER_TEMP/nextpnr-himbaechel:$PATH"
+          export NEXTPNR_HIMBAECHEL_TEST_BIN="$RUNNER_TEMP/nextpnr-himbaechel/nextpnr-himbaechel"
+          uv run pytest -v tests/plugins/test_himbaechel.py
 
   cache_test_durations:
     name: Cache test durations
