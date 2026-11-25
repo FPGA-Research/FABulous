@@ -31,6 +31,10 @@ _PIN_TYPES = {
     IO.OUTPUT: PinType.OUTPUT,
     IO.INOUT: PinType.INOUT,
 }
+_USER_CLOCK_WIRE = "$UserCLK"
+_GLOBAL_TILE = (0, 0)
+_GLOBAL_TILE_TYPE = "GLOBAL"
+_CONSTANT_DRIVERS = (("GND_DRV", "GND"), ("VCC_DRV", "VCC"))
 
 
 def _create_tile_type(
@@ -69,12 +73,6 @@ def _create_tile_type(
         tile_type.create_pip(source, sink, timing_class=PIP_CLASS)
 
     pads: list[tuple[str, str]] = []
-    if use_user_clock and any(bel.withUserCLK for bel in bels):
-        driver = chip.add_bel(tile_type, "CLK_DRV", "CLK_DRV", z=len(bels))
-        chip.add_pin(
-            tile_type, driver, pin="CLK_O", wire="$UserCLK", direction=PinType.OUTPUT
-        )
-
     for z, bel in enumerate(bels):
         bel_name = ascii_uppercase[z] if z < len(ascii_uppercase) else f"BEL{z}"
         db_bel = chip.add_bel(tile_type, bel_name, npnr_bel_type(bel), z=z)
@@ -109,7 +107,11 @@ def _create_tile_type(
             )
         if use_user_clock and bel.with_user_clk:
             chip.add_pin(
-                tile_type, db_bel, pin="CLK", wire="$UserCLK", direction=PinType.INPUT
+                tile_type,
+                db_bel,
+                pin="CLK",
+                wire=_USER_CLOCK_WIRE,
+                direction=PinType.INPUT,
             )
 
     tile_ports = [] if tile is None else tile.ports_info
@@ -119,6 +121,25 @@ def _create_tile_type(
     )
     chip.set_tile_metadata(tile_type, bel_count=len(bels), port_counts=port_counts)
     return pads
+
+
+def _create_global_tile_type(chip: FabulousChip, *, use_user_clock: bool) -> None:
+    """Create the tile type of the global clock and constant driver BELs."""
+    tile_type = chip.create_tile_type(_GLOBAL_TILE_TYPE)
+    if use_user_clock:
+        clock = chip.add_bel(tile_type, "CLK", "Global_Clock", z=0)
+        chip.add_pin(
+            tile_type,
+            clock,
+            pin="CLK",
+            wire=_USER_CLOCK_WIRE,
+            direction=PinType.OUTPUT,
+        )
+    for z, (bel_type, wire) in enumerate(_CONSTANT_DRIVERS, start=1):
+        tile_type.create_wire(wire, const_value=_CONSTANTS[wire])
+        driver = chip.add_bel(tile_type, bel_type, bel_type, z=z)
+        chip.add_pin(tile_type, driver, pin=wire, wire=wire, direction=PinType.OUTPUT)
+    chip.set_tile_metadata(tile_type, bel_count=0, port_counts=(0, 0, 0, 0))
 
 
 def generate_chipdb(
@@ -163,6 +184,18 @@ def generate_chipdb(
                 fixed_wires[x, y].add(wire.source)
                 fixed_wires[dx, dy].add(wire.destination)
 
+    global_x, global_y = _GLOBAL_TILE
+    if (
+        fabric.tile[global_y][global_x] is not None
+        or _GLOBAL_TILE in supertiles
+        or fixed_wires[_GLOBAL_TILE]
+    ):
+        raise PluginError(
+            f"Tile X{global_x}Y{global_y} must be NULL to hold the global clock "
+            "and constant drivers."
+        )
+
+    use_user_clock = not fabric.disable_user_clk
     real_bel_count = 0
     tile_types: dict[
         tuple[str | None, str | None, tuple[str, ...]],
@@ -170,6 +203,8 @@ def generate_chipdb(
     ] = {}
     for y, row in enumerate(fabric.tile):
         for x, tile in enumerate(row):
+            if (x, y) == _GLOBAL_TILE:
+                continue
             supertile = supertiles.get((x, y))
             tile_name = None if tile is None else tile.name
             supertile_name = None if supertile is None else supertile.name
@@ -183,7 +218,7 @@ def generate_chipdb(
                     tile=tile,
                     supertile=supertile,
                     fixed_wires=wires,
-                    use_user_clock=not fabric.disable_user_clk,
+                    use_user_clock=use_user_clock,
                 )
                 tile_types[key] = name, pads
             name, pads = tile_types[key]
@@ -197,7 +232,18 @@ def generate_chipdb(
 
     if real_bel_count == 0:
         raise PluginError("The Himbächel chip database requires at least one BEL.")
+    _create_global_tile_type(chip, use_user_clock=use_user_clock)
+    chip.set_tile_type(global_x, global_y, _GLOBAL_TILE_TYPE)
     for component in nx.connected_components(fixed_graph):
         if len(component) > 1:
             chip.add_fixed_node(component)
+    if use_user_clock:
+        chip.add_fixed_node(
+            {
+                (x, y, _USER_CLOCK_WIRE)
+                for y in range(height)
+                for x in range(width)
+                if chip.tile_type_at(x, y).has_wire(_USER_CLOCK_WIRE)
+            }
+        )
     return {"chipdb-fabulous.bin": chip.to_bytes(bel_count=real_bel_count)}
