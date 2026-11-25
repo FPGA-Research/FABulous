@@ -6,7 +6,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
-from dotenv import set_key
+from dotenv import set_key, unset_key
 from packaging.version import Version
 from pydantic import ValidationError
 from pytest_mock import MockerFixture
@@ -219,13 +219,10 @@ class TestFABulousSettings:
     @pytest.mark.parametrize(
         ("configured_pdk", "expected_pdk"),
         [
-            ("sky130", "sky130A"),
             ("sky130B", "sky130B"),
             ("sky130A", "sky130A"),
-            ("ihp-sg13", "ihp-sg13g2"),
             ("ihp-sg13g2", "ihp-sg13g2"),
             ("ihp-sg13cmos5l", "ihp-sg13cmos5l"),
-            ("gf180mcu", "gf180mcuD"),
         ],
     )
     def test_pdk_variant_resolution(
@@ -237,7 +234,7 @@ class TestFABulousSettings:
         configured_pdk: str,
         expected_pdk: str,
     ) -> None:
-        """FAB_PDK family names auto-resolve to default variant; variants stay."""
+        """FAB_PDK variant names resolve to themselves."""
         pdk_root = tmp_path / "pdk_root"
         pdk_root.mkdir()
         monkeypatch.setenv("FAB_PDK", configured_pdk)
@@ -252,6 +249,51 @@ class TestFABulousSettings:
 
         settings = init_context(project)
         assert settings.pdk == expected_pdk
+
+    @pytest.mark.parametrize("family", ["sky130", "ihp-sg13", "gf180mcu"])
+    def test_pdk_family_name_rejected(
+        self,
+        project: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        mocker: MockerFixture,
+        family: str,
+    ) -> None:
+        """A FAB_PDK family name fails before ciel enables a PDK."""
+        monkeypatch.setenv("FAB_PDK", family)
+        mocker.patch("fabulous.fabulous_settings.which", return_value=None)
+        enable = mocker.patch("ciel.manage.enable")
+
+        with pytest.raises(ValidationError, match=f"FAB_PDK={family} is a PDK family"):
+            init_context(project)
+        enable.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("proj_lang", "guessed_models_pack"),
+        [
+            ("verilog", "models_pack.v"),
+            ("vhdl", "models_pack.vhdl"),
+            ("vhdl", "my_lib.vhdl"),
+        ],
+    )
+    def test_unset_models_pack_is_guessed_from_fabric(
+        self,
+        project: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        mocker: MockerFixture,
+        proj_lang: str,
+        guessed_models_pack: str,
+    ) -> None:
+        """An unset FAB_MODELS_PACK resolves to the legacy Fabric/ models pack."""
+        monkeypatch.delenv("FAB_MODELS_PACK", raising=False)
+        unset_key(project / ".FABulous" / ".env", "FAB_MODELS_PACK")
+        monkeypatch.setenv("FAB_PROJ_LANG", proj_lang)
+        (project / "Fabric" / guessed_models_pack).touch()
+        mocker.patch("fabulous.fabulous_settings.which", return_value=None)
+
+        assert (
+            init_context(project).models_pack
+            == (project / "Fabric" / guessed_models_pack).absolute()
+        )
 
 
 class TestFieldValidators:
@@ -1100,9 +1142,8 @@ class TestCheckPdkAutoResolution:
     @pytest.mark.parametrize(
         ("pdk_name", "expected_family"),
         [
-            ("sky130", "sky130"),
-            ("gf180mcu", "gf180mcu"),
-            ("ihp-sg13", "ihp-sg13"),
+            ("sky130A", "sky130"),
+            ("gf180mcuD", "gf180mcu"),
             ("ihp-sg13g2", "ihp-sg13"),
             ("ihp-sg13cmos5l", "ihp-sg13"),
             ("custom_unknown_pdk", None),

@@ -561,6 +561,16 @@ class FABulousSettings(BaseSettings):
             ciel.families.Family.by_name[pdk_family] if pdk_family is not None else None
         )
 
+        if (
+            ciel_family is not None
+            and self.pdk == ciel_family.name
+            and self.pdk not in ciel_family.variants
+        ):
+            raise ValueError(
+                f"FAB_PDK={self.pdk} is a PDK family; set it to one of its "
+                f"variants {ciel_family.variants}."
+            )
+
         # Case 3 & 4: pdk set but pdk_root missing
         if self.pdk_root is None:
             if ciel_family is not None:
@@ -612,14 +622,6 @@ class FABulousSettings(BaseSettings):
                 "https://fossi-foundation.github.io/ciel-releases"
             ),
         )
-
-        if self.pdk == ciel_family.name and self.pdk not in ciel_family.variants:
-            logger.warning(
-                "FAB_PDK is set to a supported family name, but it should be set to "
-                "the variant name. "
-                "Auto resolving to the default variant for the family."
-            )
-            self.pdk = ciel_family.default_variant
 
         logger.info(
             f"Auto-resolved PDK hash: {self.pdk_hash[:12]} for family "

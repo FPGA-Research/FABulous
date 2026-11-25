@@ -7,7 +7,6 @@ in the FPGA fabric:
 - BelPort: Port on a BEL (Basic Element of Logic)
 - SlicedPort: A sliced portion of another port
 - SharedPort: A port shared between multiple BELs
-- ConfigPort: A configuration port with features
 """
 
 from typing import TYPE_CHECKING
@@ -16,8 +15,6 @@ from fabulous.fabric_definition.define import (
     IO,
     Direction,
     ExpandMode,
-    FeatureType,
-    FeatureValue,
     Side,
 )
 
@@ -750,64 +747,6 @@ class BelPort(Port):
         }
 
 
-class ConfigPort(Port):
-    """A configuration port with features.
-
-    Parameters
-    ----------
-    name : str
-        The name of the port.
-    io_direction : IO
-        The I/O direction (INPUT, OUTPUT, INOUT).
-    width : int
-        The bit width of the port.
-    features : list[FeatureValue] | None
-        List of features associated with this port.
-        Defaults to None, which resolves to an empty list.
-    feature_type : FeatureType
-        The type of feature encoding. Defaults to FeatureType.ENUMERATE.
-    """
-
-    _features: list[FeatureValue]
-    _feature_type: FeatureType
-
-    def __init__(
-        self,
-        name: str,
-        io_direction: IO,
-        width: int,
-        features: list[FeatureValue] | None = None,
-        feature_type: FeatureType = FeatureType.ENUMERATE,
-    ) -> None:
-        super().__init__(name, io_direction, width)
-        self._features = features if features is not None else []
-        self._feature_type = feature_type
-
-    @property
-    def features(self) -> list[FeatureValue]:
-        """The list of features associated with this port."""
-        return self._features
-
-    @property
-    def feature_type(self) -> FeatureType:
-        """The type of feature encoding."""
-        return self._feature_type
-
-    def __repr__(self) -> str:
-        """Return a string representation of the ConfigPort."""
-        return (
-            f"ConfigPort({self.io_direction.value} "
-            f"{self.name}[{self.width - 1}:0], features={self.features})"
-        )
-
-    def serialize(self) -> dict:
-        """Serialize the config port to a dictionary."""
-        return super().serialize() | {
-            "features": self.features,
-            "feature_type": self.feature_type.value,
-        }
-
-
 class SharedPort(Port):
     """A port shared between multiple BELs.
 
@@ -860,7 +799,3 @@ class SharedPort(Port):
     def serialize(self) -> dict:
         """Serialize the shared port to a dictionary."""
         return super().serialize() | {"shared_with": self.shared_with}
-
-
-# Type alias for any port type
-GenericPort = Port | TilePort | SlicedPort | BelPort | ConfigPort | SharedPort

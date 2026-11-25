@@ -6,13 +6,10 @@ import pytest
 
 from fabulous.fabric_definition.define import (
     IO,
-    FeatureType,
-    FeatureValue,
     Side,
 )
 from fabulous.fabric_definition.port import (
     BelPort,
-    ConfigPort,
     Port,
     SharedPort,
     SlicedPort,
@@ -212,27 +209,6 @@ class TestBelPort:
         assert data["prefix"] == "lut_"
         assert data["external"] is False
         assert data["control"] is False
-
-
-class TestConfigPort:
-    """Tests for ConfigPort."""
-
-    def test_defaults(self) -> None:
-        """Features default to empty and feature_type to ENUMERATE."""
-        port = ConfigPort(name="cfg", io_direction=IO.INPUT, width=8)
-        assert port.features == []
-        assert port.feature_type == FeatureType.ENUMERATE
-
-    def test_custom_features(self) -> None:
-        """Custom features are stored as given."""
-        features = [FeatureValue("INIT", 0), FeatureValue("MODE", None)]
-        port = ConfigPort(
-            name="cfg",
-            io_direction=IO.INPUT,
-            width=2,
-            features=features,
-        )
-        assert port.features == features
 
 
 class TestSlicedPort:

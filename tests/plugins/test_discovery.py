@@ -10,6 +10,7 @@ from pytest_mock import MockerFixture
 from fabulous.custom_exception import PluginError
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabric_generator.parser.parse_csv import parseFabricCSV
+from fabulous.fabulous_settings import init_context, reset_context
 from fabulous.plugins import PLUGIN_API_VERSION
 from fabulous.plugins import manager as manager_module
 from fabulous.plugins.manager import BuiltinPlugin, PluginManager
@@ -274,3 +275,32 @@ def test_skip_broken_defaults_to_the_setting(
     manager = PluginManager.create(skip_broken=None)
 
     assert manager.pm.get_plugin("broke") is None
+
+
+@pytest.mark.parametrize("api_mode", [False, True], ids=["project", "api-mode"])
+@pytest.mark.parametrize(
+    ("plugin_dir_env", "raises"),
+    [
+        pytest.param(None, False, id="default-missing-skipped"),
+        pytest.param("missing_plugins", True, id="explicit-missing-raises"),
+    ],
+)
+def test_missing_plugin_dir(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    api_mode: bool,
+    plugin_dir_env: str | None,
+    raises: bool,
+) -> None:
+    """Only an explicit `FAB_PLUGIN_DIR` that is not a directory fails discovery."""
+    monkeypatch.delenv("FAB_PLUGIN_DIR", raising=False)
+    if plugin_dir_env is not None:
+        monkeypatch.setenv("FAB_PLUGIN_DIR", str(project / plugin_dir_env))
+    reset_context()
+    init_context(project, api_mode=api_mode)
+
+    if raises:
+        with pytest.raises(PluginError, match="is not a directory"):
+            PluginManager.create()
+    else:
+        PluginManager.create()

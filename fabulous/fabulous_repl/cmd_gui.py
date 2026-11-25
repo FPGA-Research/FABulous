@@ -200,6 +200,11 @@ class GuiCommandSet(ReplCommandSet):
         layer_file = (
             pdk_root / pdk_name / "libs.tech" / "klayout" / "tech" / layer_file_name
         )
+        if not layer_file.is_file():
+            raise FileNotFoundError(
+                f"KLayout layer file {layer_file} not found for PDK {pdk_name}; add "
+                "the PDK to KLAYOUT_LAYER_FILE_NAMES or check the PDK install."
+            )
         logger.info(f"Start klayout GUI with gds: {gds_file}")
         logger.info(f"Layer property file: {layer_file!s}")
         sp.run(

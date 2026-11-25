@@ -776,22 +776,10 @@ class PluginManager:
     def create(
         cls, extra_plugins: Iterable[str] = (), skip_broken: bool | None = None
     ) -> Self:
-        """Build a manager with every plugin source discovered.
+        """Build a manager from built-in, directory, entry-point and session plugins.
 
-        Parameters
-        ----------
-        extra_plugins : Iterable[str]
-            Session plugins, the `-m/--plugin` values. Defaults to ().
-        skip_broken : bool | None
-            Override for the `skip_broken_plugins` setting. Defaults to None,
-            which reads the setting.
-
-        Returns
-        -------
-        Self
-            The populated manager, with every plugin source discovered and the
-            registries built. Firing `fabulous_startup` is the caller's
-            job, through `notify_startup`.
+        `skip_broken` None reads the setting. Raise `PluginError` when an explicit
+        `FAB_PLUGIN_DIR` is not a directory. The caller fires `notify_startup`.
         """
         if skip_broken is None:
             skip_broken = get_context().skip_broken_plugins
@@ -799,9 +787,17 @@ class PluginManager:
         manager = cls(skip_broken=skip_broken)
         manager._register_builtins()
 
-        plugin_dir = get_context().plugin_dir
+        context = get_context()
+        plugin_dir = context.plugin_dir
         if not plugin_dir.is_absolute():
-            plugin_dir = get_context().proj_dir / plugin_dir
+            plugin_dir = context.proj_dir / plugin_dir
+
+        plugin_dir_is_explicit = "plugin_dir" in context.model_fields_set
+        if plugin_dir_is_explicit and not plugin_dir.is_dir():
+            raise PluginError(
+                f"FAB_PLUGIN_DIR={plugin_dir} is not a directory; create it or "
+                "unset FAB_PLUGIN_DIR."
+            )
 
         if plugin_dir.is_dir():
             for child in sorted(plugin_dir.iterdir(), key=lambda p: p.name):

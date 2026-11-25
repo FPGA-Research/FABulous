@@ -905,8 +905,14 @@ def test_default_writer_is_verilog(
                 "run",
             ],
             False,
-            0,
+            2,
             id="run-none",
+        ),
+        pytest.param(
+            ["FABulous", "-p", "{project}", "run", ""],
+            False,
+            2,
+            id="run-empty",
         ),
         pytest.param(
             ["FABulous", "-p", "{project}", "run", "help"],
@@ -977,7 +983,7 @@ def test_default_writer_is_verilog(
         pytest.param(
             ["FABulous", "{project}", "--commands", ""],
             False,
-            0,
+            2,
             id="empty-commands",
         ),
     ],

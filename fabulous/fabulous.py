@@ -718,6 +718,8 @@ def run_cmd(
 
     Alias: r
     """
+    if not commands:
+        raise typer.BadParameter("No commands given; pass 'cmd1; cmd2'.")
     repl = FABulousREPL(
         get_context().proj_lang,
         force=force,
@@ -734,13 +736,6 @@ def run_cmd(
     if repl.exit_code:
         logger.error("Loading the fabric failed. Fix the fabric definition first.")
         raise typer.Exit(repl.exit_code)
-    # Ensure commands is a list
-    if isinstance(commands, str):
-        commands = [commands]
-    if commands is None or commands == [""] or commands == []:
-        logger.warning("No commands provided, exiting")
-        return
-
     # Create and execute command pipeline
     pipeline = CommandPipeline(repl, force=force)
 
@@ -1077,24 +1072,17 @@ def convert_legacy_args_with_deprecation_warning() -> None:
         except typer.Exit as e:
             sys.exit(e.exit_code)
     elif args.commands is not None:
-        # Convert legacy --commands to new typer run command
-        # Parse commands first to handle empty case
         parsed_commands = [
             cmd.strip() for cmd in args.commands.split("; ") if cmd.strip()
         ]
-
-        # Handle empty commands case - exit gracefully
-        if not parsed_commands:
-            logger.info("No commands provided, exiting")
-            sys.exit(0)
-
-        # Use the new Typer run command internally
-        # Pass None when no project directory provided to trigger dotenv resolution
         try:
             run_cmd(
                 commands=parsed_commands,
                 force=args.force,
             )
+        except typer.BadParameter as e:
+            e.show()
+            sys.exit(e.exit_code)
         except typer.Exit as e:
             sys.exit(e.exit_code)
     else:

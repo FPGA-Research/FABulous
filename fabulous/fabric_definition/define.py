@@ -261,40 +261,6 @@ class FeatureType(StrEnum):
     FEATURE_MAP = "FEATURE_MAP"
 
 
-class FeatureValue(NamedTuple):
-    """Named tuple representing a feature value for configuration.
-
-    Attributes
-    ----------
-    name : str
-        The name of the feature
-    value : int | None
-        The value of the feature, or None if undefined
-    """
-
-    name: str
-    value: int | None
-
-    def value_as_bitstring(self) -> str:
-        """Convert the feature value to a bitstring representation.
-
-        Returns
-        -------
-        str
-            A bitstring representation of the value, or 'x' if value is None.
-
-        Raises
-        ------
-        ValueError
-            If the value is not None or an integer.
-        """
-        if self.value is None:
-            return "x"
-        if isinstance(self.value, int):
-            return f"{self.value:01b}"
-        raise ValueError(f"Invalid value type: {type(self.value)} for {self.name}")
-
-
 class TileSize(NamedTuple):
     """Named tuple representing the size of a tile."""
 

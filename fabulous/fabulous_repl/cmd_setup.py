@@ -118,22 +118,15 @@ class SetupCommandSet(ReplCommandSet):
             repl.fabulousAPI.loadFabric(file)
             repl.csvFile = file
 
+        all_tile = [t.name for t in repl.fabulousAPI.fabric.get_all_unique_tiles()]
+        for name in all_tile:
+            if not (repl.projectDir / "Tile" / name).is_dir():
+                raise FileNotFoundError(
+                    f"Tile {name} is in the fabric but has no Tile/{name}/ folder; "
+                    "add it or remove the tile from the fabric."
+                )
+        repl.all_tile = all_tile
         repl.fabric_loaded = True
-        tile_by_path = [
-            f.stem for f in (repl.projectDir / "Tile/").iterdir() if f.is_dir()
-        ]
-        tile_by_fabric = list(repl.fabulousAPI.fabric.tileDic.keys())
-        super_tile_by_fabric = list(repl.fabulousAPI.fabric.superTileDic.keys())
-        repl.all_tile = list(
-            set(tile_by_path) & set(tile_by_fabric + super_tile_by_fabric)
-        )
-
-        if not repl.all_tile:
-            logger.error(
-                "No tiles found in the project tiles directory that match the tiles "
-                "defined in the fabric.csv"
-            )
-            raise ValueError
 
         repl.enable_category(CMD_FABRIC_FLOW)
         repl.enable_category(CMD_USER_DESIGN_FLOW)

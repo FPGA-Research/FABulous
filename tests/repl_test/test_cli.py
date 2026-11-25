@@ -50,6 +50,24 @@ def test_load_fabric(cli: FABulousREPL, caplog: pytest.LogCaptureFixture) -> Non
     assert "Complete" in log[-1]
 
 
+def test_load_fabric_tile_without_tile_folder_fails(
+    cli: FABulousREPL, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A fabric tile with no `Tile/<name>/` folder fails `load_fabric`."""
+    project_dir = cli.projectDir
+    (project_dir / "Other").mkdir()
+    (project_dir / "Tile" / "W_IO").rename(project_dir / "Other" / "W_IO")
+    fabric_csv = project_dir / "fabric.csv"
+    fabric_csv.write_text(
+        fabric_csv.read_text().replace("./Tile/W_IO/", "./Other/W_IO/")
+    )
+
+    run_cmd(cli, "load_fabric")
+
+    assert cli.exit_code != 0
+    assert "Tile W_IO is in the fabric but has no Tile/W_IO/ folder" in caplog.text
+
+
 @pytest.mark.parametrize(
     ("argv", "use_cwd"),
     [
@@ -786,6 +804,41 @@ def test_start_klayout_gui_layer_file(
     cmd: list[str] = run_mock.call_args.args[0]
     assert "-l" in cmd, f"klayout invocation missing -l: {cmd}"
     assert Path(cmd[cmd.index("-l") + 1]) == expected_layer_file
+
+
+def test_start_klayout_gui_missing_layer_file_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mocker: MockerFixture,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """A missing `<pdk>.lyp` fails the command before KLayout starts."""
+    reset_context()
+    for key in list(os.environ.keys()):
+        if key.startswith("FAB_"):
+            monkeypatch.delenv(key, raising=False)
+    pdk_root = tmp_path / "custom_pdk"
+    pdk_root.mkdir()
+    monkeypatch.setenv("FAB_PDK", "custom")
+    monkeypatch.setenv("FAB_PDK_ROOT", str(pdk_root))
+    gds_file = tmp_path / "fabric.gds"
+    gds_file.touch()
+    run_mock = mocker.patch("subprocess.run", return_value=MOCK_COMPLETED_PROCESS)
+
+    project_dir = tmp_path / "proj"
+    create_project(project_dir)
+    init_context(project_dir)
+    setup_logger(0, False)
+    use_core_only_plugins(monkeypatch)
+    cli = FABulousREPL(
+        "verilog", force=False, interactive=False, verbose=False, debug=True
+    )
+    run_cmd(cli, f"start_klayout_gui {gds_file}")
+
+    assert cli.exit_code != 0
+    captured = capfd.readouterr()
+    assert "KLayout layer file" in captured.out + captured.err
+    run_mock.assert_not_called()
 
 
 class TestResolveDirectionalFix:
