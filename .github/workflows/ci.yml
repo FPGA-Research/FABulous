@@ -46,6 +46,8 @@ jobs:
               - 'CLAUDE.md'
               - '.cursorrules'
               - '.github/copilot-instructions.md'
+              - 'experimental_plugin/**'
+              - '.gitmodules'
               - 'tests/**'
               - 'pyproject.toml'
               - 'uv.lock'

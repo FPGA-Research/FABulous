@@ -111,6 +111,13 @@ PLACEMENT_ESTIMATE_TEXT: str = (
     + "\n"
 )
 
+LOGIC_CELL_BEL_NAMES = frozenset(("LUT4c_frame_config", "LUT4c_frame_config_dffesr"))
+
+
+def npnr_bel_type(bel: Bel) -> str:
+    """Return `FABULOUS_LC` for the LUT4 logic cells, otherwise the BEL name."""
+    return "FABULOUS_LC" if bel.name in LOGIC_CELL_BEL_NAMES else bel.name
+
 
 def _bel_timing_lines(timing: BelTiming) -> list[str]:
     """Serialize characterized BEL timing arcs into `bel.v3` lines.
@@ -181,9 +188,7 @@ def bel_lines(
         `(v1_line, v2_lines, v3_lines, constrain_lines)` - the legacy bel.txt
         line, the bel.v2/bel.v3 block lines, and zero or one `set_io` line.
     """
-    c_type = bel.name
-    if bel.name in ("LUT4c_frame_config", "LUT4c_frame_config_dffesr"):
-        c_type = "FABULOUS_LC"
+    c_type = npnr_bel_type(bel)
     bel_inputs = [p.name for p in bel.input_ports]
     bel_outputs = [p.name for p in bel.output_ports]
     v1_line = (
