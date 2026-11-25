@@ -10,6 +10,7 @@ correct algorithm so that regression cannot reappear unnoticed.
 # ruff: noqa: SLF001
 
 import json
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -348,6 +349,47 @@ class TestLoadTileMetricsFromJson:
 
         with pytest.raises(ValueError, match="design__die__bbox"):
             FabricAreaOptimisation._load_tile_metrics_from_json(path)
+
+    @pytest.mark.parametrize(
+        ("sites", "expected", "error"),
+        [
+            pytest.param(
+                [(0.46, 2.72), (0.46, 2.72)],
+                (Decimal("0.46"), Decimal("2.72")),
+                None,
+                id="shared-site",
+            ),
+            pytest.param([(0.46, 2.72), None], None, "Rerun", id="missing-site"),
+            pytest.param(
+                [(0.46, 2.72), (0.46, 3.2)], None, "2 placement sites", id="two-sites"
+            ),
+        ],
+    )
+    def test_site_pitch(
+        self,
+        tmp_path: Path,
+        sites: list[tuple[float, float] | None],
+        expected: tuple[Decimal, Decimal] | None,
+        error: str | None,
+    ) -> None:
+        tiles: dict[str, dict[str, object]] = {}
+        for index, site in enumerate(sites):
+            entry: dict[str, object] = {
+                "design__die__bbox": "0 0 50 200",
+                "design__core__bbox": "0 0 50 200",
+            }
+            if site is not None:
+                entry["pdk__site_width"], entry["pdk__site_height"] = site
+            tiles[f"tile{index}"] = entry
+        path = tmp_path / "metrics.json"
+        path.write_text(json.dumps({OptMode.BALANCE.value: tiles}))
+        valid, _ = FabricAreaOptimisation._load_tile_metrics_from_json(path)
+
+        if error is None:
+            assert FabricAreaOptimisation._site_pitch(valid) == expected
+        else:
+            with pytest.raises(ValueError, match=error):
+                FabricAreaOptimisation._site_pitch(valid)
 
 
 def _make_tile(name: str) -> Tile:

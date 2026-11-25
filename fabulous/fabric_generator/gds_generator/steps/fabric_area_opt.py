@@ -678,12 +678,38 @@ class FabricAreaOptimisation(Step):
         ):
             if data.get(key) is not None:
                 result[key] = float(data[key])
+        for key in ("pdk__site_width", "pdk__site_height"):
+            if data.get(key) is not None:
+                result[key] = Decimal(str(data[key]))
         probes_raw = data.get("fabulous__clean_probes")
         if probes_raw:
             result["fabulous__clean_probes"] = [
                 [float(v) for v in bbox] for bbox in probes_raw
             ]
         return result
+
+    @staticmethod
+    def _site_pitch(tile_metrics: dict[OptMode, dict]) -> tuple[Decimal, Decimal]:
+        """Return the `(width, height)` placement site shared by every tile entry.
+
+        Raises `ValueError` when an entry lacks the site metrics or tiles disagree.
+        """
+        sites: set[tuple[Decimal, Decimal]] = set()
+        for mode, tiles in tile_metrics.items():
+            for tile_name, data in tiles.items():
+                if "pdk__site_width" not in data or "pdk__site_height" not in data:
+                    raise ValueError(
+                        f"Tile {tile_name} in mode {mode.value} has no "
+                        "`pdk__site_width`/`pdk__site_height`. Rerun the tile "
+                        "optimisation to regenerate TILE_OPT_INFO."
+                    )
+                sites.add((data["pdk__site_width"], data["pdk__site_height"]))
+        if len(sites) != 1:
+            raise ValueError(
+                f"Tile optimisation entries report {len(sites)} placement sites "
+                f"{sorted(sites)}; the NLP needs exactly one site to round to."
+            )
+        return sites.pop()
 
     @classmethod
     def _load_tile_metrics_from_json(
@@ -735,7 +761,11 @@ class FabricAreaOptimisation(Step):
 
         return valid_data, all_data
 
-    def run(self, state_in: State, **_kwargs: str) -> tuple[ViewsUpdate, MetricsUpdate]:
+    def run(
+        self,
+        state_in: State,  # noqa: ARG002
+        **_kwargs: str,
+    ) -> tuple[ViewsUpdate, MetricsUpdate]:
         """Solve NLP problem for optimal tile dimensions."""
         info("Formulating NLP problem using pymoo...")
         tile_opt_info: Path | None = self.config["TILE_OPT_INFO"]
@@ -753,8 +783,7 @@ class FabricAreaOptimisation(Step):
             fabric, valid_metrics, all_metrics, area_margin=area_margin
         )
 
-        x_pitch = Decimal(state_in.metrics.get("pdk__site_width", 0.5))
-        y_pitch = Decimal(state_in.metrics.get("pdk__site_height", 0.5))
+        x_pitch, y_pitch = self._site_pitch(valid_metrics)
 
         n_row_vars = len(set(problem.row_groups.values()))
 
