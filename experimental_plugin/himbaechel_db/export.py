@@ -1,6 +1,7 @@
 """Map a FABulous fabric to the Himbächel routing graph."""
 
 from collections import defaultdict
+from itertools import product
 from string import ascii_uppercase
 from typing import TYPE_CHECKING
 
@@ -8,19 +9,29 @@ import networkx as nx
 
 from fabulous.custom_exception import PluginError
 from fabulous.fabric_cad.gen_npnr_model import (
+    CARRY_CICO_DELAY,
+    CARRY_I_DELAY,
     DUMMY_PIP_DELAY,
+    FF_CLK_TO_Q,
+    FF_HOLD,
+    FF_SETUP,
+    IO_CLK_TO_OUT,
+    IO_HOLD,
+    IO_SETUP,
+    LUT_DELAY,
     PIP_DELAY_SCALE,
     npnr_bel_type,
 )
 from fabulous.fabric_definition.define import IO, Direction
 
-from .database import PIP_CLASS, FabulousChip, PinType
+from .database import PIP_CLASS, ClockEdge, FabulousChip, PinType, TimingValue
 
 if TYPE_CHECKING:
     from fabulous.fabric_cad.timing_model.FABulous_timing_model_interface import (
         FABulousTimingModelInterface,
     )
     from fabulous.fabric_cad.timing_model.models import TimingModelTarget
+    from fabulous.fabric_definition.bel import Bel
     from fabulous.fabric_definition.fabric import Fabric
     from fabulous.fabric_definition.supertile import SuperTile
     from fabulous.fabric_definition.tile import Tile
@@ -35,6 +46,9 @@ _USER_CLOCK_WIRE = "$UserCLK"
 _GLOBAL_TILE = (0, 0)
 _GLOBAL_TILE_TYPE = "GLOBAL"
 _CONSTANT_DRIVERS = (("GND_DRV", "GND"), ("VCC_DRV", "VCC"))
+_LOGIC_CELL = "FABULOUS_LC"
+_LUT_INPUTS = ("I0", "I1", "I2", "I3")
+_CLOCK_PIN = "CLK"
 
 
 def _create_tile_type(
@@ -142,6 +156,59 @@ def _create_global_tile_type(chip: FabulousChip, *, use_user_clock: bool) -> Non
     chip.set_tile_metadata(tile_type, bel_count=0, port_counts=(0, 0, 0, 0))
 
 
+def _ps(ns: float) -> TimingValue:
+    """Convert a delay in ns to a dbgen timing value in ps."""
+    return TimingValue(round(ns * 1000))
+
+
+def timing_variant(cell_type: str, features: dict[str, bool]) -> str:
+    """Name a cell timing variant by its type and enabled features, sorted."""
+    return cell_type + "".join(
+        f"_{name}" for name in sorted(features) if features[name]
+    )
+
+
+def _add_logic_cell_timing(chip: FabulousChip) -> None:
+    """Add the `FABULOUS_LC` arcs for every `FF` and `I0MUX` combination."""
+    for ff, i0mux in product((False, True), repeat=2):
+        cell = chip.add_cell_timing(
+            timing_variant(_LOGIC_CELL, {"FF": ff, "I0MUX": i0mux})
+        )
+        cell.add_comb_arc("Ci", "Co", _ps(CARRY_CICO_DELAY))
+        cell.add_comb_arc("I1", "Co", _ps(CARRY_I_DELAY))
+        cell.add_comb_arc("I2", "Co", _ps(CARRY_I_DELAY))
+        data_inputs = (*_LUT_INPUTS, "Ci") if i0mux else _LUT_INPUTS
+        for pin in data_inputs:
+            if ff:
+                cell.add_setup_hold(
+                    _CLOCK_PIN, pin, ClockEdge.RISING, _ps(FF_SETUP), _ps(FF_HOLD)
+                )
+            else:
+                cell.add_comb_arc(pin, "O", _ps(LUT_DELAY))
+        if ff:
+            cell.add_clock_out(_CLOCK_PIN, "O", ClockEdge.RISING, _ps(FF_CLK_TO_Q))
+
+
+def _add_io_timing(chip: FabulousChip, cell_type: str, bel: "Bel") -> None:
+    """Add the registered arcs of an `InPass4` or `OutPass4` cell type."""
+    pins = [
+        wire.removeprefix(bel.prefix)
+        for port in bel.input_ports + bel.output_ports
+        for wire in port.expand()
+    ]
+    data_pins = [pin for pin in pins if pin[0] in "IO" and pin[1:].isdigit()]
+    if cell_type.startswith("OutPass4_frame_config"):
+        cell = chip.add_cell_timing(cell_type)
+        for pin in data_pins:
+            cell.add_setup_hold(
+                _CLOCK_PIN, pin, ClockEdge.RISING, _ps(IO_SETUP), _ps(IO_HOLD)
+            )
+    elif cell_type.startswith("InPass4_frame_config"):
+        cell = chip.add_cell_timing(cell_type)
+        for pin in data_pins:
+            cell.add_clock_out(_CLOCK_PIN, pin, ClockEdge.RISING, _ps(IO_CLK_TO_OUT))
+
+
 def generate_chipdb(
     fabric: "Fabric",
     delay_model: "FABulousTimingModelInterface | None",
@@ -197,6 +264,7 @@ def generate_chipdb(
 
     use_user_clock = not fabric.disable_user_clk
     real_bel_count = 0
+    cell_bels: dict[str, Bel] = {}
     tile_types: dict[
         tuple[str | None, str | None, tuple[str, ...]],
         tuple[str, list[tuple[str, str]]],
@@ -223,15 +291,23 @@ def generate_chipdb(
                 tile_types[key] = name, pads
             name, pads = tile_types[key]
             chip.set_tile_type(x, y, name)
-            if tile is not None:
-                real_bel_count += len(tile.bels)
-            if supertile is not None:
-                real_bel_count += len(supertile.bels)
+            location_bels = [
+                *([] if tile is None else tile.bels),
+                *([] if supertile is None else supertile.bels),
+            ]
+            real_bel_count += len(location_bels)
+            for bel in location_bels:
+                cell_bels.setdefault(npnr_bel_type(bel), bel)
             for wire, bel_name in pads:
                 chip.add_pad(tile_loc=f"X{x}Y{y}", wire=wire, bel=bel_name)
 
     if real_bel_count == 0:
         raise PluginError("The Himbächel chip database requires at least one BEL.")
+    for cell_type, bel in cell_bels.items():
+        if cell_type == _LOGIC_CELL:
+            _add_logic_cell_timing(chip)
+        else:
+            _add_io_timing(chip, cell_type, bel)
     _create_global_tile_type(chip, use_user_clock=use_user_clock)
     chip.set_tile_type(global_x, global_y, _GLOBAL_TILE_TYPE)
     for component in nx.connected_components(fixed_graph):

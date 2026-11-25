@@ -12,7 +12,9 @@ _HIMBAECHEL_SOURCE = Path(__file__).resolve().parent / "_nextpnr" / "himbaechel"
 
 try:
     from ._nextpnr.himbaechel.himbaechel_dbgen.chip import (
+        CellTiming,
         Chip,
+        ClockEdge,
         NodeWire,
         PinType,
         TimingValue,
@@ -28,6 +30,8 @@ except ModuleNotFoundError as exc:
 if TYPE_CHECKING:
     from ._nextpnr.himbaechel.himbaechel_dbgen.bba import BBAWriter
     from ._nextpnr.himbaechel.himbaechel_dbgen.chip import BelData, TileType
+
+__all__ = ["PIP_CLASS", "ClockEdge", "FabulousChip", "PinType", "TimingValue"]
 
 PIP_CLASS = "switch_matrix"
 _UARCH = "FABulous"
@@ -112,6 +116,10 @@ class FabulousChip(Chip):
         metadata.pin_flags.append(
             (self.strs.id(pin).index, _PIN_FLAG_SHARED if shared else 0)
         )
+
+    def add_cell_timing(self, variant: str) -> CellTiming:
+        """Create the cell timing entry looked up by `variant`."""
+        return self.timing.add_cell_variant(_SPEED_GRADE, variant)
 
     def set_tile_metadata(
         self,
