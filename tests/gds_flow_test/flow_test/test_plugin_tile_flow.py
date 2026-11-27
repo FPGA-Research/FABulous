@@ -269,6 +269,8 @@ class TestFABulousTileRunAdapter:
         mock_tile.tileDir = tile_dir / "LUT4AB.csv"
         mock_tile.bels = []
         mock_tile.globalConfigBits = 0
+        (tile_dir / "LUT4AB.v").write_text("", encoding="utf-8")
+        (tile_dir / "LUT4AB_switch_matrix.v").write_text("", encoding="utf-8")
 
         init_ctx = mocker.patch.object(plugin_tile_flow, "init_context")
         mocker.patch.object(
@@ -409,6 +411,7 @@ class TestFABulousTileRunAdapter:
         mock_tile.name = "LUT4AB"
         mock_tile.tiles = []
         mock_tile.bels = []
+        (tile_dir / "LUT4AB.v").write_text("", encoding="utf-8")
 
         mocker.patch.object(plugin_tile_flow, "init_context")
         mocker.patch.object(

@@ -476,6 +476,40 @@ class TestComputeRowAndColumnSizes:
         with pytest.raises(ValueError, match="Non-uniform tile widths"):
             flow._compute_row_and_column_sizes(flow, mock_fabric, tile_sizes)
 
+    @pytest.mark.parametrize(
+        ("occupied", "match"),
+        [
+            ([(0, 0), (1, 0)], "Row 1 has no non-NULL tile"),
+            ([(0, 0), (0, 1)], "Column 1 has no non-NULL tile"),
+        ],
+    )
+    def test_compute_sizes_empty_row_or_column_raises(
+        self,
+        flow: MagicMock,
+        mock_fabric: MagicMock,
+        mocker: MockerFixture,
+        occupied: list[tuple[int, int]],
+        match: str,
+    ) -> None:
+        """Test that a row or column with only NULL tiles raises."""
+        tile1: MagicMock = mocker.MagicMock()
+        tile1.name = "tile1"
+        mock_fabric.__iter__ = mocker.MagicMock(
+            return_value=iter(
+                [
+                    ((x, y), tile1 if (x, y) in occupied else None)
+                    for y in range(2)
+                    for x in range(2)
+                ]
+            )
+        )
+        tile_sizes: dict[str, tuple[Decimal, Decimal]] = {
+            "tile1": (Decimal(100), Decimal(50))
+        }
+
+        with pytest.raises(ValueError, match=match):
+            flow._compute_row_and_column_sizes(flow, mock_fabric, tile_sizes)
+
 
 class TestFlowConfiguration:
     """Tests for flow configuration and class attributes."""

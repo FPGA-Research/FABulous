@@ -58,9 +58,6 @@ class OptMode(StrEnum):
                 if member.value == value_lower:
                     return member
 
-        if value is None:
-            return cls.NO_OPT
-
         raise ValueError(f"{value!r} is not a valid {cls.__name__}")
 
 

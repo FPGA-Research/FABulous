@@ -422,25 +422,17 @@ class TestRunUserFixedSmartInit:
 
 
 class TestOptModeMissing:
-    """``OptMode._missing_`` is the entry point for tolerant string lookups.
-
-    The CSV / config layer hands us strings with arbitrary case and the explicit
-    sentinel ``None``; this method maps both onto canonical members.
-    """
+    """``OptMode._missing_`` maps strings of any case to members, else raises."""
 
     def test_uppercase_string_matches_lowercase_member(self) -> None:
         # The enum values are lowercase but config files commonly upper-case.
         assert OptMode("BALANCE") is OptMode.BALANCE
         assert OptMode("Find_Min_Width") is OptMode.FIND_MIN_WIDTH
 
-    def test_none_maps_to_no_opt(self) -> None:
-        # A missing config key surfaces as None; treat it as "do not optimise"
-        # rather than raising, so the flow can be opted out cleanly.
-        assert OptMode(None) is OptMode.NO_OPT
-
-    def test_unknown_string_raises(self) -> None:
+    @pytest.mark.parametrize("value", ["not_a_real_mode", None])
+    def test_invalid_value_raises(self, value: str | None) -> None:
         with pytest.raises(ValueError, match="not a valid OptMode"):
-            OptMode("not_a_real_mode")
+            OptMode(value)
 
 
 class TestDirectionalHelpers:

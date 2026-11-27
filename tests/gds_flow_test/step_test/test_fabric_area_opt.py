@@ -18,6 +18,7 @@ import pytest
 
 from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.fabric import Fabric
+from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
 from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.gds_generator.steps.fabric_area_opt import (
@@ -315,6 +316,8 @@ class TestLoadTileMetricsFromJson:
                 "good": {
                     "design__die__bbox": "0 0 100 100",
                     "design__core__bbox": "0 0 100 100",
+                    "fabulous__pin_min_width": 10.0,
+                    "fabulous__pin_min_height": 10.0,
                 },
                 "broken": {
                     "error": "No working state found",
@@ -351,6 +354,23 @@ class TestLoadTileMetricsFromJson:
             FabricAreaOptimisation._load_tile_metrics_from_json(path)
 
     @pytest.mark.parametrize(
+        "absent", ["fabulous__pin_min_width", "fabulous__pin_min_height"]
+    )
+    def test_rejects_entries_without_pin_min(self, tmp_path: Path, absent: str) -> None:
+        entry: dict[str, object] = {
+            "design__die__bbox": "0 0 50 200",
+            "design__core__bbox": "0 0 50 200",
+            "fabulous__pin_min_width": 10.0,
+            "fabulous__pin_min_height": 10.0,
+        }
+        del entry[absent]
+        path = tmp_path / "metrics.json"
+        path.write_text(json.dumps({OptMode.BALANCE.value: {"A": entry}}))
+
+        with pytest.raises(ValueError, match="no fabulous__pin_min_width/height"):
+            FabricAreaOptimisation._load_tile_metrics_from_json(path)
+
+    @pytest.mark.parametrize(
         ("sites", "expected", "error"),
         [
             pytest.param(
@@ -377,6 +397,8 @@ class TestLoadTileMetricsFromJson:
             entry: dict[str, object] = {
                 "design__die__bbox": "0 0 50 200",
                 "design__core__bbox": "0 0 50 200",
+                "fabulous__pin_min_width": 10.0,
+                "fabulous__pin_min_height": 10.0,
             }
             if site is not None:
                 entry["pdk__site_width"], entry["pdk__site_height"] = site
@@ -433,6 +455,8 @@ def _metric(width: float, height: float) -> dict:
     return {
         "design__die__bbox": [0.0, 0.0, float(width), float(height)],
         "design__instance__area__stdcell": 100.0,
+        "fabulous__pin_min_width": 10.0,
+        "fabulous__pin_min_height": 10.0,
     }
 
 
@@ -456,6 +480,31 @@ class TestNLPTileProblemInit:
         with pytest.raises(RuntimeError, match="failed all exploration modes") as exc:
             NLPTileProblem(fabric, tile_metrics, tile_metrics)
         assert "C" in str(exc.value)
+
+    @pytest.mark.parametrize(
+        "tile_map_shape",
+        [
+            pytest.param([["A", "A"], ["A"]], id="ragged"),
+            pytest.param([["A", None], ["A", "A"]], id="null-cell"),
+        ],
+    )
+    def test_non_rectangular_supertile_raises(
+        self, tile_map_shape: list[list[str | None]]
+    ) -> None:
+        a = _make_tile("A")
+        tile_map = [[a if c else None for c in row] for row in tile_map_shape]
+        fabric = _make_fabric([[a]])
+        fabric.superTileDic["ST"] = SuperTile(
+            name="ST",
+            tileDir=Path(),
+            tiles=[a],
+            tileMap=tile_map,
+            config_mem=empty_config_mem(Path("ConfigMem.csv")),
+        )
+        tile_metrics = {OptMode.BALANCE: {"A": _metric(100.0, 200.0)}}
+
+        with pytest.raises(ValueError, match="Supertile ST is not rectangular"):
+            NLPTileProblem(fabric, tile_metrics, tile_metrics)
 
     def test_happy_path_variable_count_and_bounds(self) -> None:
         # A in column 0, B in column 1; both span rows {0, 1}. Sharing both rows

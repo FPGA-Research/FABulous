@@ -650,20 +650,18 @@ class TestFABulousTileVerilogMacroFlowInit:
 
         assert not any(step.id == "KLayout.XOR" for step in flow.Steps)
 
-    def test_none_cast_to_no_opt(
+    def test_none_opt_mode_raises(
         self,
         mock_tile: MagicMock,
         io_pin_config: Path,
         mock_pdk_root: dict[str, Any],
     ) -> None:
-        """Test none handling for opt_mode results in NO_OPT."""
-
-        flow: FABulousTileVerilogMacroFlow = self._create_flow(
-            tile_type=mock_tile,
-            io_pin_config=io_pin_config,
-            mock_pdk_root=mock_pdk_root,
-            opt_mode=None,
-            DIE_AREA=(0, 0, Decimal("200.0"), Decimal("200.0")),
-        )
-
-        assert flow.config["FABULOUS_OPT_MODE"] == OptMode.NO_OPT
+        """Test that a `None` opt_mode is rejected rather than cast to NO_OPT."""
+        with pytest.raises(ValueError, match="None is not a valid OptMode"):
+            self._create_flow(
+                tile_type=mock_tile,
+                io_pin_config=io_pin_config,
+                mock_pdk_root=mock_pdk_root,
+                opt_mode=None,
+                DIE_AREA=(0, 0, Decimal("200.0"), Decimal("200.0")),
+            )

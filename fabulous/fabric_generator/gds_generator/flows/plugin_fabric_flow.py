@@ -12,7 +12,6 @@ from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
 from fabulous.fabric_generator.gds_generator.flows.fabric_macro_flow import (
     FABulousFabricMacroFlow,
     _build_macros,
-    _collect_fabric_verilog,
 )
 from fabulous.fabric_generator.gds_generator.registry import register_flow
 from fabulous.fabric_generator.gen_fabric.gen_fabric import generateFabric
@@ -123,8 +122,9 @@ class FABulousFabric(FABulousFabricMacroFlow):
         if design_name is not None:
             self.fabric.name = design_name
 
+        fabric_verilog = fabric_csv.parent / "fabric.v"
         writer = VerilogCodeGenerator()
-        writer.outFileName = fabric_csv.parent / "fabric.v"
+        writer.outFileName = fabric_verilog
         generateFabric(writer, self.fabric)
 
         # todo: use yaml instead of csv
@@ -152,9 +152,6 @@ class FABulousFabric(FABulousFabricMacroFlow):
             self.config = self.config.copy(DESIGN_NAME=self.fabric.name)
 
         if "VERILOG_FILES" not in self.config or not self.config["VERILOG_FILES"]:
-            fabric_verilog = _collect_fabric_verilog(
-                fabric_csv.parent, self.fabric.name
-            )
             self.config = self.config.copy(
-                VERILOG_FILES=[str(p) for p in fabric_verilog]
+                VERILOG_FILES=[str(fabric_verilog.resolve())]
             )

@@ -159,11 +159,9 @@ class TestFabricRealAsset:
         assert set(flow.macros) == {TILE_NAME}
         assert flow.tile_sizes[TILE_NAME] == (Decimal(100), Decimal(100))
         assert flow.config["DESIGN_NAME"] == FABRIC_NAME
-        # VERILOG_FILES was populated by the fabric-Verilog collector.
-        verilog_files = [str(p) for p in flow.config["VERILOG_FILES"]]
-        assert any(
-            p.endswith("fabric.v") or f"{FABRIC_NAME}.v" in p for p in verilog_files
-        )
+        assert flow.config["VERILOG_FILES"] == [
+            str((fabric_dir / "fabric.v").resolve())
+        ]
 
 
 class TestAssetConfigSchema:

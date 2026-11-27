@@ -56,6 +56,8 @@ class NLPTileProblem(ElementwiseProblem):
         If any tile/supertile failed all exploration modes and has no successful
         compilation, since the NLP cannot determine feasible dimensions without at least
         one working compilation per tile.
+    ValueError
+        If a supertile is not rectangular.
     """
 
     def __init__(
@@ -69,6 +71,15 @@ class NLPTileProblem(ElementwiseProblem):
         self.tile_metrics = tile_metrics
         self.area_margin = area_margin
         self._all_tile_metrics = all_tile_metrics
+
+        for supertile in fabric.superTileDic.values():
+            row_lengths = {len(row) for row in supertile.tileMap}
+            has_null_cell = any(t is None for row in supertile.tileMap for t in row)
+            if len(row_lengths) != 1 or 0 in row_lengths or has_null_cell:
+                raise ValueError(
+                    f"Supertile {supertile.name} is not rectangular; the NLP flow "
+                    "supports only rectangular supertiles."
+                )
 
         self.tile_row_set: dict[str, set[int]] = defaultdict(set)
         self.tile_column_set: dict[str, set[int]] = defaultdict(set)
@@ -105,6 +116,21 @@ class NLPTileProblem(ElementwiseProblem):
             f"{len(unique_col_groups)} column groups = {n_vars} total"
         )
 
+        valid_names = {
+            n for mode_metrics in self.tile_metrics.values() for n in mode_metrics
+        }
+        missing = [
+            t.name
+            for t in self.fabric.get_all_unique_tiles()
+            if t.name not in valid_names
+        ]
+        if missing:
+            raise RuntimeError(
+                f"Tile(s) {missing} failed all exploration modes and have no "
+                f"successful compilation. The NLP cannot determine feasible "
+                f"dimensions without at least one working compilation per tile."
+            )
+
         # Combine IO-pin floor with the smallest observed bbox across
         # successful exploration modes.
         def _combined_min(name: str) -> tuple[float, float]:
@@ -123,15 +149,8 @@ class NLPTileProblem(ElementwiseProblem):
         # and from row/column neighbors
         for supertile in fabric.superTileDic.values():
             st_min_w, st_min_h = _combined_min(supertile.name)
-            first_row = supertile.tileMap[0] if supertile.tileMap else []
-            n_cols = sum(1 for t in first_row if t is not None)
-            n_rows = sum(
-                1
-                for row in supertile.tileMap
-                if row and any(t is not None for t in row)
-            )
-            if n_cols == 0 or n_rows == 0:
-                continue
+            n_cols = len(supertile.tileMap[0])
+            n_rows = len(supertile.tileMap)
 
             # Ensure all component tiles have an entry before updating
             for row in supertile.tileMap:
@@ -223,15 +242,8 @@ class NLPTileProblem(ElementwiseProblem):
             is_supertile = tile.name in self.fabric.superTileDic
             if is_supertile:
                 supertile = self.fabric.superTileDic[tile.name]
-                first_row = supertile.tileMap[0] if supertile.tileMap else []
-                n_cols = sum(1 for t in first_row if t is not None)
-                n_rows = sum(
-                    1
-                    for row in supertile.tileMap
-                    if row and any(t is not None for t in row)
-                )
-                if n_cols == 0 or n_rows == 0:
-                    continue
+                n_cols = len(supertile.tileMap[0])
+                n_rows = len(supertile.tileMap)
             else:
                 n_cols, n_rows = 1, 1
 
@@ -264,22 +276,6 @@ class NLPTileProblem(ElementwiseProblem):
                 for col_idx in self.tile_column_set[tile.name]:
                     var_idx = self.col_group_to_var[self.col_groups[col_idx]]
                     xl[var_idx] = max(xl[var_idx], sample_w)
-
-        # Fail fast if any tile/supertile failed every exploration mode.
-        valid_names = {
-            n for mode_metrics in self.tile_metrics.values() for n in mode_metrics
-        }
-        missing = [
-            t.name
-            for t in self.fabric.get_all_unique_tiles()
-            if t.name not in valid_names
-        ]
-        if missing:
-            raise RuntimeError(
-                f"Tile(s) {missing} failed all exploration modes and have no "
-                f"successful compilation. The NLP cannot determine feasible "
-                f"dimensions without at least one working compilation per tile."
-            )
 
         xu = xl * 3.0  # upper bound safety floor
         for tile in fabric.tileDic.values():
@@ -338,7 +334,7 @@ class NLPTileProblem(ElementwiseProblem):
         for supertile in fabric.superTileDic.values():
             st_cols = [
                 min(self.tile_column_set[tile.name])
-                for tile in (supertile.tileMap[0] if supertile.tileMap else [])
+                for tile in supertile.tileMap[0]
                 if tile is not None
             ]
             st_rows: list[int] = []
@@ -448,8 +444,7 @@ class NLPTileProblem(ElementwiseProblem):
     def _min_dimensions_from_metrics(self, name: str) -> tuple[float, float]:
         """Return (min_width, min_height) across all compilation modes.
 
-        The minimum width and height may come from different modes. Falls back to 1.0 if
-        no metrics exist for the given tile.
+        The minimum width and height may come from different modes.
         """
         widths: list[float] = []
         heights: list[float] = []
@@ -459,27 +454,27 @@ class NLPTileProblem(ElementwiseProblem):
             x0, y0, x1, y1 = mode_metrics[name]["design__die__bbox"]
             widths.append(x1 - x0)
             heights.append(y1 - y0)
-        return (
-            min(widths) if widths else 1.0,
-            min(heights) if heights else 1.0,
-        )
+        if not widths:
+            raise RuntimeError(
+                f"Tile {name} has no successful compilation in any exploration "
+                "mode; rerun the tile optimisation to regenerate the summary."
+            )
+        return (min(widths), min(heights))
 
     def _pin_min_from_metrics(self, name: str) -> tuple[float, float]:
         """Return (pin_min_width, pin_min_height) from any mode's metrics.
 
         Pin minimums are IO-density-based dimension floors and are identical across
-        exploration modes. Falls back to exploration bbox minimums if pin_min fields are
-        absent (pre-patch JSON).
+        exploration modes.
         """
         for mode_metrics in self._all_tile_metrics.values():
-            if name not in mode_metrics:
-                continue
-            m = mode_metrics[name]
-            w = m.get("fabulous__pin_min_width")
-            h = m.get("fabulous__pin_min_height")
-            if w is not None and h is not None:
-                return (w, h)
-        return self._min_dimensions_from_metrics(name)
+            if name in mode_metrics:
+                m = mode_metrics[name]
+                return (m["fabulous__pin_min_width"], m["fabulous__pin_min_height"])
+        raise RuntimeError(
+            f"Tile {name} has no successful compilation in any exploration mode; "
+            "rerun the tile optimisation to regenerate the summary."
+        )
 
     @staticmethod
     def _pareto_frontier(
@@ -753,6 +748,15 @@ class FabricAreaOptimisation(Step):
                     )
 
                 parsed = cls._parse_tile_fields(data)
+                if (
+                    "fabulous__pin_min_width" not in parsed
+                    or "fabulous__pin_min_height" not in parsed
+                ):
+                    raise ValueError(
+                        f"Tile {tile_name} has no fabulous__pin_min_width/height "
+                        f"in {path}; rerun the tile optimisation to regenerate "
+                        "the summary."
+                    )
                 valid_dict[tile_name] = parsed
                 all_dict[tile_name] = parsed
 
@@ -855,10 +859,9 @@ class FabricAreaOptimisation(Step):
 
         for supertile in fabric.superTileDic.values():
             total_w = zero
-            if supertile.tileMap:
-                for tile in supertile.tileMap[0]:
-                    if tile is not None:
-                        total_w += quantized_width(tile.name)
+            for tile in supertile.tileMap[0]:
+                if tile is not None:
+                    total_w += quantized_width(tile.name)
 
             total_h = zero
             for row_tiles in supertile.tileMap:

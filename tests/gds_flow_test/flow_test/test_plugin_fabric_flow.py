@@ -25,7 +25,6 @@ from fabulous.fabric_generator.gds_generator.flows.fabric_macro_flow import (
 from fabulous.fabric_generator.gds_generator.flows.plugin_fabric_flow import (
     FABulousFabric,
     _build_macros,
-    _collect_fabric_verilog,
     _discover_tile_macros,
 )
 
@@ -191,40 +190,6 @@ class TestBuildMacros:
         }
 
 
-class TestCollectFabricVerilog:
-    """`_collect_fabric_verilog` finds the fabric-level `*.v` files."""
-
-    def test_finds_fabric_name_prefixed_verilog(self, tmp_path: Path) -> None:
-        target: Path = tmp_path / "MyFab.v"
-        target.write_text("", encoding="utf-8")
-
-        result: list[Path] = _collect_fabric_verilog(tmp_path, "MyFab")
-
-        assert result[0].resolve() == target.resolve()
-
-    def test_finds_generic_fabric_v(self, tmp_path: Path) -> None:
-        target: Path = tmp_path / "fabric.v"
-        target.write_text("", encoding="utf-8")
-
-        result: list[Path] = _collect_fabric_verilog(tmp_path, "MyFab")
-
-        assert any(p.resolve() == target.resolve() for p in result)
-
-    def test_dedupes_overlapping_candidates(self, tmp_path: Path) -> None:
-        """A file matching multiple globs should appear only once."""
-        # `{fabric_name}.v` is also returned by the `*.v` glob.
-        (tmp_path / "MyFab.v").write_text("", encoding="utf-8")
-        (tmp_path / "other.v").write_text("", encoding="utf-8")
-
-        result: list[Path] = _collect_fabric_verilog(tmp_path, "MyFab")
-
-        assert len(result) == len(set(result))
-
-    def test_raises_when_no_verilog_found(self, tmp_path: Path) -> None:
-        with pytest.raises(FlowException, match="No fabric Verilog found"):
-            _collect_fabric_verilog(tmp_path, "MyFab")
-
-
 @pytest.mark.usefixtures("mock_config_load")
 class TestFABulousFabricInitAdapter:
     """Integration test for `FABulousFabric.__init__` adapter logic.
@@ -240,7 +205,6 @@ class TestFABulousFabricInitAdapter:
         fabric_csv: Path = tmp_path / "fabric.csv"
         fabric_csv.write_text("", encoding="utf-8")
         macro_dir: Path = _write_macro_dir(tmp_path, "LUT4AB", "120", "80")
-        (tmp_path / "MyFab.v").write_text("", encoding="utf-8")
 
         mock_fabric = mocker.MagicMock()
         mock_fabric.name = "MyFab"
@@ -266,8 +230,7 @@ class TestFABulousFabricInitAdapter:
         assert flow.tile_sizes["LUT4AB"] == (Decimal(120), Decimal(80))
         # DESIGN_NAME defaulted from fabric.name because config omitted it.
         assert flow.config["DESIGN_NAME"] == "MyFab"
-        # VERILOG_FILES was populated by the fabric-Verilog collector.
-        assert any(str(p).endswith("MyFab.v") for p in flow.config["VERILOG_FILES"])
+        assert flow.config["VERILOG_FILES"] == [str((tmp_path / "fabric.v").resolve())]
 
     def test_init_respects_user_supplied_design_name(
         self, mocker: MockerFixture, tmp_path: Path
@@ -275,7 +238,6 @@ class TestFABulousFabricInitAdapter:
         fabric_csv: Path = tmp_path / "fabric.csv"
         fabric_csv.write_text("", encoding="utf-8")
         macro_dir: Path = _write_macro_dir(tmp_path, "LUT4AB")
-        (tmp_path / "MyFab.v").write_text("", encoding="utf-8")
 
         mock_fabric = mocker.MagicMock()
         mock_fabric.name = "MyFab"
@@ -382,7 +344,6 @@ class TestAutoDiscoveryIncludesSuperTiles:
     ) -> None:
         fabric_csv: Path = tmp_path / "fabric.csv"
         fabric_csv.write_text("", encoding="utf-8")
-        (tmp_path / "MyFab.v").write_text("", encoding="utf-8")
 
         regular = mocker.MagicMock()
         regular.name = "LUT4AB"

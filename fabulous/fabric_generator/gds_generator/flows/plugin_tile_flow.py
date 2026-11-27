@@ -207,13 +207,22 @@ class FABulousTile(SequentialFlow):
                 [
                     concrete_tile_dir / f"{concrete_tile.name}.v",
                     concrete_tile_dir / f"{concrete_tile.name}_switch_matrix.v",
-                    concrete_tile_dir / f"{concrete_tile.name}_ConfigMem.v",
                 ]
             )
+            if concrete_tile.globalConfigBits > 0:
+                generated_files.append(
+                    concrete_tile.directory / f"{concrete_tile.name}_ConfigMem.v"
+                )
             for bel in concrete_tile.bels:
                 file_list.append(str(bel.src))
 
-        file_list.extend(str(f) for f in generated_files if f.exists())
+        for generated_file in generated_files:
+            if not generated_file.is_file():
+                raise FileNotFoundError(
+                    f"Generated {generated_file} is missing after tile emission; "
+                    f"check the generator for {tile_name}."
+                )
+            file_list.append(str(generated_file))
         file_list = list(dict.fromkeys(file_list))
         if models_pack := get_context().models_pack:
             file_list.append(str(models_pack.resolve()))

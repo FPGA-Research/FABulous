@@ -223,7 +223,8 @@ class FABulousFabricMacroFlow(Classic):
         Raises
         ------
         ValueError
-            If the tile sizes are inconsistent within a row or column.
+            If the tile sizes are inconsistent within a row or column, or a row
+            or column has no non-NULL tile.
         """
         rows = fabric.numberOfRows
         cols = fabric.numberOfColumns
@@ -293,22 +294,23 @@ class FABulousFabricMacroFlow(Classic):
                             f"{row_heights_map[row_idx]}"
                         )
 
-        # Build ordered lists and validate completeness
         row_heights: list[Decimal] = []
         for y in range(rows):
-            h = row_heights_map.get(y)
-            if h is None:
-                err(f"Missing height for row {y} (no non-null tiles)")
-                h = Decimal(0)
-            row_heights.append(h)
+            if y not in row_heights_map:
+                raise ValueError(
+                    f"Row {y} has no non-NULL tile, so its height is undefined; "
+                    "remove the empty row from the fabric CSV."
+                )
+            row_heights.append(row_heights_map[y])
 
         column_widths: list[Decimal] = []
         for x in range(cols):
-            w = col_widths_map.get(x)
-            if w is None:
-                err(f"Missing width for column {x} (no non-null tiles)")
-                w = Decimal(0)
-            column_widths.append(w)
+            if x not in col_widths_map:
+                raise ValueError(
+                    f"Column {x} has no non-NULL tile, so its width is undefined; "
+                    "remove the empty column from the fabric CSV."
+                )
+            column_widths.append(col_widths_map[x])
 
         return row_heights, column_widths
 
@@ -732,26 +734,3 @@ def _build_macros(
         tile_sizes[name] = (width, height)
 
     return macros, tile_sizes
-
-
-def _collect_fabric_verilog(fabric_dir: Path, fabric_name: str) -> list[Path]:
-    """Best-effort search for the fabric-level Verilog when config omits it."""
-    candidates = [
-        fabric_dir / f"{fabric_name}.v",
-        fabric_dir / "fabric.v",
-        *fabric_dir.glob("*.v"),
-    ]
-    seen: set[Path] = set()
-    result: list[Path] = []
-    for candidate in candidates:
-        path = candidate.resolve()
-        if path.is_file() and path not in seen:
-            seen.add(path)
-            result.append(path)
-    if not result:
-        raise FlowException(
-            f"No fabric Verilog found under {fabric_dir}. Either set "
-            "VERILOG_FILES in config.yaml or place the fabric Verilog "
-            f"(e.g. {fabric_name}.v) alongside fabric.csv."
-        )
-    return result
