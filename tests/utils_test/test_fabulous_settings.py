@@ -298,11 +298,6 @@ class TestFieldValidators:
         with pytest.raises(ValueError, match="is not a FABulous project"):
             FABulousSettings.is_valid_project_dir(project_dir)
 
-    def test_is_valid_project_dir_with_none(self) -> None:
-        """Test is_valid_project_dir validator with None value."""
-        with pytest.raises(ValueError, match="Project directory is not set"):
-            FABulousSettings.is_valid_project_dir(None)
-
 
 class TestToolPathResolution:
     """Test cases for tool path resolution validator."""
@@ -327,7 +322,7 @@ class TestToolPathResolution:
             "fabulous.fabulous_settings.which", return_value="/usr/bin/yosys"
         )
 
-        result = FABulousSettings.resolve_tool_paths(None, mock_info)
+        result = FABulousSettings.resolve_tool_paths("", mock_info)
 
         assert result == Path("/usr/bin/yosys").resolve()
         mock_which.assert_called_once_with("yosys")
@@ -339,7 +334,7 @@ class TestToolPathResolution:
 
         mock_which = mocker.patch("fabulous.fabulous_settings.which", return_value=None)
 
-        result = FABulousSettings.resolve_tool_paths(None, mock_info)
+        result = FABulousSettings.resolve_tool_paths("", mock_info)
 
         assert result == "yosys"
         mock_which.assert_called_once_with("yosys")
