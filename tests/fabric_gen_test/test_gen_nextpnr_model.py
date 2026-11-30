@@ -204,43 +204,71 @@ def test_bel_that_is_no_logic_cell_or_pin_has_no_placeholder_arcs() -> None:
     assert render_arcs(arcs, logic_cell=False) == []
 
 
-def test_placement_estimate_text_has_tunables_and_type_blocks() -> None:
-    """The static placement_estimate.txt carries the tunables and one
-    BelBegin/BelEnd estimate block per timed BEL type.
+def test_placement_estimate_has_tunables_and_the_fabric_cell_types(
+    lut_fabric: Fabric,
+) -> None:
+    """The estimate carries the tunables and one block per timed cell type.
 
-    Values reproduce nextpnr's historical hardcoded defaults, so P&R behaviour
-    is unchanged. It is a fixed constant while every instance of a type shares
-    the same timing; a real per-instance model would regenerate it.
+    The tunables reproduce nextpnr's historical defaults. The fabric has only a
+    logic cell, so `FABULOUS_LC` is the only block.
     """
-    text = placement_estimate()
-    assert "delayScale=3.0" in text
-    assert "delayOffset=3.0" in text
-    assert "delayEpsilon=0.25" in text
-    assert "ripupPenalty=0.5" in text
-    assert "carryPredictDelay=0.5" in text
-    assert "pipDelayScale=0.05" in text
+    set_placeholder_timing(lut_fabric)
 
-    # One estimate block per timed BEL type.
-    for bel_type in (
-        "FABULOUS_LC",
-        "OutPass4_frame_config",
-        "OutPass4_frame_config_mux",
-        "InPass4_frame_config",
-        "InPass4_frame_config_mux",
+    text = placement_estimate(lut_fabric)
+
+    for tunable in (
+        "delayScale=3.0",
+        "delayOffset=3.0",
+        "delayEpsilon=0.25",
+        "ripupPenalty=0.5",
+        "carryPredictDelay=0.5",
+        "pipDelayScale=0.05",
     ):
-        assert f"BelBegin,{bel_type}\n" in text
-    assert text.count("BelBegin,") == text.count("BelEnd")
-
-    # The representative FABULOUS_LC arcs, in bel.v3 arc format.
+        assert f"{tunable}\n" in text
+    assert [line for line in text.splitlines() if line.startswith("BelBegin")] == [
+        "BelBegin,FABULOUS_LC"
+    ]
     assert "Clock,CLK,FF=1" in text
     assert "Delay,I0,O,3.0,FF=0" in text
     assert "Delay,Ci,Co,0.2,Ci/Co?" in text
     assert "SetupHold,I0,CLK,2.5,0.1,FF=1" in text
     assert "ClkToOut,Q,CLK,1.0,FF=1" in text
 
-    # The representative IO register arcs.
-    assert "SetupHold,I0,CLK,2.5,0.1\n" in text
-    assert "ClkToOut,O0,CLK,2.5" in text
+
+def test_placement_estimate_skips_cell_types_without_arcs() -> None:
+    """BELs with no timing, like MULADD under placeholder timing, get no block."""
+    fabric = make_stacked_super_tile_fabric()
+    set_placeholder_timing(fabric)
+
+    assert "BelBegin" not in placement_estimate(fabric)
+
+
+def test_placement_estimate_takes_the_slowest_copy_of_a_cell_type(
+    lut_fabric: Fabric,
+) -> None:
+    """A cell type timed differently in two tiles gets its slower arcs."""
+    lut = lut_fabric.tileDic["LUT4AB"]
+    slow = deepcopy(lut)
+    slow.name = "LUT4AB_SLOW"
+    lut_fabric = make_fabric_from_grid([[lut, slow]])
+    set_placeholder_timing(lut_fabric)
+    bel = slow.bels[0]
+    bel.arcs = BelArcs(
+        delays=(
+            DelayArc(
+                bel.input_ports[0],
+                bel.output_ports[0],
+                ns(9.5),
+                when=(FeatureIs("FF", False),),
+            ),
+        )
+    )
+
+    text = placement_estimate(lut_fabric)
+
+    assert "Delay,I0,O,9.5,FF=0\n" in text
+    assert "Delay,I0,O,3.0,FF=0" not in text
+    assert "Delay,I1,O,3.0,FF=0\n" in text
 
 
 def test_emit_serializes_characterized_pip_delays(lut_fabric: Fabric) -> None:
