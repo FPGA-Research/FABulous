@@ -33,7 +33,7 @@ dependencies = [
   "typer>=0.20.0",
   "FABulous-bit-gen>=0.4.0",
   'PyYAML>=6.0.0',
-  # 3.1.0.dev8 moved librelane.steps.common_variables to librelane.steps.common.
+  # librelane.steps.common first ships in 3.1.0.dev8.
   "librelane>=3.1.0.dev8",
   "pick>=2.4.0",
   "pymoo>=0.6.1.5",

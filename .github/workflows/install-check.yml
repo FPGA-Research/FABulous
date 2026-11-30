@@ -1,10 +1,8 @@
 name: Install check
 
-# Every other workflow installs from uv.lock, but users install with
-# `uv tool install` or `pip install`, which resolve every dependency fresh. A new
-# upstream release (e.g. a librelane pre-release moving a module) can therefore
-# break user installs while every locked job stays green. This workflow installs
-# the way users do.
+# Installs FABulous the way users do, without uv.lock. Every other workflow
+# installs from the lock, so it cannot see an upstream release that breaks a
+# fresh install.
 on:
   # PR / merge_group runs come through ci.yml.
   workflow_call:
@@ -24,9 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         installer: ["uv-tool", "pip"]
-        # The released package cannot change in a PR, so it is only checked on
-        # the schedule. Under workflow_call `github.event_name` is the caller's
-        # event, never `schedule`.
+        # A PR cannot change the published release, so only the schedule checks
+        # it. Under workflow_call `github.event_name` is the caller's event.
         source: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && fromJSON('["checkout", "pypi"]') || fromJSON('["checkout"]') }}
         python: ["3.12", "3.14"]
     steps:
@@ -37,9 +34,8 @@ jobs:
         with:
           version: "latest"
 
-      # The two documented install commands, both ignoring uv.lock. Python is
-      # uv-managed because the runner's toolcache builds lack tkinter. pip does
-      # its own resolution; uv only provides the interpreter and the venv.
+      # uv-managed Python because the runner's toolcache 3.14 lacks tkinter.
+      # For pip, uv only creates the venv; pip does the resolution.
       - name: Install FABulous with ${{ matrix.installer }}
         run: |
           if [ "${{ matrix.source }}" = "pypi" ]; then
@@ -71,9 +67,8 @@ jobs:
           fabulous create-project demo
           test -f demo/fabric.csv
 
-      # The CLI only imports part of the GDS generator eagerly; import every
-      # module so a moved upstream symbol anywhere fails here, not in a user's
-      # flow run. `script/` runs inside OpenROAD and needs its `odb` module.
+      # The CLI imports only part of the GDS generator at startup. `script/`
+      # runs inside OpenROAD and needs its `odb` module.
       - name: Import every GDS generator module
         working-directory: ${{ runner.temp }}
         run: |
@@ -90,8 +85,7 @@ jobs:
               print(f"imported {module.name}")
           EOF
 
-  # Runs the default test suite against the newest release of every dependency,
-  # so upstream breakage shows up before Dependabot proposes the bump.
+  # Catches upstream breakage before uv.lock is bumped to it.
   unlocked_tests:
     name: Tests with unlocked dependencies
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -117,8 +111,7 @@ jobs:
   notify_nightly_failure:
     name: Report nightly failure
     needs: [install_check, unlocked_tests]
-    # Only the nightly schedule needs an out-of-band report; PR failures are
-    # already visible as checks.
+    # PR failures already show as checks.
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
