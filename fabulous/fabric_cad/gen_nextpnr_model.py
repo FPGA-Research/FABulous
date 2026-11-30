@@ -15,10 +15,8 @@ from jinja2 import Environment, PackageLoader, StrictUndefined
 from loguru import logger
 
 from fabulous.custom_exception import InvalidState
-from fabulous.fabric_definition.bel import BelArcs
-from fabulous.fabric_definition.define import IO
+from fabulous.fabric_definition.bel import Bel, BelArcs
 from fabulous.fabric_definition.fabric import Fabric, PlacedBel
-from fabulous.fabric_definition.port import BelPort
 from fabulous.fabric_definition.timing import Ns, ns
 
 # Clock arrival time at a flop, written per BEL in bel.v3.txt. Identical
@@ -43,9 +41,6 @@ DUMMY_PIP_DELAY = ns(8)
 # historical hardcoded factor; characterised pips in real nanoseconds would
 # need 1.0.
 PIP_DELAY_SCALE = 0.05
-
-# Ports per representative I/O block in placement_estimate.txt.
-_IO_PORTS = 4
 
 
 @cache
@@ -140,22 +135,38 @@ class _EstimateBlock:
     logic_cell: bool
 
 
-def placement_estimate() -> str:
-    """Return `placement_estimate.txt`.
+def placement_estimate(fabric: Fabric) -> str:
+    """Return `placement_estimate.txt` of `fabric`.
 
-    Static while every instance of a type shares the placeholder constants
-    (a LUT4 with `I0` to `I3`); a per-instance timing model would regenerate it.
+    nextpnr estimates delays before placement from one timing block per cell
+    type. Each cell type of the fabric's placed BELs gets the slowest arcs of
+    its BELs (`BelArcs.worst_case`); a cell type without arcs gets no block.
+
+    Parameters
+    ----------
+    fabric : Fabric
+        The fabric; every placed BEL must have `Bel.arcs`.
 
     Returns
     -------
     str
         The nextpnr tunables and one timing block per timed cell type.
     """
-    inputs = [BelPort.free(f"I{i}", IO.INPUT) for i in range(_IO_PORTS)]
-    outputs = [BelPort.free(f"O{i}", IO.OUTPUT) for i in range(_IO_PORTS)]
-    logic = BelArcs.placeholder(inputs=inputs, outputs=[], logic_cell=True)
-    fabric_output = BelArcs.placeholder(inputs=inputs, outputs=[], exits_fabric=True)
-    fabric_input = BelArcs.placeholder(inputs=[], outputs=outputs, enters_fabric=True)
+    bels_by_type: dict[str, list[Bel]] = {}
+    placed: list[PlacedBel] = []
+    for (x, y), tile in fabric:
+        if tile is not None:
+            placed.extend(fabric.placed_tile_bels(x, y))
+    for placement in fabric.super_tile_placements():
+        placed.extend(placement.bels)
+    for placed_bel in placed:
+        bels_by_type.setdefault(placed_bel.bel.cell_type, []).append(placed_bel.bel)
+
+    blocks = []
+    for cell_type, bels in bels_by_type.items():
+        arcs = BelArcs.worst_case([bel.get_arcs() for bel in bels])
+        if arcs != BelArcs():
+            blocks.append(_EstimateBlock(cell_type, arcs, bels[0].is_logic_cell))
     return (
         _template_env()
         .get_template("nextpnr/placement_estimate.txt.j2")
@@ -166,19 +177,7 @@ def placement_estimate() -> str:
             ripup_penalty=RIPUP_PENALTY,
             carry_predict_delay=CARRY_PREDICT_DELAY,
             pip_delay_scale=PIP_DELAY_SCALE,
-            blocks=[
-                _EstimateBlock("FABULOUS_LC", logic, logic_cell=True),
-                _EstimateBlock(
-                    "OutPass4_frame_config", fabric_output, logic_cell=False
-                ),
-                _EstimateBlock(
-                    "OutPass4_frame_config_mux", fabric_output, logic_cell=False
-                ),
-                _EstimateBlock("InPass4_frame_config", fabric_input, logic_cell=False),
-                _EstimateBlock(
-                    "InPass4_frame_config_mux", fabric_input, logic_cell=False
-                ),
-            ],
+            blocks=blocks,
         )
     )
 
@@ -405,7 +404,7 @@ def emit_nextpnr_model(fabric: Fabric) -> NextpnrModel:
         bel_v2=_render("bel_blocks.j2", timed=False, **bels),
         bel_v3=_render("bel_blocks.j2", timed=True, **bels),
         pcf=_render("template.pcf.j2", groups=bel_groups),
-        placement_estimate=placement_estimate(),
+        placement_estimate=placement_estimate(fabric),
     )
 
 

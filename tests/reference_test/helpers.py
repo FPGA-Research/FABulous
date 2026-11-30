@@ -28,6 +28,47 @@ class FileDifference(NamedTuple):
     details: dict[str, Any]
 
 
+def _placement_estimate_lines(
+    current_lines: list[str], reference_lines: list[str], reference_bels: Path
+) -> tuple[list[str], list[str]]:
+    """Align timing blocks by cell type and omit unused reference blocks.
+
+    Parameters
+    ----------
+    current_lines : list[str]
+        Lines of the generated placement estimate.
+    reference_lines : list[str]
+        Lines of the historical placement estimate.
+    reference_bels : Path
+        The BEL inventory of the reference fabric.
+
+    Returns
+    -------
+    tuple[list[str], list[str]]
+        Generated and reference lines ordered by timing block.
+    """
+    placed_types = {
+        line.split(",", 4)[3]
+        for line in reference_bels.read_text(encoding="utf-8").splitlines()
+        if line.startswith("BelBegin,")
+    }
+    marker = "BelBegin,"
+    current_header, *current_blocks = "".join(current_lines).split(marker)
+    reference_header, *reference_blocks = "".join(reference_lines).split(marker)
+    # Historical estimates included timing for cell types absent from the fabric.
+    reference_blocks = [
+        block for block in reference_blocks if block.splitlines()[0] in placed_types
+    ]
+    return (
+        marker.join([current_header, *sorted(current_blocks)]).splitlines(
+            keepends=True
+        ),
+        marker.join([reference_header, *sorted(reference_blocks)]).splitlines(
+            keepends=True
+        ),
+    )
+
+
 def compare_files_with_diff(
     current_file: Path, reference_file: Path
 ) -> list[str] | None:
@@ -57,9 +98,14 @@ def compare_files_with_diff(
     except Exception:  # noqa: BLE001
         reference_lines = []
 
-    # Quick check for identical files
     if current_lines == reference_lines:
         return None
+
+    reference_bels = reference_file.with_name("bel.v2.txt")
+    if current_file.name == "placement_estimate.txt" and reference_bels.is_file():
+        current_lines, reference_lines = _placement_estimate_lines(
+            current_lines, reference_lines, reference_bels
+        )
 
     # Generate unified diff
     diff = difflib.unified_diff(

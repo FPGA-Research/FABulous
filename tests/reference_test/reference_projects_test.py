@@ -202,9 +202,9 @@ def test_reference_project_execution(
             logger.info(f"  Patterns: {include_patterns}")
 
             cmp_diff = compare_directories(
-                ref_project.path,
-                test_project_path,
-                include_patterns,
+                current_dir=test_project_path,
+                reference_dir=ref_project.path,
+                file_patterns=include_patterns,
                 exclude_patterns=ref_project.exclude_patterns,
             )
 

@@ -18,6 +18,7 @@ from fabulous.fabric_definition.bel import (
     ClockArc,
     DelayArc,
     FeatureIs,
+    SetupHoldArc,
 )
 from fabulous.fabric_definition.define import IO
 from fabulous.fabric_definition.port import BelPort
@@ -172,3 +173,23 @@ def test_logic_cell_times_its_own_ports_and_free_ones_it_lacks() -> None:
         "CLK",
         FF_CLK_TO_Q,
     )
+
+
+def test_worst_case_keeps_every_arc_at_its_slowest() -> None:
+    """Arcs match by pin name across BELs; each keeps its largest delay."""
+    fast = make_bel([("LA_I0", IO.INPUT), ("LA_O", IO.OUTPUT)])
+    slow = make_bel([("LA_I0", IO.INPUT), ("LA_O", IO.OUTPUT)])
+    clk = BelPort.free("UserCLK", IO.INPUT)
+
+    def arcs(bel: Bel, delay: float, setup: float, hold: float) -> BelArcs:
+        (i0,), (out,) = bel.input_ports, bel.output_ports
+        return BelArcs(
+            delays=(DelayArc(i0, out, ns(delay)),),
+            checks=(SetupHoldArc(i0, clk, ns(setup), ns(hold)),),
+        )
+
+    worst = BelArcs.worst_case([arcs(fast, 1.0, 0.5, 0.25), arcs(slow, 2.0, 0.25, 0.5)])
+
+    assert [arc.delay for arc in worst.delays] == [ns(2.0)]
+    assert worst.delays[0].src is fast.input_ports[0]
+    assert [(arc.setup, arc.hold) for arc in worst.checks] == [(ns(0.5), ns(0.5))]

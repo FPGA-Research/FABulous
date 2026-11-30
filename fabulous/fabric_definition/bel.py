@@ -7,7 +7,7 @@ such as LUTs, flip-flops, and other logic elements.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Self
 
@@ -182,6 +182,86 @@ class BelArcs:
         names = [arc.clock.pin_name for arc in self.clocks]
         if len(set(names)) != len(names):
             raise ValueError(f"Clock ports share a pin name: {names}")
+
+    @classmethod
+    def worst_case(cls, arcs: Sequence["BelArcs"]) -> Self:
+        """Return the slowest timing among several BELs of one cell type.
+
+        Arcs match by the pin names of their ports and by their condition. Each
+        arc takes the largest delay, or the largest setup and the largest hold,
+        among the BELs that have it, and keeps the ports of the first such BEL.
+        Arcs keep the order in which they first appear.
+
+        Parameters
+        ----------
+        arcs : Sequence[BelArcs]
+            The arcs of each BEL.
+
+        Returns
+        -------
+        Self
+            Every arc of any of the BELs, at its slowest.
+        """
+
+        def condition(when: Condition) -> object:
+            """Return a key of `when` that does not depend on the BEL.
+
+            Parameters
+            ----------
+            when : Condition
+                An activation condition.
+
+            Returns
+            -------
+            object
+                The condition, with ports replaced by their pin names.
+            """
+            if isinstance(when, AnyConnected):
+                return ("connected", tuple(port.pin_name for port in when.ports))
+            return when
+
+        clocks: dict[object, ClockArc] = {}
+        delays: dict[object, DelayArc] = {}
+        checks: dict[object, SetupHoldArc] = {}
+        clock_to_outs: dict[object, ClockToOutArc] = {}
+        for bel_arcs in arcs:
+            for clock in bel_arcs.clocks:
+                key = (clock.clock.pin_name, condition(clock.when))
+                clocks.setdefault(key, clock)
+            for delay in bel_arcs.delays:
+                key = (delay.src.pin_name, delay.dst.pin_name, condition(delay.when))
+                seen = delays.get(key)
+                delays[key] = (
+                    delay
+                    if seen is None
+                    else replace(seen, delay=max(seen.delay, delay.delay))
+                )
+            for check in bel_arcs.checks:
+                key = (check.data.pin_name, check.clock.pin_name, condition(check.when))
+                seen = checks.get(key)
+                checks[key] = (
+                    check
+                    if seen is None
+                    else replace(
+                        seen,
+                        setup=max(seen.setup, check.setup),
+                        hold=max(seen.hold, check.hold),
+                    )
+                )
+            for out in bel_arcs.clock_to_outs:
+                key = (out.out.pin_name, out.clock.pin_name, condition(out.when))
+                seen = clock_to_outs.get(key)
+                clock_to_outs[key] = (
+                    out
+                    if seen is None
+                    else replace(seen, delay=max(seen.delay, out.delay))
+                )
+        return cls(
+            clocks=tuple(clocks.values()),
+            delays=tuple(delays.values()),
+            checks=tuple(checks.values()),
+            clock_to_outs=tuple(clock_to_outs.values()),
+        )
 
     @classmethod
     def placeholder(
