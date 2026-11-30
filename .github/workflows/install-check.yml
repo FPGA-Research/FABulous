@@ -1,7 +1,7 @@
 name: Install check
 
 # Every other workflow installs from uv.lock, but users install with
-# `uv tool install` / `pip install`, which resolve every dependency fresh. A new
+# `uv tool install` or `pip install`, which resolve every dependency fresh. A new
 # upstream release (e.g. a librelane pre-release moving a module) can therefore
 # break user installs while every locked job stays green. This workflow installs
 # the way users do.
@@ -18,11 +18,12 @@ permissions:
 
 jobs:
   install_check:
-    name: Install check (${{ matrix.source }}, Python ${{ matrix.python }})
+    name: Install check (${{ matrix.installer }}, ${{ matrix.source }}, Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        installer: ["uv-tool", "pip"]
         # The released package cannot change in a PR, so it is only checked on
         # the schedule. Under workflow_call `github.event_name` is the caller's
         # event, never `schedule`.
@@ -36,22 +37,30 @@ jobs:
         with:
           version: "latest"
 
-      # Same command as the installation docs, ignoring uv.lock. uv-managed
-      # Python, because the runner's toolcache builds lack tkinter.
-      - name: Install FABulous as a uv tool
+      # The two documented install commands, both ignoring uv.lock. Python is
+      # uv-managed because the runner's toolcache builds lack tkinter. pip does
+      # its own resolution; uv only provides the interpreter and the venv.
+      - name: Install FABulous with ${{ matrix.installer }}
         run: |
           if [ "${{ matrix.source }}" = "pypi" ]; then
             spec="fabulous-fpga"
           else
             spec="$GITHUB_WORKSPACE"
           fi
-          uv tool install --managed-python --python "${{ matrix.python }}" \
-            --with-executables-from go-task-bin,fabulous-bit-gen "$spec"
-          uv tool list --show-paths
+          if [ "${{ matrix.installer }}" = "pip" ]; then
+            venv="$RUNNER_TEMP/fabulous-venv"
+            uv venv --seed --managed-python --python "${{ matrix.python }}" "$venv"
+            "$venv/bin/python" -m pip install "$spec"
+            echo "$venv/bin" >> "$GITHUB_PATH"
+            echo "FABULOUS_PYTHON=$venv/bin/python" >> "$GITHUB_ENV"
+          else
+            uv tool install --managed-python --python "${{ matrix.python }}" \
+              --with-executables-from go-task-bin,fabulous-bit-gen "$spec"
+            echo "FABULOUS_PYTHON=$(uv tool dir)/fabulous-fpga/bin/python" >> "$GITHUB_ENV"
+          fi
 
       - name: Show resolved dependency versions
-        run: |
-          uv pip list --python "$(uv tool dir)/fabulous-fpga/bin/python"
+        run: uv pip list --python "$FABULOUS_PYTHON"
 
       # Run outside the checkout so nothing is imported from the source tree.
       - name: Smoke-test the installed CLI
@@ -68,7 +77,7 @@ jobs:
       - name: Import every GDS generator module
         working-directory: ${{ runner.temp }}
         run: |
-          "$(uv tool dir)/fabulous-fpga/bin/python" - <<'EOF'
+          "$FABULOUS_PYTHON" - <<'EOF'
           import importlib
           import pkgutil
 
