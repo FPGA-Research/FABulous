@@ -24,7 +24,11 @@ from fabulous.fabric_definition.define import IO
 from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_definition.port import BelPort
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
-from tests.conftest import make_empty_tile, make_fabric_from_grid
+from tests.conftest import (
+    make_empty_tile,
+    make_fabric_from_grid,
+    make_stacked_super_tile_fabric,
+)
 
 NEXTPNR_ARTIFACTS = (
     "pips.txt",
@@ -466,4 +470,24 @@ def test_genNextpnrModel_emits_a_repeated_constant_input_once(
         "LA_O.J_BEG",
         "GND0.J_BEG",
         "VCC0.J_BEG",
+    ]
+
+
+def test_stacked_supertiles_get_the_bitstream_letters() -> None:
+    """Supertiles on one master tile take consecutive Z letters, as in FASM.
+
+    The bitstream spec letters the BELs of a second supertile on a master tile
+    after those of the first, so nextpnr must name them the same way.
+    """
+    fabric = make_stacked_super_tile_fabric()
+
+    _, _, bel_v2, _, _ = genNextpnrModel(fabric)
+
+    begins = [line for line in bel_v2.splitlines() if line.startswith("BelBegin,X0Y0")]
+    assert begins == [
+        "BelBegin,X0Y0,A,MULADD,LA_",
+        "BelBegin,X0Y0,B,MULADD,LB_",
+        "BelBegin,X0Y0,C,MULADD,SA_",
+        "BelBegin,X0Y0,D,MULADD,SB0_",
+        "BelBegin,X0Y0,E,MULADD,SB1_",
     ]

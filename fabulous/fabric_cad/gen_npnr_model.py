@@ -9,8 +9,6 @@ The generated models enable nextpnr to understand the fabric architecture and pe
 placement and routing for user designs.
 """
 
-import string
-
 from fabulous.custom_exception import InvalidState
 from fabulous.fabric_cad.timing_model.FABulous_timing_model_interface import (
     FABulousTimingModelInterface,
@@ -287,8 +285,6 @@ def genNextpnrModel(
     ------
     InvalidState
         If a wire in a tile points to an invalid tile outside the fabric bounds.
-    ValueError
-        If a supertile is placed where the fabric grid holds no tile.
     """
     target = TimingModelTarget(target)
     pipStr = []
@@ -360,16 +356,15 @@ def genNextpnrModel(
             belStr.append(f"#Tile_X{x}Y{y}")
             belv2Str.append(f"#Tile_X{x}Y{y}")
             belv3Str.append(f"#Tile_X{x}Y{y}")
-            for i, bel in enumerate(tile.bels):
-                letter = string.ascii_uppercase[i]
+            for placed in fabric.placed_tile_bels(x, y):
                 timing = None
                 if delay_model is not None and target in (
                     TimingModelTarget.BELS,
                     TimingModelTarget.BOTH,
                 ):
-                    timing = delay_model.bel_timing(tile.name, bel)
+                    timing = delay_model.bel_timing(tile.name, placed.bel)
                 v1_line, v2_lines, v3_lines, constrain_lines = belLines(
-                    bel, letter, x, y, timing
+                    placed.bel, placed.letter, x, y, timing
                 )
                 belStr.append(v1_line)
                 belv2Str.extend(v2_lines)
@@ -379,34 +374,24 @@ def genNextpnrModel(
     # Supertile BEL and switch-matrix PIP emission.
     # SJUMP PIPs live in tile.wireList (added by Fabric.__post_init__) and are
     # already emitted by the per-tile loop above.
-    for base_fx, base_fy, super_tile in fabric.iter_super_tile_placements():
+    for placement in fabric.super_tile_placements():
+        super_tile = placement.super_tile
         if not super_tile.bels and super_tile.supertile_matrix_dir is None:
             continue
 
-        tx_local, ty_local = super_tile.get_master_tile_coords()
-        ftx = base_fx + tx_local
-        fty = base_fy + ty_local
-
-        master_tile = fabric.tile[fty][ftx]
-        if master_tile is None:
-            raise ValueError(
-                f"SuperTile {super_tile.name} is placed at X{ftx}Y{fty}, "
-                "but the fabric grid holds no tile there."
-            )
-        bel_offset = len(master_tile.bels)
+        ftx, fty = placement.x, placement.y
         belStr.append(f"#SuperTile_{super_tile.name}_X{ftx}Y{fty}")
         belv2Str.append(f"#SuperTile_{super_tile.name}_X{ftx}Y{fty}")
         belv3Str.append(f"#SuperTile_{super_tile.name}_X{ftx}Y{fty}")
-        for i, bel in enumerate(super_tile.bels):
-            letter = string.ascii_uppercase[bel_offset + i]
+        for placed in placement.bels:
             timing = None
             if delay_model is not None and target in (
                 TimingModelTarget.BELS,
                 TimingModelTarget.BOTH,
             ):
-                timing = delay_model.bel_timing(master_tile.name, bel)
+                timing = delay_model.bel_timing(placement.master_tile.name, placed.bel)
             v1_line, v2_lines, v3_lines, constrain_lines = belLines(
-                bel, letter, ftx, fty, timing
+                placed.bel, placed.letter, ftx, fty, timing
             )
             belStr.append(v1_line)
             belv2Str.extend(v2_lines)
