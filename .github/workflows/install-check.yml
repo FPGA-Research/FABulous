@@ -1,0 +1,155 @@
+name: Install check
+
+# Every other workflow installs from uv.lock, but users install with
+# `uv tool install` / `pip install`, which resolve every dependency fresh. A new
+# upstream release (e.g. a librelane pre-release moving a module) can therefore
+# break user installs while every locked job stays green. This workflow installs
+# the way users do.
+on:
+  # PR / merge_group runs come through ci.yml.
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *"
+
+# Pinned, else this inherits ci.yml's ceiling (the union of all its callees).
+permissions:
+  contents: read
+
+jobs:
+  install_check:
+    name: Install check (${{ matrix.source }}, Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The released package cannot change in a PR, so it is only checked on
+        # the schedule. Under workflow_call `github.event_name` is the caller's
+        # event, never `schedule`.
+        source: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && fromJSON('["checkout", "pypi"]') || fromJSON('["checkout"]') }}
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+
+      # Same command as the installation docs, ignoring uv.lock.
+      - name: Install FABulous as a uv tool
+        run: |
+          if [ "${{ matrix.source }}" = "pypi" ]; then
+            spec="fabulous-fpga"
+          else
+            spec="$GITHUB_WORKSPACE"
+          fi
+          uv tool install --python "${{ matrix.python }}" \
+            --with-executables-from go-task-bin,fabulous-bit-gen "$spec"
+          uv tool list --show-paths
+
+      - name: Show resolved dependency versions
+        run: |
+          uv pip list --python "$(uv tool dir)/fabulous-fpga/bin/python"
+
+      # Run outside the checkout so nothing is imported from the source tree.
+      - name: Smoke-test the installed CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          fabulous --version
+          task --version
+          fabulous create-project demo
+          test -f demo/fabric.csv
+
+      # The CLI only imports part of the GDS generator eagerly; import every
+      # module so a moved upstream symbol anywhere fails here, not in a user's
+      # flow run. `script/` runs inside OpenROAD and needs its `odb` module.
+      - name: Import every GDS generator module
+        working-directory: ${{ runner.temp }}
+        run: |
+          "$(uv tool dir)/fabulous-fpga/bin/python" - <<'EOF'
+          import importlib
+          import pkgutil
+
+          import fabulous.fabric_generator.gds_generator as gds
+
+          for module in pkgutil.walk_packages(gds.__path__, f"{gds.__name__}."):
+              if ".script" in module.name:
+                  continue
+              importlib.import_module(module.name)
+              print(f"imported {module.name}")
+          EOF
+
+  # Runs the default test suite against the newest release of every dependency,
+  # so upstream breakage shows up before Dependabot proposes the bump.
+  unlocked_tests:
+    name: Tests with unlocked dependencies
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # ghdl/setup-ghdl reads its OS matrix from the GHDL release inventory.json; v6.0.0 has no Ubuntu 26.04 build.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prepare container environment
+        uses: ./.github/actions/prepare_FABulous_container
+        with:
+          additional_system_packages: "iverilog"
+
+      - name: Upgrade every dependency past uv.lock
+        run: |
+          uv lock --upgrade
+          uv sync
+          git diff --stat uv.lock
+
+      - name: Run pytest
+        run: uv run pytest -v
+
+  notify_nightly_failure:
+    name: Report nightly failure
+    needs: [install_check, unlocked_tests]
+    # Only the nightly schedule needs an out-of-band report; PR failures are
+    # already visible as checks.
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prepare failure issue body
+        id: failure_body
+        shell: bash
+        run: |
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+          echo "title=Nightly install check failed" >> "$GITHUB_OUTPUT"
+
+          {
+            echo 'body<<ISSUE_BODY_EOF'
+            cat <<EOF
+          ## Nightly install check failed
+
+          Installing FABulous without uv.lock, or testing against the newest
+          dependency releases, failed. Users installing with \`uv tool install\` or
+          \`pip install\` are likely hitting the same error.
+
+          **Workflow Run:** ${RUN_URL}
+
+          ### Action Items
+          - [ ] Find the dependency release that broke it in the "Show resolved dependency versions" / "Upgrade every dependency past uv.lock" step
+          - [ ] If the \`pypi\` leg failed, the published release is broken for users: cap the dependency and cut a patch release
+
+          ---
+          *Automatically created by the nightly install check workflow*
+          EOF
+            echo 'ISSUE_BODY_EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create issue on failure
+        uses: ./.github/actions/create_failure_issue
+        with:
+          title: ${{ steps.failure_body.outputs.title }}
+          body: ${{ steps.failure_body.outputs.body }}
+          labels: nightly-failure,ci
+          github_token: ${{ secrets.GITHUB_TOKEN }}

@@ -2,7 +2,7 @@
 
 from importlib import resources
 
-from librelane.steps.common_variables import pdn_variables
+from librelane.steps.common import pdn_variables
 from librelane.steps.odb import OdbpyStep
 
 from fabulous.fabric_generator.gds_generator.helper import get_supply_nets

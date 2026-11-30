@@ -6,7 +6,7 @@ from typing import Literal
 from librelane.common.types import Path
 from librelane.config.variable import Variable
 from librelane.state.state import State
-from librelane.steps.common_variables import (
+from librelane.steps.common import (
     io_layer_variables,
 )
 from librelane.steps.odb import OdbpyStep

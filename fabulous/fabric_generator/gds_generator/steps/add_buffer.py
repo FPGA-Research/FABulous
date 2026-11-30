@@ -4,7 +4,7 @@ from importlib import resources
 
 from librelane.config.variable import Variable
 from librelane.state.state import State
-from librelane.steps.common_variables import (
+from librelane.steps.common import (
     grt_variables,
     rsz_variables,
 )
