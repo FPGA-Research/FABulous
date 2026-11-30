@@ -9,7 +9,6 @@ from fabulous.custom_exception import (
     InvalidFabricDefinition,
     InvalidFabricParameter,
     InvalidPortType,
-    InvalidSupertileDefinition,
     InvalidTileDefinition,
 )
 from fabulous.fabric_definition.define import IO, ConfigBitMode, Direction, Side
@@ -185,56 +184,50 @@ class TestUserCLKDirection:
             parseFabricCSV(str(self._set_direction(project, "UP")))
 
 
-@pytest.mark.parametrize("prefix", ["", "MUL_"])
-def test_supertile_bel_add_as_custom_prim(project: Path, prefix: str) -> None:
-    """A supertile BEL flagged `ADD_AS_CUSTOM_PRIM` lands in `custom_prims.v`."""
-    init_context(project)
-    prims = project / "user_design" / "custom_prims.v"
-    prims.unlink(missing_ok=True)
-    csv = project / "Tile" / "DSP" / "ST.csv"
-    csv.write_text(
-        "SuperTILE,ST\nT\n"
-        f"BEL,./DSP_bot/MULADD.v,{prefix},ADD_AS_CUSTOM_PRIM\nEndSuperTILE\n"
-    )
-
-    (supertile,) = parseSupertilesCSV(csv, {"T": make_empty_tile("T")})
-
-    assert supertile.bels[0].prefix == prefix
-    assert "module MULADD" in prims.read_text()
+EMPTY_PREFIX_CUSTOM_PRIM_FIELDS = [
+    pytest.param(",ADD_AS_CUSTOM_PRIM", "", id="empty_prefix"),
+    pytest.param("ADD_AS_CUSTOM_PRIM", "", id="keyword_in_prefix_field"),
+]
 
 
-def test_tile_prefix_add_as_custom_prim_raises(project: Path) -> None:
-    """`ADD_AS_CUSTOM_PRIM` in a tile BEL's prefix field raises."""
+@pytest.mark.parametrize(("fields", "prefix"), EMPTY_PREFIX_CUSTOM_PRIM_FIELDS)
+def test_tile_bel_add_as_custom_prim(project: Path, fields: str, prefix: str) -> None:
+    """A tile BEL flagged `ADD_AS_CUSTOM_PRIM` lands in `custom_prims.v`."""
     init_context(project)
     prims = project / "user_design" / "custom_prims.v"
     prims.unlink(missing_ok=True)
     csv = project / "Tile" / "DSP" / "DSP_bot" / "DSP_bot.csv"
     csv.write_text(
-        csv.read_text().replace(
-            "BEL,./MULADD.v,", "BEL,./MULADD.v,ADD_AS_CUSTOM_PRIM", 1
-        )
+        csv.read_text().replace("BEL,./MULADD.v,", f"BEL,./MULADD.v,{fields},", 1)
     )
 
-    with pytest.raises(InvalidTileDefinition, match="ADD_AS_CUSTOM_PRIM is in the"):
-        parseTilesCSV(csv)
-    assert not prims.exists()
+    (tile,), _ = parseTilesCSV(csv)
+
+    assert [bel.prefix for bel in tile.bels if bel.module_name == "MULADD"] == [prefix]
+    assert "module MULADD" in prims.read_text()
 
 
-def test_supertile_prefix_add_as_custom_prim_raises(project: Path) -> None:
-    """`ADD_AS_CUSTOM_PRIM` in a supertile BEL's prefix field raises."""
+@pytest.mark.parametrize(
+    ("fields", "prefix"),
+    [
+        *EMPTY_PREFIX_CUSTOM_PRIM_FIELDS,
+        pytest.param("MUL_,ADD_AS_CUSTOM_PRIM", "MUL_", id="prefix"),
+    ],
+)
+def test_supertile_bel_add_as_custom_prim(
+    project: Path, fields: str, prefix: str
+) -> None:
+    """A supertile BEL flagged `ADD_AS_CUSTOM_PRIM` lands in `custom_prims.v`."""
     init_context(project)
     prims = project / "user_design" / "custom_prims.v"
     prims.unlink(missing_ok=True)
     csv = project / "Tile" / "DSP" / "ST.csv"
-    csv.write_text(
-        "SuperTILE,ST\nT\nBEL,./DSP_bot/MULADD.v,ADD_AS_CUSTOM_PRIM\nEndSuperTILE\n"
-    )
+    csv.write_text(f"SuperTILE,ST\nT\nBEL,./DSP_bot/MULADD.v,{fields}\nEndSuperTILE\n")
 
-    with pytest.raises(
-        InvalidSupertileDefinition, match="ADD_AS_CUSTOM_PRIM is in the"
-    ):
-        parseSupertilesCSV(csv, {"T": make_empty_tile("T")})
-    assert not prims.exists()
+    (supertile,) = parseSupertilesCSV(csv, {"T": make_empty_tile("T")})
+
+    assert supertile.bels[0].prefix == prefix
+    assert "module MULADD" in prims.read_text()
 
 
 @pytest.mark.parametrize(
