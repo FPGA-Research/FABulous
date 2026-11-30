@@ -1,0 +1,8 @@
+{% for group in groups %}
+{% for placed in group.bels %}
+{% if placed.bel.is_io %}
+{% set tile = "Tile_X" ~ placed.x ~ "Y" ~ placed.y %}
+set_io {{ tile }}_{{ placed.letter }} {{ tile }}.{{ placed.letter }}
+{% endif %}
+{% endfor %}
+{% endfor %}
