@@ -5,7 +5,6 @@ definitions. The specification defines how configuration bits map to physical fr
 locations and is used during bitstream generation.
 """
 
-import string
 from importlib.metadata import version
 
 from loguru import logger
@@ -153,16 +152,16 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
             tile_specs = {}
             tile_specs_no_mask = {}
 
-            for i, bel in enumerate(tile.bels):
-                for feature, feature_bits in bel.belFeatureMap.items():
+            for placed in fabric.placed_tile_bels(x, y):
+                for feature, feature_bits in placed.bel.belFeatureMap.items():
                     for entry in (k for k in feature_bits if isinstance(k, int)):
                         for v in feature_bits[entry]:
-                            tile_specs[f"{string.ascii_uppercase[i]}.{feature}"] = {
+                            tile_specs[f"{placed.letter}.{feature}"] = {
                                 positions[bit_offset + v]: feature_bits[entry][v]
                             }
-                            tile_specs_no_mask[
-                                f"{string.ascii_uppercase[i]}.{feature}"
-                            ] = {positions[bit_offset + v]: feature_bits[entry][v]}
+                            tile_specs_no_mask[f"{placed.letter}.{feature}"] = {
+                                positions[bit_offset + v]: feature_bits[entry][v]
+                            }
                         bit_offset += len(feature_bits[entry])
 
             result = tile.switch_matrix.connections
@@ -206,7 +205,6 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
     # [switch-matrix bits][BEL bits], matching genSuperTile()'s ST_ConfigBits
     # slicing. The BEL and switch-matrix features are added to the master tile's
     # TileSpecs entry alongside the master tile's own features.
-    st_bel_count: dict[tuple[int, int], int] = {}
     for super_tile in fabric.superTileDic.values():
         if not super_tile.bels and super_tile.supertile_matrix_dir is None:
             continue
@@ -233,19 +231,9 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
         if super_tile.switch_matrix is not None:
             sm_connections = super_tile.switch_matrix.connections
 
-        tx_local, ty_local = super_tile.get_master_tile_coords()
-
-        for base_fx, base_fy, _ in fabric.iter_super_tile_placements(super_tile):
-            ftx = base_fx + tx_local
-            fty = base_fy + ty_local
-            master_tile = fabric.tile[fty][ftx]
-            if master_tile is None:
-                raise ValueError(
-                    f"SuperTile {super_tile.name} is placed at X{ftx}Y{fty}, "
-                    "but the fabric grid holds no tile there."
-                )
-
-            frame_map = spec_data["FrameMap"].setdefault(master_tile.name, {})
+        for placement in fabric.super_tile_placements(super_tile):
+            ftx, fty = placement.x, placement.y
+            frame_map = spec_data["FrameMap"].setdefault(placement.master_tile.name, {})
             for frame_idx, mask in st_frame_map.items():
                 existing = frame_map.get(frame_idx, "0" * fabric.frameBitsPerRow)
                 frame_map[frame_idx] = "".join(
@@ -284,20 +272,16 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
                             t[pip][st_positions[bit_offset + c]] = char
                 bit_offset += control_width
 
-            bel_coord = (ftx, fty)
-            bel_offset = len(master_tile.bels) + st_bel_count.get(bel_coord, 0)
-            for i, bel in enumerate(super_tile.bels):
-                letter = string.ascii_uppercase[bel_offset + i]
-                for feature, feature_bits in bel.belFeatureMap.items():
+            for placed in placement.bels:
+                for feature, feature_bits in placed.bel.belFeatureMap.items():
                     for entry in feature_bits:
                         if not isinstance(entry, int):
                             continue
                         for v in feature_bits[entry]:
                             for t in (tile_specs, tile_specs_no_mask):
-                                t[f"{letter}.{feature}"] = {
+                                t[f"{placed.letter}.{feature}"] = {
                                     st_positions[bit_offset + v]: feature_bits[entry][v]
                                 }
                         bit_offset += len(feature_bits[entry])
-            st_bel_count[bel_coord] = bel_offset + len(super_tile.bels)
 
     return spec_data
