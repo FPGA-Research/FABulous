@@ -1,49 +1,19 @@
 """Tests for the places of BELs in the fabric grid."""
 
-from pathlib import Path
-
 import pytest
 
-from fabulous.fabric_definition.configmem import empty_config_mem
-from fabulous.fabric_definition.define import IO
 from fabulous.fabric_definition.fabric import Fabric
-from fabulous.fabric_definition.supertile import SuperTile
-from fabulous.fabric_definition.tile import Tile
-from tests.conftest import make_empty_tile, make_fabric_from_grid, make_muladd_bel
-
-
-def lut_tile() -> Tile:
-    """Return a tile `LUT` with two BELs of its own."""
-    tile = make_empty_tile("LUT", pinOrderConfig={})
-    tile.bels = [
-        make_muladd_bel([("LA_I", IO.INPUT)], prefix="LA_"),
-        make_muladd_bel([("LB_I", IO.INPUT)], prefix="LB_"),
-    ]
-    return tile
-
-
-def super_tile(name: str, prefixes: list[str]) -> SuperTile:
-    """Return a supertile of one `LUT` tile with one BEL per prefix."""
-    member = lut_tile()
-    return SuperTile(
-        name=name,
-        tileDir=Path(),
-        tiles=[member],
-        tileMap=[[member]],
-        bels=[make_muladd_bel([(f"{p}I", IO.INPUT)], prefix=p) for p in prefixes],
-        config_mem=empty_config_mem(Path(f"{name}_ConfigMem.csv")),
-    )
+from tests.conftest import (
+    make_empty_tile,
+    make_fabric_from_grid,
+    make_stacked_super_tile_fabric,
+)
 
 
 @pytest.fixture
 def fabric() -> Fabric:
     """Return two `LUT` tiles, each the master of a supertile `A` and `B`."""
-    fabric = make_fabric_from_grid([[lut_tile(), lut_tile()]])
-    fabric.superTileDic = {
-        "A": super_tile("A", ["SA_"]),
-        "B": super_tile("B", ["SB0_", "SB1_"]),
-    }
-    return fabric
+    return make_stacked_super_tile_fabric()
 
 
 def test_tile_bels_take_z_in_tile_order(fabric: Fabric) -> None:
@@ -58,7 +28,7 @@ def test_tile_bels_take_z_in_tile_order(fabric: Fabric) -> None:
 
 def test_placed_tile_bels_rejects_an_empty_grid_cell() -> None:
     """There are no BELs to place where the grid holds no tile."""
-    fabric = make_fabric_from_grid([[lut_tile(), None]])
+    fabric = make_fabric_from_grid([[make_empty_tile("LUT", pinOrderConfig={}), None]])
 
     with pytest.raises(ValueError, match="holds no tile at X1Y0"):
         fabric.placed_tile_bels(1, 0)

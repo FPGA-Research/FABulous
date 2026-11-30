@@ -14,7 +14,7 @@ from loguru import logger
 import fabulous.fabulous
 import fabulous.fabulous_settings
 from fabulous.fabric_definition.bel import Bel
-from fabulous.fabric_definition.configmem import ConfigMem
+from fabulous.fabric_definition.configmem import ConfigMem, empty_config_mem
 from fabulous.fabric_definition.define import (
     FRAME_BITS_PER_ROW,
     IO,
@@ -25,6 +25,7 @@ from fabulous.fabric_definition.define import (
 )
 from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_definition.port import TilePort
+from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
 from fabulous.fabric_definition.tile import Tile
 from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
@@ -375,6 +376,46 @@ def make_fabric_from_grid(grid: list[list[Tile | None]]) -> Fabric:
         numberOfColumns=len(grid[0]) if grid else 0,
         tileDic=tile_dic,
     )
+
+
+def make_stacked_super_tile_fabric() -> Fabric:
+    """Build two `LUT` tiles, each the master of a supertile `A` and `B`.
+
+    Each `LUT` tile has two BELs of its own (`LA_`, `LB_`). Supertile `A` adds
+    one BEL (`SA_`) and `B` two (`SB0_`, `SB1_`), both on a single `LUT` tile,
+    so both supertiles are placed on both grid tiles.
+
+    Returns
+    -------
+    Fabric
+        The fabric, without timing.
+    """
+
+    def lut_tile() -> Tile:
+        tile = make_empty_tile("LUT", pinOrderConfig={})
+        tile.bels = [
+            make_muladd_bel([("LA_I", IO.INPUT)], prefix="LA_"),
+            make_muladd_bel([("LB_I", IO.INPUT)], prefix="LB_"),
+        ]
+        return tile
+
+    def super_tile(name: str, prefixes: list[str]) -> SuperTile:
+        member = lut_tile()
+        return SuperTile(
+            name=name,
+            tileDir=Path(),
+            tiles=[member],
+            tileMap=[[member]],
+            bels=[make_muladd_bel([(f"{p}I", IO.INPUT)], prefix=p) for p in prefixes],
+            config_mem=empty_config_mem(Path(f"{name}_ConfigMem.csv")),
+        )
+
+    fabric = make_fabric_from_grid([[lut_tile(), lut_tile()]])
+    fabric.superTileDic = {
+        "A": super_tile("A", ["SA_"]),
+        "B": super_tile("B", ["SB0_", "SB1_"]),
+    }
+    return fabric
 
 
 @pytest.fixture(autouse=True)
