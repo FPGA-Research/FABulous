@@ -364,7 +364,7 @@ class UserDesignCommandSet(ReplCommandSet):
             extra.append("-nofsm")
         if noalumacc:
             extra.append("-noalumacc")
-        if carry and carry != "none":
+        if carry != "none":
             extra.append(f"-carry {carry}")
         if noregfile:
             extra.append("-noregfile")

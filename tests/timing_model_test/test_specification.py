@@ -121,7 +121,7 @@ class CompleteStaTool(StaTool):
 
 def test_incomplete_synth_tool_cannot_be_instantiated() -> None:
     with pytest.raises(TypeError):
-        IncompleteSynthTool()
+        IncompleteSynthTool()  # ty: ignore[abstract-class-instantiation]
 
 
 def test_complete_synth_tool_can_be_instantiated() -> None:
@@ -157,7 +157,7 @@ def test_complete_synth_tool_properties_and_methods() -> None:
 
 def test_incomplete_sta_tool_cannot_be_instantiated() -> None:
     with pytest.raises(TypeError):
-        IncompleteStaTool()
+        IncompleteStaTool()  # ty: ignore[abstract-class-instantiation]
 
 
 def test_complete_sta_tool_can_be_instantiated() -> None:

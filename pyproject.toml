@@ -130,7 +130,7 @@ dev = [
   "ruff>=0.12.7",
   "pyyaml>=6.0.0",
   "interrogate>=1.7.0",
-  "ty>=0.0.73",
+  "ty>=0.0.112",
 ]
 
 [tool.coverage.run]
@@ -202,7 +202,7 @@ unsupported-base = "ignore"
 
 [[tool.ty.overrides]]
 include = ["fabulous/plugins/hookspecs.py"]
-rules = { empty-body = "ignore" }
+rules = { invalid-implicit-return-in-function-with-stub-body = "ignore" }
 
 [tool.uv.sources]
 sdf-timing = { git = "https://github.com/FPGA-Research/f4pga-sdf-timing.git" }
