@@ -422,10 +422,7 @@ def parseTilesCSV(
                 belFilePath = filePathParent.joinpath(temp[1])
                 bel_prefix = temp[2] if len(temp) > 2 else ""
                 if bel_prefix == "ADD_AS_CUSTOM_PRIM":
-                    raise InvalidTileDefinition(
-                        f"BEL {temp[1]} in tile {tileName}: ADD_AS_CUSTOM_PRIM is in "
-                        f"the prefix field; write BEL,{temp[1]},,ADD_AS_CUSTOM_PRIM."
-                    )
+                    bel_prefix = ""
                 if (
                     temp[1].endswith(".vhdl")
                     or temp[1].endswith(".v")
@@ -438,7 +435,7 @@ def parseTilesCSV(
                         "Please check the BEL file."
                     )
 
-                if "ADD_AS_CUSTOM_PRIM" in temp[3:]:
+                if "ADD_AS_CUSTOM_PRIM" in temp[2:]:
                     primsFile = proj_dir.joinpath("user_design/custom_prims.v")
                     logger.info(f"Adding bels to custom prims file: {primsFile}")
                     addBelsToPrim(primsFile, [bels[-1]])
@@ -716,19 +713,13 @@ def parseSupertilesCSV(fileName: Path, tileDic: dict[str, Tile]) -> list[SuperTi
             row = []
 
             if line[0] == "BEL":
-                # Positional fields: the filtered `line` drops an empty prefix,
-                # which would shift `ADD_AS_CUSTOM_PRIM` into the prefix slot.
                 bel_fields = [field.strip() for field in i.split(",")]
                 belFilePath = filePath.joinpath(bel_fields[1])
                 bel_prefix = bel_fields[2] if len(bel_fields) > 2 else ""
                 if bel_prefix == "ADD_AS_CUSTOM_PRIM":
-                    raise InvalidSupertileDefinition(
-                        f"BEL {bel_fields[1]} in supertile {name}: "
-                        "ADD_AS_CUSTOM_PRIM is in the prefix field; write "
-                        f"BEL,{bel_fields[1]},,ADD_AS_CUSTOM_PRIM."
-                    )
+                    bel_prefix = ""
                 bels.append(parseBelFile(belFilePath, bel_prefix))
-                if "ADD_AS_CUSTOM_PRIM" in bel_fields[3:]:
+                if "ADD_AS_CUSTOM_PRIM" in bel_fields[2:]:
                     prims_file = get_context().proj_dir / "user_design/custom_prims.v"
                     logger.info(f"Adding bels to custom prims file: {prims_file}")
                     addBelsToPrim(prims_file, [bels[-1]])
