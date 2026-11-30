@@ -5,6 +5,7 @@ including tile layout, configuration parameters, and connectivity information. T
 fabric is the top-level container for all tiles, BELs, and routing resources.
 """
 
+import string
 from collections.abc import Generator, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -44,6 +45,65 @@ from fabulous.fabric_definition.timing import Ns
 from fabulous.fabric_definition.wire import Wire, WirePip
 
 type Pip = SwitchPip | WirePip
+
+
+@dataclass(frozen=True, slots=True)
+class PlacedBel:
+    """A BEL at its place in the fabric grid.
+
+    Attributes
+    ----------
+    bel : Bel
+        The BEL.
+    x : int
+        X coordinate of its tile; a supertile BEL sits in the master tile.
+    y : int
+        Y coordinate of its tile.
+    z : int
+        Its position among the BELs of that tile: the tile's own BELs first,
+        then those of each supertile placed on it.
+    """
+
+    bel: Bel
+    x: int
+    y: int
+    z: int
+
+    @property
+    def letter(self) -> str:
+        """The Z position as nextpnr and the bitstream name it.
+
+        Returns
+        -------
+        str
+            `A` for Z 0, `B` for Z 1, and so on.
+        """
+        return string.ascii_uppercase[self.z]
+
+
+@dataclass(frozen=True, slots=True)
+class SuperTilePlacement:
+    """One placement of a supertile type in the fabric grid.
+
+    Attributes
+    ----------
+    super_tile : SuperTile
+        The supertile type.
+    master_tile : Tile
+        The grid tile at the supertile's master position, which holds its BELs.
+    x : int
+        X coordinate of the master tile.
+    y : int
+        Y coordinate of the master tile.
+    bels : list[PlacedBel]
+        The supertile's BELs at this placement, in `SuperTile.bels` order.
+    """
+
+    super_tile: SuperTile
+    master_tile: Tile
+    x: int
+    y: int
+    bels: list[PlacedBel]
 
 
 def resolve_wire_pair(
@@ -612,6 +672,77 @@ class Fabric:
             for bel, arcs in zip(super_tile.bels, super_tile_arcs[name], strict=True):
                 bel.arcs = arcs
         self.clock_arrival = clock_arrival
+
+    def placed_tile_bels(self, x: int, y: int) -> list[PlacedBel]:
+        """Return the BELs of the grid tile at `(x, y)` at their places.
+
+        Parameters
+        ----------
+        x : int
+            Tile X coordinate.
+        y : int
+            Tile Y coordinate.
+
+        Returns
+        -------
+        list[PlacedBel]
+            The tile's own BELs, Z 0 onwards in `Tile.bels` order.
+
+        Raises
+        ------
+        ValueError
+            If the grid holds no tile at `(x, y)`.
+        """
+        tile = self.tile[y][x]
+        if tile is None:
+            raise ValueError(f"The fabric grid holds no tile at X{x}Y{y}.")
+        return [PlacedBel(bel, x, y, z) for z, bel in enumerate(tile.bels)]
+
+    def super_tile_placements(
+        self, super_tile: SuperTile | None = None
+    ) -> list[SuperTilePlacement]:
+        """Return every supertile placement with its BELs at their places.
+
+        A supertile's BELs sit in its master tile after that tile's own BELs and
+        after the BELs of every supertile placed on it earlier, in
+        `iter_super_tile_placements` order. Two supertiles anchored on one master
+        tile therefore never share a Z position.
+
+        Parameters
+        ----------
+        super_tile : SuperTile | None
+            If given, only the placements of this supertile are returned. Their
+            Z positions still count every supertile placed before them.
+
+        Returns
+        -------
+        list[SuperTilePlacement]
+            The placements, in `iter_super_tile_placements` order.
+
+        Raises
+        ------
+        ValueError
+            If the master tile of a placement is not in the fabric grid.
+        """
+        next_z: dict[tuple[int, int], int] = {}
+        placements = []
+        for base_x, base_y, placed in self.iter_super_tile_placements():
+            local_x, local_y = placed.get_master_tile_coords()
+            x, y = base_x + local_x, base_y + local_y
+            master = self.tile[y][x]
+            if master is None:
+                raise ValueError(
+                    f"SuperTile {placed.name} is placed at X{x}Y{y}, "
+                    "but the fabric grid holds no tile there."
+                )
+            first_z = next_z.get((x, y), len(master.bels))
+            bels = [
+                PlacedBel(bel, x, y, first_z + i) for i, bel in enumerate(placed.bels)
+            ]
+            next_z[(x, y)] = first_z + len(bels)
+            if super_tile is None or placed is super_tile:
+                placements.append(SuperTilePlacement(placed, master, x, y, bels))
+        return placements
 
     def iter_super_tile_placements(
         self, superTile: SuperTile | None = None
