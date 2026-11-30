@@ -31,6 +31,7 @@ jobs:
       backwards_compat: ${{ github.event_name != 'pull_request' || steps.filter.outputs.backwards_compat == 'true' }}
       nix: ${{ github.event_name != 'pull_request' || steps.filter.outputs.nix == 'true' }}
       docs: ${{ github.event_name != 'pull_request' || steps.filter.outputs.docs == 'true' }}
+      install: ${{ github.event_name != 'pull_request' || steps.filter.outputs.install == 'true' }}
     steps:
       # merge_group has no base commit to diff against, so the filter is skipped
       # there and the outputs above short-circuit to `true`.
@@ -77,6 +78,13 @@ jobs:
               - '.readthedocs.yaml'
               - '.github/workflows/docs.yml'
               - '.github/workflows/ci.yml'
+            # The install resolves dependencies from pyproject.toml, not uv.lock.
+            install:
+              - 'fabulous/**'
+              - 'pyproject.toml'
+              - 'build_hooks.py'
+              - '.github/workflows/install-check.yml'
+              - '.github/workflows/ci.yml'
 
   pre-commit:
     uses: ./.github/workflows/pre-commit-hooks.yml
@@ -108,10 +116,16 @@ jobs:
     uses: ./.github/workflows/docs.yml
     secrets: inherit
 
+  install-check:
+    needs: changes
+    if: needs.changes.outputs.install == 'true'
+    uses: ./.github/workflows/install-check.yml
+    secrets: inherit
+
   # The single required status check on `main`. It must wait via `needs:`
   all-clean:
     if: always()
-    needs: [changes, pre-commit, pytest, backwards-compat, nix-env, docs]
+    needs: [changes, pre-commit, pytest, backwards-compat, nix-env, docs, install-check]
     runs-on: ubuntu-latest
     steps:
       - name: Report dependency results
