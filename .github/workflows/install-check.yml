@@ -36,7 +36,8 @@ jobs:
         with:
           version: "latest"
 
-      # Same command as the installation docs, ignoring uv.lock.
+      # Same command as the installation docs, ignoring uv.lock. uv-managed
+      # Python, because the runner's toolcache builds lack tkinter.
       - name: Install FABulous as a uv tool
         run: |
           if [ "${{ matrix.source }}" = "pypi" ]; then
@@ -44,7 +45,7 @@ jobs:
           else
             spec="$GITHUB_WORKSPACE"
           fi
-          uv tool install --python "${{ matrix.python }}" \
+          uv tool install --managed-python --python "${{ matrix.python }}" \
             --with-executables-from go-task-bin,fabulous-bit-gen "$spec"
           uv tool list --show-paths
 
