@@ -982,6 +982,7 @@ class FABulous_API:
             iconfig = manual_config
             logger.info("Using manual timing model configuration.")
         else:
+            get_context().ensure_pdk_installed()
             iconfig = TimingModelConfig(
                 project_dir=get_context().proj_dir,
                 liberty_files=liberty_files,

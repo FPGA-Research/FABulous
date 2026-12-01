@@ -39,14 +39,14 @@ When a new project is created with `create_project`, `FAB_PDK` is set to `ihp-sg
 
 ### Resolution at startup
 
-When FABulous loads its settings, the following rules determine how the PDK is resolved. For ciel-supported PDKs, FABulous handles installation and activation automatically, so there is no need to manually run `ciel enable`.
+When FABulous loads its settings, the following rules determine how the PDK is resolved. For ciel-supported PDKs, FABulous handles installation and activation automatically, so there is no need to manually run `ciel enable`. Loading the settings never downloads anything: the PDK is installed the first time a command needs it (the `gen_macro` subcommands, the default timing model, gate-level simulation, or opening a GDS in KLayout).
 
 1. **Neither `FAB_PDK` nor `FAB_PDK_ROOT` is set.** A warning is logged and GDS features are unavailable.
 2. **`FAB_PDK_ROOT` is set but `FAB_PDK` is missing.** An error is raised asking the user to set `FAB_PDK`.
-3. **`FAB_PDK` is set without `FAB_PDK_ROOT`, and the PDK belongs to a ciel-supported family.** `FAB_PDK_ROOT` is automatically resolved from the ciel home directory and the PDK is installed and activated via ciel.
+3. **`FAB_PDK` is set without `FAB_PDK_ROOT`, and the PDK belongs to a ciel-supported family.** `FAB_PDK_ROOT` is automatically resolved from the ciel home directory.
 4. **`FAB_PDK` is set without `FAB_PDK_ROOT`, and the PDK is not ciel-supported.** An error is raised asking the user to set `FAB_PDK_ROOT` manually.
 5. **Both are set, but the PDK is not a ciel family.** FABulous assumes a custom PDK with manual setup. The path must exist on disk.
-6. **Both are set and the PDK is a ciel family.** The recommended `FAB_PDK_HASH` is resolved from librelane. If the user did not provide `FAB_PDK_HASH`, it is filled in automatically; if the user-provided value differs from the recommended one, a mismatch warning is logged. The PDK is then installed and activated via ciel.
+6. **Both are set and the PDK is a ciel family.** The recommended `FAB_PDK_HASH` is resolved from librelane. If the user did not provide `FAB_PDK_HASH`, it is filled in automatically; if the user-provided value differs from the recommended one, a mismatch warning is logged. The PDK is then installed and activated via ciel. This step runs only when a command needs the PDK.
 
 ```{include} /generated_doc/fabulous_variable.md
 ```

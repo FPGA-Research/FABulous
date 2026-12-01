@@ -1040,6 +1040,7 @@ class TestCheckPdkAutoResolution:
         monkeypatch.setenv("FAB_PDK_HASH", configured_hash)
 
         settings = init_context(project)
+        settings.ensure_pdk_installed()
         assert settings.pdk_hash == configured_hash
         has_mismatch_warning = any(
             "PDK hash mismatch" in r.message for r in caplog.records
@@ -1049,15 +1050,16 @@ class TestCheckPdkAutoResolution:
     def test_error_from_get_ciel_pdk_hash_propagates(
         self, project: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
     ) -> None:
-        """A family with no librelane-validated PDK hash fails settings validation."""
+        """A family with no librelane-validated PDK hash fails the install."""
         self._setup_pdk_env(project, monkeypatch, mocker)
         mocker.patch(
             "librelane.common.misc.get_ciel_pdk_hash",
             side_effect=ValueError("no validated version"),
         )
 
-        with pytest.raises(ValidationError, match="no validated version"):
-            init_context(project)
+        settings = init_context(project)
+        with pytest.raises(ValueError, match="no validated version"):
+            settings.ensure_pdk_installed()
 
     @pytest.mark.parametrize(
         ("pdk_name", "expected_family"),
@@ -1097,6 +1099,10 @@ class TestCheckPdkAutoResolution:
         mock_enable = mocker.patch("ciel.manage.enable")
 
         settings = init_context(project)
+        # Starting FABulous must not download a PDK.
+        mock_get_hash.assert_not_called()
+        mock_enable.assert_not_called()
+        settings.ensure_pdk_installed()
 
         if is_known_family:
             assert settings.pdk_hash == expected_hash
@@ -1128,8 +1134,9 @@ class TestCheckPdkAutoResolution:
             side_effect=ValueError("Manifest not found"),
         )
 
+        settings = init_context(project)
         with pytest.raises(ValueError, match="Manifest not found"):
-            init_context(project)
+            settings.ensure_pdk_installed()
 
     def test_pdk_path_not_exists_raises(
         self, project: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
@@ -1144,8 +1151,9 @@ class TestCheckPdkAutoResolution:
         # _setup_pdk_env creates pdk_root; remove it so the exists() check fails
         pdk_root.rmdir()
 
+        settings = init_context(project)
         with pytest.raises(ValueError, match="does not exist"):
-            init_context(project)
+            settings.ensure_pdk_installed()
 
     def test_auto_resolve_pdk_root_from_ciel_home(
         self,
@@ -1176,6 +1184,7 @@ class TestCheckPdkAutoResolution:
         )
 
         settings = init_context(project)
+        settings.ensure_pdk_installed()
         assert settings.pdk_root == ciel_home / "ihp-sg13"
         assert settings.pdk_hash == "auto_hash"
 

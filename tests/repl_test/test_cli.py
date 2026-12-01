@@ -429,9 +429,7 @@ def test_gen_macro_tile_with_io_pin_config_skips_generation(
     cli: FABulousREPL, mocker: MockerFixture, tmp_path: Path
 ) -> None:
     """`gen_macro tile --io-pin-config <file>` uses the user-provided pin config."""
-    mocker.patch(
-        "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
-    )
+    mocker.patch("fabulous.fabulous_settings.FABulousSettings.ensure_pdk_installed")
     gen_pin_order_spy = mocker.spy(cli.fabulousAPI, "gen_io_pin_order_config")
     gen_tile_macro_mock = mocker.patch.object(cli.fabulousAPI, "genTileMacro")
 
@@ -449,9 +447,7 @@ def test_gen_macro_tile_without_io_pin_config_generates_for_tile(
     cli: FABulousREPL, mocker: MockerFixture
 ) -> None:
     """Without ``--io-pin-config``, the CLI auto-generates the pin order for a tile."""
-    mocker.patch(
-        "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
-    )
+    mocker.patch("fabulous.fabulous_settings.FABulousSettings.ensure_pdk_installed")
     gen_pin_order_mock = mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
     gen_tile_macro_mock = mocker.patch.object(cli.fabulousAPI, "genTileMacro")
 
@@ -831,9 +827,7 @@ class TestGenMacroTileFlags:
     """End-to-end CLI wiring for the explicit size flags."""
 
     def _patch(self, cli: FABulousREPL, mocker: MockerFixture) -> MagicMock:
-        mocker.patch(
-            "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
-        )
+        mocker.patch("fabulous.fabulous_settings.FABulousSettings.ensure_pdk_installed")
         mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
         return mocker.patch.object(cli.fabulousAPI, "genTileMacro")
 
@@ -898,9 +892,7 @@ class TestGenMacroFullForwarding:
     """End-to-end CLI wiring: flags forwarded to the API entrypoint."""
 
     def _patch(self, cli: FABulousREPL, mocker: MockerFixture) -> MagicMock:
-        mocker.patch(
-            "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
-        )
+        mocker.patch("fabulous.fabulous_settings.FABulousSettings.ensure_pdk_installed")
         return mocker.patch.object(cli.fabulousAPI, "full_fabric_automation")
 
     def test_forwards_nlp_flags(self, cli: FABulousREPL, mocker: MockerFixture) -> None:
@@ -936,26 +928,23 @@ class TestGenMacroFullForwarding:
         tile_opt_config = full_auto.call_args.kwargs["tile_opt_config"]
         assert tile_opt_config == Path(summary)
 
-    def test_skips_when_pdk_not_set(
-        self, cli: FABulousREPL, mocker: MockerFixture
+    def test_fails_when_pdk_not_set(
+        self, cli: FABulousREPL, mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        mocker.patch(
-            "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=False
-        )
+        monkeypatch.setattr(get_context(), "pdk", None)
         full_auto = mocker.patch.object(cli.fabulousAPI, "full_fabric_automation")
 
         run_cmd(cli, "gen_macro full")
 
         full_auto.assert_not_called()
+        assert cli.exit_code != 0
 
 
 class TestGenMacroAllTile:
     """`gen_macro all_tile` fans out over the fabric's tiles."""
 
     def _patch(self, cli: FABulousREPL, mocker: MockerFixture) -> MagicMock:
-        mocker.patch(
-            "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
-        )
+        mocker.patch("fabulous.fabulous_settings.FABulousSettings.ensure_pdk_installed")
         mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
         return mocker.patch.object(cli.fabulousAPI, "genTileMacro")
 
@@ -1048,9 +1037,7 @@ class TestGenMacroResume:
     def _patch(
         self, cli: FABulousREPL, mocker: MockerFixture, api_method: str
     ) -> MagicMock:
-        mocker.patch(
-            "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
-        )
+        mocker.patch("fabulous.fabulous_settings.FABulousSettings.ensure_pdk_installed")
         mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
         for tile in cli.fabulousAPI.fabric.get_all_unique_tiles():
             (cli.projectDir / "Tile" / tile.name / "macro" / "final_views").mkdir(
@@ -1096,9 +1083,7 @@ class TestGenMacroResume:
     def test_tile_flow_forks_the_selected_run(
         self, cli: FABulousREPL, mocker: MockerFixture, tmp_path: Path
     ) -> None:
-        mocker.patch(
-            "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
-        )
+        mocker.patch("fabulous.fabulous_settings.FABulousSettings.ensure_pdk_installed")
         mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
         step_dir = tmp_path / "runs" / "RUN_A" / "03-openroad-floorplan"
         step_dir.mkdir(parents=True)
@@ -1201,9 +1186,7 @@ def test_deprecated_macro_commands_forward(
     The TCL bridge calls the `do_*` method with a joined string rather than a
     `Statement`, so both entry paths have to reach the replacement.
     """
-    mocker.patch(
-        "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
-    )
+    mocker.patch("fabulous.fabulous_settings.FABulousSettings.ensure_pdk_installed")
     mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
     api_mock = mocker.patch.object(cli.fabulousAPI, api_method)
     # `gen_macro stitch` raises unless every tile in the fabric is hardened.
@@ -1230,9 +1213,7 @@ def test_deprecated_macro_command_propagates_failure(
     cli: FABulousREPL, mocker: MockerFixture, through_tcl: bool
 ) -> None:
     """A failing replacement stops a REPL script and raises in TCL."""
-    mocker.patch(
-        "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
-    )
+    mocker.patch("fabulous.fabulous_settings.FABulousSettings.ensure_pdk_installed")
     mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
     mocker.patch.object(
         cli.fabulousAPI, "genTileMacro", side_effect=RuntimeError("flow failed")
@@ -1263,9 +1244,7 @@ def test_gen_macro_stitch_hands_over_exactly_the_fabric_tiles(
     A tile hardened once and later dropped from the fabric leaves its
     `final_views` behind under `Tile/`, which must not reach the stitching flow.
     """
-    mocker.patch(
-        "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
-    )
+    mocker.patch("fabulous.fabulous_settings.FABulousSettings.ensure_pdk_installed")
     api_mock = mocker.patch.object(cli.fabulousAPI, "fabric_stitching")
     used = {tile.name for tile in cli.fabulousAPI.fabric.get_all_unique_tiles()}
     for name in (used - unhardened) | stale:
