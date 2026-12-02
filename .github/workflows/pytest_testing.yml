@@ -91,10 +91,12 @@ jobs:
           echo "$GITHUB_WORKSPACE/.venv/bin:/usr/local/bin:/usr/bin:/bin:/opt/ghdl/bin:/opt/oss-cad-suite/bin" >> "$GITHUB_PATH"
 
       - name: Run pytest
-        run: >-
-          python scripts/run_tests.py -p auto -m "not gl and not high_memory"
-          -v -x --runslow --cov=fabulous --cov-branch
-          --cov-config="$GITHUB_WORKSPACE/pyproject.toml" --cov-report=
+        run: |
+          sudo dmesg -w --time-format iso | grep -i --line-buffered -E "oom|killed process|out of memory" &
+          while sleep 5; do free -m | awk -v t="$(date -u +%T)" '/^Mem:/{print "MEMWATCH " t " used=" $3 " avail=" $7}'; done &
+          python scripts/run_tests.py -p auto -m "not gl and not high_memory" \
+            -v -x --runslow --cov=fabulous --cov-branch \
+            --cov-config="$GITHUB_WORKSPACE/pyproject.toml" --cov-report=
 
       - name: Upload coverage data
         uses: actions/upload-artifact@v7
