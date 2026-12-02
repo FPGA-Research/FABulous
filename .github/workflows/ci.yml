@@ -48,6 +48,7 @@ jobs:
               - 'flake.nix'
               - 'flake.lock'
               - 'nix/**'
+              - 'scripts/run_tests.py'
               - '.github/workflows/pytest_testing.yml'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'

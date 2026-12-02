@@ -138,6 +138,9 @@ branch = true
 parallel = true
 source = ["fabulous"]
 
+[tool.coverage.paths]
+source = ["fabulous/", "*/fabulous/"]
+
 [tool.coverage.report]
 omit = [
   "*/__init__.py",
