@@ -67,13 +67,20 @@ class FabricGeometry:
 
         self.generateGeometry()
 
-    def genNeighbourConstraints(self, queried: TileGeometry) -> None:
-        """Generate neighbour constraints for a given tile geometry.
+    def genNeighbourConstraints(
+        self, queried: TileGeometry, wired_tile_names: set[str]
+    ) -> None:
+        """Link the wire constraints of a tile's neighbour once they exist.
+
+        A neighbour whose wires are not yet generated is not linked, so the
+        queried tile lays out its wires freely and the neighbour aligns to it.
 
         Parameters
         ----------
         queried : TileGeometry
             The tile geometry to generate constraints for
+        wired_tile_names : set[str]
+            Names of the tiles whose wires are already generated
         """
         for i in range(self.fabric.numberOfRows):
             for j in range(self.fabric.numberOfColumns):
@@ -103,7 +110,10 @@ class FabricGeometry:
                         if searchedTile is None and j - 1 >= 0:
                             searchedTile = self.fabric.tile[i][j - 1]
 
-                    if searchedTile is not None:
+                    if (
+                        searchedTile is not None
+                        and searchedTile.name in wired_tile_names
+                    ):
                         searchedTileName = searchedTile.name
                         queried.neighbourConstraints = self.tileGeomMap[
                             searchedTileName
@@ -168,8 +178,6 @@ class FabricGeometry:
 
         for tileName in self.tileNames:
             tileGeom = self.tileGeomMap[tileName]
-            self.genNeighbourConstraints(tileGeom)
-
             if tileGeom.border == Border.NONE:
                 innerTileNames.append(tileName)
             else:
@@ -315,9 +323,12 @@ class FabricGeometry:
             tileGeom = self.tileGeomMap[tileName]
             tileGeom.generateWires(self.padding)
 
+        wired_tile_names = set(innerTileNames)
         for tileName in outerTileNames:
             tileGeom = self.tileGeomMap[tileName]
+            self.genNeighbourConstraints(tileGeom, wired_tile_names)
             tileGeom.generateWires(self.padding)
+            wired_tile_names.add(tileName)
 
     def totalWireLines(self) -> int:
         """Return the total amount of lines (segments) of wires of the fabrics routing.
