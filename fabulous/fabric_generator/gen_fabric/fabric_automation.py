@@ -841,6 +841,12 @@ def genIOBel(
 
                     reg = f"{gio.prefix}_Q{j}"
                     select = f"ConfigBits[{config_bit_offset + i}]"
+                    # The register stores the inverted source, so the bypass
+                    # has to be inverted too or the select flips the polarity.
+                    bypass = source
+                    if gio.inverted:
+                        inv = "not " if language == "vhdl" else "~"
+                        bypass = f"{inv}{source}"
 
                     writer.addConnectionScalar(reg, True)
                     writer.addRegister(
@@ -851,7 +857,7 @@ def genIOBel(
 
                     if multiplexerStyle == MultiplexerStyle.CUSTOM:
                         portsPairs = [
-                            ("A0", source),
+                            ("A0", bypass),
                             ("A1", reg),
                             ("S", select),
                             ("X", sink),
@@ -866,10 +872,10 @@ def genIOBel(
                         if language == "vhdl":
                             writer.addAssignScalar(
                                 sink,
-                                f"{source} when ({select} = '0') else {reg}",
+                                f"{bypass} when ({select} = '0') else {reg}",
                             )
                         else:  # Verilog
-                            writer.addAssignScalar(sink, f"{select} ? {reg} : {source}")
+                            writer.addAssignScalar(sink, f"{select} ? {reg} : {bypass}")
 
                 config_bit_offset += gio.configBit
             else:

@@ -14,6 +14,8 @@ GEN_IOS = [
     Gen_IO("P", 1, IO.OUTPUT, configBit=1, clockedMux=True),
     Gen_IO("R", 2, IO.OUTPUT, configBit=2, clockedMux=True),
     Gen_IO("A", 1, IO.INPUT),
+    Gen_IO("N", 1, IO.OUTPUT, configBit=1, clockedMux=True, inverted=True),
+    Gen_IO("M", 1, IO.INPUT, configBit=1, clockedMux=True, inverted=True),
 ]
 
 # Patterns for the selector of each multiplexer, giving (sink, config bit).
@@ -30,9 +32,28 @@ SELECT_PATTERNS = {
         r"assign (?P<sink>\w+) = ConfigBits\[(?P<bit>\d+)\] \?"
     ),
     (MultiplexerStyle.GENERIC, ".vhdl"): (
-        r"(?P<sink>\w+) <= \w+ when \(ConfigBits\((?P<bit>\d+)\) = '0'\)"
+        r"(?P<sink>\w+) <= (not )?\w+ when \(ConfigBits\((?P<bit>\d+)\) = '0'\)"
     ),
 }
+
+# Patterns for the bypass input and the register of each multiplexer.
+BYPASS_PATTERNS = {
+    (MultiplexerStyle.CUSTOM, ".v"): (
+        r"\.A0\((?P<bypass>[^)]+)\),\s*\.A1\((?P<reg>\w+)\)"
+    ),
+    (MultiplexerStyle.CUSTOM, ".vhdl"): (
+        r"A0 => (?P<bypass>[^,]+),\s*A1 => (?P<reg>\w+)"
+    ),
+    (MultiplexerStyle.GENERIC, ".v"): (
+        r"= ConfigBits\[\d+\] \? (?P<reg>\w+) : (?P<bypass>[^;]+);"
+    ),
+    (MultiplexerStyle.GENERIC, ".vhdl"): (
+        r"<= (?P<bypass>[^<]+?) when \(ConfigBits\(\d+\) = '0'\) else (?P<reg>\w+)"
+    ),
+}
+
+# Pattern for the value a multiplexer's register samples, in both languages.
+REGISTER_PATTERN = r"^\s*(?P<reg>\w+_Q\d*) <= (?P<source>[^;]+);$"
 
 # Pattern for a plain assignment from another signal.
 DIRECT_PATTERNS = {
@@ -90,4 +111,25 @@ def test_clocked_mux_uses_its_own_config_bit(
         m["sink"]: int(m["bit"])
         for m in re.finditer(SELECT_PATTERNS[key], gen_io_text, re.DOTALL)
     }
-    assert selects == {"P": 0, "R0": 1, "R1": 2}
+    assert selects == {"P": 0, "R0": 1, "R1": 2, "N": 3, "M_top": 4}
+
+
+@pytest.mark.parametrize("gen_io_text", CASES, indirect=True)
+def test_clocked_mux_bypass_matches_register(
+    gen_io_text: str, request: pytest.FixtureRequest
+) -> None:
+    """The bypass carries the value the register samples, inversion included."""
+    key = request.node.callspec.params["gen_io_text"]
+    registers = {
+        m["reg"]: m["source"]
+        for m in re.finditer(REGISTER_PATTERN, gen_io_text, re.MULTILINE)
+    }
+    bypasses = {
+        m["reg"]: m["bypass"]
+        for m in re.finditer(BYPASS_PATTERNS[key], gen_io_text, re.DOTALL)
+    }
+    assert set(bypasses) == {"P_Q", "R_Q0", "R_Q1", "N_Q", "M_Q"}
+    assert bypasses == {reg: registers[reg] for reg in bypasses}
+    inv = "not " if key[1] == ".vhdl" else "~"
+    assert bypasses["N_Q"] == f"{inv}N_top"
+    assert bypasses["M_Q"] == f"{inv}M"
