@@ -29,6 +29,7 @@ import sys
 import traceback
 from pathlib import Path
 from typing import Annotated
+from weakref import WeakMethod
 
 try:
     import tkinter as tk
@@ -292,7 +293,7 @@ class FABulousREPL(Cmd):
         # bound to the instance (not the class), so iterating the class would miss them.
         for command in self.get_all_commands():
             func = getattr(self, f"do_{command}")
-            self.tcl.createcommand(command, wrap_with_except_handling(func))
+            self.tcl.createcommand(command, wrap_with_except_handling(WeakMethod(func)))
 
         self.disable_category(
             CMD_FABRIC_FLOW, "Fabric Flow commands are disabled until fabric is loaded"
