@@ -16,7 +16,7 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -86,7 +86,7 @@ def pick_asset(assets: list[dict[str, object]]) -> str:
 
 
 @contextmanager
-def file_lock(path: Path) -> Iterator[None]:
+def file_lock(path: Path) -> Generator[None]:
     """Serialize concurrent callers (e.g. parallel pre-commit hooks)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     if fcntl is None:

@@ -319,10 +319,11 @@ class FABulousREPL(Cmd):
 
     # Stays on the shell class rather than moving into ScriptCommandSet: it
     # overrides cmd2's built-in `run_script` (which cmd2 also calls internally)
-    # and cmd2 forbids a CommandSet from replacing an existing command.
+    # and cmd2 forbids a CommandSet from replacing an existing command. The
+    # annotated signature deliberately differs from cmd2's raw-string one.
     @with_category(CMD_SCRIPT)
     @with_annotated
-    def do_run_script(
+    def do_run_script(  # ty: ignore[incompatible-attribute-override]
         self,
         file: Annotated[Path, Argument(help_text="Path to the target file")],
     ) -> None:
