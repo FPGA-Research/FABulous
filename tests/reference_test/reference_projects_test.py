@@ -41,6 +41,7 @@ class ReferenceProject(NamedTuple):
     cleanup_commands: list[dict[str, str]] | None = None
     skip_reason: str | None = None
     rtl_equivalence: bool = False
+    high_memory: bool = False
 
 
 def load_reference_projects_config(config_path: Path) -> list[ReferenceProject]:
@@ -74,6 +75,7 @@ def load_reference_projects_config(config_path: Path) -> list[ReferenceProject]:
                 cleanup_commands=project_data.get("cleanup_commands"),
                 skip_reason=project_data.get("skip_reason"),
                 rtl_equivalence=project_data.get("rtl_equivalence", False),
+                high_memory=project_data.get("high_memory", False),
             )
             projects.append(project)
         except KeyError as e:
@@ -108,7 +110,15 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         assert active_projects, "No active reference projects found in config."
 
         metafunc.parametrize(
-            "ref_project", active_projects, ids=[p.name for p in active_projects]
+            "ref_project",
+            [
+                pytest.param(
+                    project,
+                    id=project.name,
+                    marks=[pytest.mark.high_memory] if project.high_memory else [],
+                )
+                for project in active_projects
+            ],
         )
     else:
         raise RuntimeError("No 'project' fixture found in test function.")
