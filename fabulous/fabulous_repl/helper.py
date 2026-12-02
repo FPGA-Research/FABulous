@@ -19,6 +19,7 @@ from importlib.metadata import version
 from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
+from weakref import WeakMethod
 
 import requests
 from dotenv import get_key, set_key
@@ -596,38 +597,26 @@ def make_hex(binfile: Path, outfile: Path) -> None:
                 print("0", file=f)
 
 
-def wrap_with_except_handling(fun_to_wrap: Callable) -> Callable:
-    """Wrap function with 'fun_to_wrap' with exception handling.
+def wrap_with_except_handling(
+    fun_to_wrap: WeakMethod[Callable[..., object]],
+) -> Callable[..., None]:
+    """Wrap the weakly held method 'fun_to_wrap' as a TCL command callback.
 
-    Parameters
-    ----------
-    fun_to_wrap : Callable
-        The function to be wrapped with exception handling.
-
-    Returns
-    -------
-    Callable
-        The wrapped function with exception handling.
+    The callback raises RuntimeError if the method's owner no longer exists, and
+    reraises any exception the method raises after it prints the traceback.
     """
 
     def inter(*args: Any, **varargs: Any) -> None:  # noqa: ANN401
-        """Execute 'fun_to_wrap' with arguments and exception handling.
-
-        Parameters
-        ----------
-        *args : Any
-            Positional arguments to pass to 'fun_to_wrap'.
-        **varargs : Any
-            Keyword arguments to pass to 'fun_to_wrap'.
-
-        Raises
-        ------
-        Exception
-            Reraises any exception caught during the execution of 'fun_to_wrap'.
-        """
+        """Join 'args' into one string and pass it to 'fun_to_wrap'."""
+        fun = fun_to_wrap()
+        if fun is None:
+            raise RuntimeError(
+                "The REPL that registered this TCL command no longer exists. "
+                "Run the command through a live FABulousREPL instance."
+            )
         try:
             args = ("",) if not args else (" ".join(args),)
-            fun_to_wrap(*args, **varargs)
+            fun(*args, **varargs)
         except Exception:  # noqa: BLE001 - Catching all exceptions is ok here
             import traceback
 

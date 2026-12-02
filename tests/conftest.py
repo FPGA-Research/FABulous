@@ -1,10 +1,12 @@
 """Global pytest configuration and fixtures for all FABulous tests."""
 
 import argparse
+import atexit
 import os
 import shutil
 from collections.abc import Callable, Generator
 from pathlib import Path
+from types import MethodType
 from typing import Protocol
 
 import pytest
@@ -520,6 +522,28 @@ def cleanup_logger() -> Generator[None]:
     """
     yield
     logger.remove()
+
+
+@pytest.fixture(autouse=True)
+def release_repl_history_hooks(monkeypatch: pytest.MonkeyPatch) -> Generator[None]:
+    """Unregister the ``atexit`` history hook cmd2 adds for each REPL of the test.
+
+    Each hook holds its REPL and loaded fabric until the interpreter exits.
+    """
+    registered: list[Callable[..., object]] = []
+    register = atexit.register
+
+    def record(
+        func: Callable[..., object], *args: object, **kwargs: object
+    ) -> Callable[..., object]:
+        registered.append(func)
+        return register(func, *args, **kwargs)
+
+    monkeypatch.setattr(atexit, "register", record)
+    yield
+    for func in registered:
+        if isinstance(func, MethodType) and isinstance(func.__self__, FABulousREPL):
+            atexit.unregister(func)
 
 
 @pytest.fixture
