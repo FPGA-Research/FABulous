@@ -613,10 +613,14 @@ class FABulous_API:
 
         if gios:
             bel_path = tile.tileDir.parent / f"{tile.name}_GenIO.{suffix}"
-            bels.append(genIOBel(gios, bel_path, True))
+            bel = genIOBel(gios, bel_path, True)
+            if bel:
+                bels.append(bel)
         if gio_config_access:
             bel_path = tile.tileDir.parent / f"{tile.name}_ConfigAccess_GenIO.{suffix}"
-            bels.append(genIOBel(gio_config_access, bel_path, True))
+            bel = genIOBel(gio_config_access, bel_path, True)
+            if bel:
+                bels.append(bel)
 
         # update fabric tileDic with generated IO BELs
         if self.fabric.tileDic.get(tile_name):

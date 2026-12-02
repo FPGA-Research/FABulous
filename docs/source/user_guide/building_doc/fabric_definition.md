@@ -680,8 +680,7 @@ A `BEL` statement can carry the additional keyword `ADD_AS_CUSTOM_PRIM`, which m
 Yosys aware of the primitive. Whenever the tile is parsed, the BEL is added as a
 blackbox description to `user_design/custom_prims.v`, exactly like the
 [`add_as_custom_prim` command](#add-as-custom-prim) does. The keyword goes after the
-prefix. A BEL without a prefix can leave the prefix column empty or put the keyword
-there, because `ADD_AS_CUSTOM_PRIM` is never read as a prefix:
+prefix, so the prefix column has to be present, even if it is empty:
 
 ```{code-block} python
 # bel keyword     RTL code         prefix    optional keyword
