@@ -407,6 +407,9 @@ class TestSuperTileSwitchMatrixConstants:
             pytest.param(
                 ["VCC0", "GND0", "GND0", "DSP_bot_x0"], False, id="mux4-repeated-gnd"
             ),
+            pytest.param(
+                ["GND0", "VDD0", "VDD0", "DSP_bot_x0"], False, id="mux4-repeated-vdd"
+            ),
         ],
     )
     def test_sources_must_fill_the_mux(

@@ -191,16 +191,30 @@ def test_parse_matrix_legacy_column_order(tmp_path: Path) -> None:
             id="blank_lines_skipped",
         ),
         pytest.param(
-            {"test.list": "A,B\nA,B\n"},
+            {"test.list": "A,B\nA,C\nA,B\n"},
             "pair",
-            [("A", "B")],
             None,
-            id="duplicates_removed",
+            InvalidListFileDefinition,
+            id="repeated_pair",
         ),
         pytest.param(
-            {"test.list": "{3}A,[B|GND0|GND0]\nA,B\nC,VCC0\nC,VCC0\n"},
+            {"test.list": "A,B\nINCLUDE,inc.list\n", "inc.list": "A,B\n"},
             "pair",
-            [("A", "B"), ("A", "GND0"), ("A", "GND0"), ("C", "VCC0"), ("C", "VCC0")],
+            None,
+            InvalidListFileDefinition,
+            id="repeated_pair_through_include",
+        ),
+        pytest.param(
+            {"test.list": "{4}A,[B|GND0|VDD0|VDD0]\nC,VCC0\nC,VCC0\n"},
+            "pair",
+            [
+                ("A", "B"),
+                ("A", "GND0"),
+                ("A", "VDD0"),
+                ("A", "VDD0"),
+                ("C", "VCC0"),
+                ("C", "VCC0"),
+            ],
             None,
             id="repeated_constants_kept",
         ),
@@ -259,16 +273,6 @@ def test_parse_list(
             parseList(main_file, collect)
     else:
         assert parseList(main_file, collect) == expected_result
-
-
-def test_parse_list_warns_on_duplicates(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    """Duplicate connections are de-duplicated but reported."""
-    f = tmp_path / "dup.list"
-    f.write_text("A,B\nA,C\nA,B\n")
-    assert parseList(f, "pair") == [("A", "B"), ("A", "C")]
-    assert "ignoring 1 duplicate" in caplog.text
 
 
 class TestParseSJumpPortLine:
