@@ -26,18 +26,6 @@ from fabulous.fabric_cad.timing_model.models import (
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.fabric import Fabric
 
-# Dummy BEL timing values (ns), mirroring nextpnr's historical hardcoded
-# constants (fabulous.cc, seed_default_estimates).
-LUT_DELAY = 3.0
-CARRY_CICO_DELAY = 0.2
-CARRY_I_DELAY = 1.0
-FF_SETUP = 2.5
-FF_HOLD = 0.1
-FF_CLK_TO_Q = 1.0
-IO_SETUP = 2.5
-IO_HOLD = 0.1
-IO_CLK_TO_OUT = 2.5
-
 # Clock arrival time (ns) at a flop, written per BEL in bel.v3.txt. Identical
 # everywhere until characterisation exists, so zero skew: only differences
 # between flops produce skew.
@@ -61,27 +49,6 @@ DUMMY_PIP_DELAY = 8
 # set this to 1.0.
 PIP_DELAY_SCALE = 0.05
 
-# Representative per-type timing arcs for nextpnr's placement estimate.
-# Static while every instance of a type shares these constants (I0-I3 LUT4);
-# a real per-instance timing model would regenerate this.
-_LC_LUT_INPUTS = ("I0", "I1", "I2", "I3")
-LC_ESTIMATE_LINES: list[str] = [
-    "Clock,CLK,FF=1",
-    *[f"Delay,{p},O,{LUT_DELAY},FF=0" for p in _LC_LUT_INPUTS],
-    f"Delay,Ci,O,{LUT_DELAY},FF=0&I0MUX=1",
-    f"Delay,Ci,Co,{CARRY_CICO_DELAY},Ci/Co?",
-    f"Delay,I1,Co,{CARRY_I_DELAY},Ci/Co?",
-    f"Delay,I2,Co,{CARRY_I_DELAY},Ci/Co?",
-    *[f"SetupHold,{p},CLK,{FF_SETUP},{FF_HOLD},FF=1" for p in _LC_LUT_INPUTS],
-    f"SetupHold,Ci,CLK,{FF_SETUP},{FF_HOLD},FF=1&I0MUX=1",
-    f"ClkToOut,Q,CLK,{FF_CLK_TO_Q},FF=1",
-]
-
-
-# Full static placement_estimate.txt content: nextpnr placer/router tunables
-# plus one representative estimate block per timed BEL type. All values
-# reproduce nextpnr's historical hardcoded defaults, so P&R behaviour is
-# unchanged.
 PLACEMENT_ESTIMATE_TEXT: str = (
     "\n".join(
         [
@@ -91,21 +58,6 @@ PLACEMENT_ESTIMATE_TEXT: str = (
             f"ripupPenalty={RIPUP_PENALTY}",
             f"carryPredictDelay={CARRY_PREDICT_DELAY}",
             f"pipDelayScale={PIP_DELAY_SCALE}",
-            "BelBegin,FABULOUS_LC",
-            *LC_ESTIMATE_LINES,
-            "BelEnd",
-            "BelBegin,OutPass4_frame_config",
-            *[f"SetupHold,I{p},CLK,{IO_SETUP},{IO_HOLD}" for p in range(4)],
-            "BelEnd",
-            "BelBegin,OutPass4_frame_config_mux",
-            *[f"SetupHold,I{p},CLK,{IO_SETUP},{IO_HOLD}" for p in range(4)],
-            "BelEnd",
-            "BelBegin,InPass4_frame_config",
-            *[f"ClkToOut,O{p},CLK,{IO_CLK_TO_OUT}" for p in range(4)],
-            "BelEnd",
-            "BelBegin,InPass4_frame_config_mux",
-            *[f"ClkToOut,O{p},CLK,{IO_CLK_TO_OUT}" for p in range(4)],
-            "BelEnd",
         ]
     )
     + "\n"
@@ -155,31 +107,9 @@ def belLines(
     y: int,
     bel_timing: BelTiming | None = None,
 ) -> tuple[str, list[str], list[str], list[str]]:
-    """Build a BEL's legacy v1 line, its v2/v3 blocks, and any pin constraint.
+    """Build the bel.txt line, bel.v2/bel.v3 blocks and `set_io` lines of a BEL.
 
-    When no characterized timing is supplied, the `bel.v3` block retains the
-    original hardcoded arcs for the BEL types nextpnr currently times. Supplied
-    timing-model results are serialized for any BEL type, including custom BELs.
-
-    Parameters
-    ----------
-    bel : Bel
-        The BEL to describe.
-    letter : str
-        The BEL's Z-position letter within its tile.
-    x : int
-        Tile X coordinate the BEL belongs to.
-    y : int
-        Tile Y coordinate the BEL belongs to.
-    bel_timing : BelTiming | None
-        Characterized timing to write in `bel.v3`. When omitted, retain the original
-        hardcoded BEL timing behavior.
-
-    Returns
-    -------
-    tuple[str, list[str], list[str], list[str]]
-        `(v1_line, v2_lines, v3_lines, constrain_lines)` - the legacy bel.txt
-        line, the bel.v2/bel.v3 block lines, and zero or one `set_io` line.
+    The bel.v3 block carries timing arcs only from `bel_timing`.
     """
     cType = bel.name
     if bel.name in ("LUT4c_frame_config", "LUT4c_frame_config_dffesr"):
@@ -214,36 +144,6 @@ def belLines(
             lines.append(f"CFG,{feat}")
         if timing and bel_timing is not None:
             lines.extend(_bel_timing_lines(bel_timing))
-        elif timing and cType == "FABULOUS_LC":
-            lutInputs = [p for p in inputs if p.startswith("I") and p[1:].isdigit()]
-            lines.append("Clock,CLK,FF=1")
-            # Combinational (LUT) mode: active when the FF is disabled.
-            for p in lutInputs:
-                lines.append(f"Delay,{p},O,{LUT_DELAY},FF=0")
-            lines.append(f"Delay,Ci,O,{LUT_DELAY},FF=0&I0MUX=1")
-            # Carry chain: active when carry-in or carry-out is connected.
-            lines.append(f"Delay,Ci,Co,{CARRY_CICO_DELAY},Ci/Co?")
-            lines.append(f"Delay,I1,Co,{CARRY_I_DELAY},Ci/Co?")
-            lines.append(f"Delay,I2,Co,{CARRY_I_DELAY},Ci/Co?")
-            # Registered (FF) mode.
-            for p in lutInputs:
-                lines.append(f"SetupHold,{p},CLK,{FF_SETUP},{FF_HOLD},FF=1")
-            lines.append(f"SetupHold,Ci,CLK,{FF_SETUP},{FF_HOLD},FF=1&I0MUX=1")
-            # Q is the cell's renamed FF output (pack.cc renames O -> Q when
-            # used); clock-to-Q is BEL-internal, not derivable from pip delay.
-            lines.append(f"ClkToOut,Q,CLK,{FF_CLK_TO_Q},FF=1")
-        elif timing and bel.is_io:
-            # An I/O BEL's internal inputs leave the fabric through its external
-            # outputs, and its internal outputs enter it through its external
-            # inputs.
-            if bel.external_output_ports:
-                for p in inputs:
-                    if p.startswith("I") and p[1:].isdigit():
-                        lines.append(f"SetupHold,{p},CLK,{IO_SETUP},{IO_HOLD}")
-            if bel.external_input_ports:
-                for p in outputs:
-                    if p.startswith("O") and p[1:].isdigit():
-                        lines.append(f"ClkToOut,{p},CLK,{IO_CLK_TO_OUT}")
         if bel.withUserCLK:
             # only v3 carries the arrival time; v2 uses nextpnr's default
             lines.append(f"GlobalClk,{CLOCK_DELAY}" if timing else "GlobalClk")
