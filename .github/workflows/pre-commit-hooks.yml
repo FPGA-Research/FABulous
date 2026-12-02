@@ -10,8 +10,7 @@ permissions:
 
 jobs:
   pre-commit:
-    # Self-hosted; its uv and pre-commit caches are refilled nightly from main.
-    runs-on: [self-hosted, book2]
+    runs-on: fabulous-vm
     steps:
     - uses: actions/checkout@v7
     - name: Install uv
