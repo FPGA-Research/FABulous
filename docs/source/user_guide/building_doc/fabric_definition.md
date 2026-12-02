@@ -828,6 +828,13 @@ FABulous defines the following coding rules for BELs:
     end entity eFPGA;
     ```
 
+    A BEL with both `EXTERNAL` ports and ports connected to the switch matrix,
+    like `Out_Pad` above, is a fabric pin: a design's I/O can be constrained to
+    it, and it is listed in `template.pcf`. `SHARED_PORT` ports such as
+    `UserCLK` don't count. For nextpnr's placeholder timing, a fabric pin's
+    inputs named `I<n>` get a setup/hold check when it has external outputs, and
+    its outputs named `O<n>` get a clock-to-out arc when it has external inputs.
+
     If generating for Verilog output
 
     ```verilog

@@ -106,3 +106,27 @@ def test_identically_built_bels_are_equal() -> None:
     internal = [("LA_I0", IO.INPUT), ("LA_O", IO.OUTPUT)]
 
     assert make_bel(internal) == make_bel(internal)
+
+
+@pytest.mark.parametrize(
+    ("internal", "external", "is_fabric_pin"),
+    [
+        # Pad inputs that drive the fabric, like `InPass4_frame_config_mux`.
+        ([("LA_O0", IO.OUTPUT)], [("LA_I0", IO.INPUT)], True),
+        # Fabric signals that drive pads, like `OutPass4_frame_config_mux`.
+        ([("LA_I0", IO.INPUT)], [("LA_O0", IO.OUTPUT)], True),
+        # Exported config bits, like `Config_access`: nothing in the routing.
+        ([], [("LA_C_bit0", IO.OUTPUT)], False),
+        # A logic cell, whose only top-level port is the shared `UserCLK`.
+        ([("LA_I0", IO.INPUT), ("LA_O", IO.OUTPUT)], [], False),
+    ],
+)
+def test_fabric_pin_has_internal_and_external_ports(
+    internal: list[tuple[str, IO]],
+    external: list[tuple[str, IO]],
+    is_fabric_pin: bool,
+) -> None:
+    """A BEL is a fabric pin when it links the routing to top-level ports."""
+    bel = make_bel(internal, external=external, user_clk=True)
+
+    assert bel.is_fabric_pin is is_fabric_pin
