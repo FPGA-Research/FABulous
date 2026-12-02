@@ -199,10 +199,10 @@ class Bel:
         self.localShared = localShared
 
     @property
-    def is_fabric_pin(self) -> bool:
+    def is_io(self) -> bool:
         """Whether a design's I/O can be constrained to the BEL.
 
-        A fabric pin connects the fabric's routing to the fabric's top-level
+        An I/O BEL connects the fabric's routing to the fabric's top-level
         ports, so it has both internal ports and non-shared `EXTERNAL` ports.
         Shared ports such as `UserCLK` are not part of the external ports.
 

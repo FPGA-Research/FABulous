@@ -232,8 +232,8 @@ def belLines(
             # Q is the cell's renamed FF output (pack.cc renames O -> Q when
             # used); clock-to-Q is BEL-internal, not derivable from pip delay.
             lines.append(f"ClkToOut,Q,CLK,{FF_CLK_TO_Q},FF=1")
-        elif timing and bel.is_fabric_pin:
-            # A pin's internal inputs leave the fabric through its external
+        elif timing and bel.is_io:
+            # An I/O BEL's internal inputs leave the fabric through its external
             # outputs, and its internal outputs enter it through its external
             # inputs.
             if bel.external_output_ports:
@@ -254,9 +254,7 @@ def belLines(
     v3_lines = block(timing=True)
 
     constrain_lines = (
-        [f"set_io Tile_X{x}Y{y}_{letter} Tile_X{x}Y{y}.{letter}"]
-        if bel.is_fabric_pin
-        else []
+        [f"set_io Tile_X{x}Y{y}_{letter} Tile_X{x}Y{y}.{letter}"] if bel.is_io else []
     )
 
     return v1_line, v2_lines, v3_lines, constrain_lines
