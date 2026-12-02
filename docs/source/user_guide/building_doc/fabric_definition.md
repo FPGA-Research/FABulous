@@ -832,9 +832,7 @@ FABulous defines the following coding rules for BELs:
     A BEL with both `EXTERNAL` ports and ports connected to the switch matrix,
     like `Out_Pad` above, is an I/O BEL: a design's I/O can be constrained to
     it, and it is listed in `template.pcf`. `SHARED_PORT` ports such as
-    `UserCLK` don't count. For nextpnr's placeholder timing, an I/O BEL's
-    inputs named `I<n>` get a setup/hold check when it has external outputs, and
-    its outputs named `O<n>` get a clock-to-out arc when it has external inputs.
+    `UserCLK` don't count.
 
     If generating for Verilog output
 
