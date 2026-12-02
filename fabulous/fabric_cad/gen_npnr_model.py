@@ -111,16 +111,6 @@ PLACEMENT_ESTIMATE_TEXT: str = (
     + "\n"
 )
 
-# BEL types whose ports are exposed as fabric pins in the per-tile
-# loop; a matching BEL gets a `set_io` constraint line.
-IO_BEL_TYPES = (
-    "IO_1_bidirectional_frame_config_pass",
-    "InPass4_frame_config",
-    "OutPass4_frame_config",
-    "InPass4_frame_config_mux",
-    "OutPass4_frame_config_mux",
-)
-
 
 def _bel_timing_lines(timing: BelTiming) -> list[str]:
     """Serialize characterized BEL timing arcs into `bel.v3` lines.
@@ -242,14 +232,18 @@ def bel_lines(
             # Q is the cell's renamed FF output (pack.cc renames O -> Q when
             # used); clock-to-Q is BEL-internal, not derivable from pip delay.
             lines.append(f"ClkToOut,Q,CLK,{FF_CLK_TO_Q},FF=1")
-        elif timing and c_type.startswith("OutPass4_frame_config"):
-            for p in inputs:
-                if p.startswith("I") and p[1:].isdigit():
-                    lines.append(f"SetupHold,{p},CLK,{IO_SETUP},{IO_HOLD}")
-        elif timing and c_type.startswith("InPass4_frame_config"):
-            for p in outputs:
-                if p.startswith("O") and p[1:].isdigit():
-                    lines.append(f"ClkToOut,{p},CLK,{IO_CLK_TO_OUT}")
+        elif timing and bel.is_fabric_pin:
+            # A pin's internal inputs leave the fabric through its external
+            # outputs, and its internal outputs enter it through its external
+            # inputs.
+            if bel.external_output_ports:
+                for p in inputs:
+                    if p.startswith("I") and p[1:].isdigit():
+                        lines.append(f"SetupHold,{p},CLK,{IO_SETUP},{IO_HOLD}")
+            if bel.external_input_ports:
+                for p in outputs:
+                    if p.startswith("O") and p[1:].isdigit():
+                        lines.append(f"ClkToOut,{p},CLK,{IO_CLK_TO_OUT}")
         if bel.with_user_clk:
             # only v3 carries the arrival time; v2 uses nextpnr's default
             lines.append(f"GlobalClk,{CLOCK_DELAY}" if timing else "GlobalClk")
@@ -261,7 +255,7 @@ def bel_lines(
 
     constrain_lines = (
         [f"set_io Tile_X{x}Y{y}_{letter} Tile_X{x}Y{y}.{letter}"]
-        if bel.name in IO_BEL_TYPES
+        if bel.is_fabric_pin
         else []
     )
 
