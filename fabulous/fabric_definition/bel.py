@@ -197,3 +197,20 @@ class Bel:
             raise ValueError(f"Unknown file type {self.src.suffix} for BEL {self.src}")
         self.carry = carry
         self.localShared = localShared
+
+    @property
+    def is_fabric_pin(self) -> bool:
+        """Whether a design's I/O can be constrained to the BEL.
+
+        A fabric pin connects the fabric's routing to the fabric's top-level
+        ports, so it has both internal ports and non-shared `EXTERNAL` ports.
+        Shared ports such as `UserCLK` are not part of the external ports.
+
+        Returns
+        -------
+        bool
+            True when the BEL has internal and external ports.
+        """
+        has_internal = bool(self.input_ports or self.output_ports)
+        has_external = bool(self.external_input_ports or self.external_output_ports)
+        return has_internal and has_external
