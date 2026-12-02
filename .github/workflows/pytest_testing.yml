@@ -15,6 +15,7 @@ on:
       - "flake.nix"
       - "flake.lock"
       - "nix/**"
+      - "scripts/run_tests.py"
       - ".github/workflows/pytest_testing.yml"
       - ".github/actions/**"
   # The full Nix-devshell suite only runs on this nightly schedule; push/PR runs
@@ -62,6 +63,47 @@ jobs:
       # > If there's a cache miss, this will be an empty string.
       restored: ${{ steps.restore-test-durations.outputs.cache-hit == '' && 'false' || 'true' }}
 
+  pytest_light:
+    name: Tests below 3 GiB on the fabulous-vm scale set
+    needs: restore_test_durations
+    if: github.event_name != 'schedule'
+    runs-on: fabulous-vm
+    timeout-minutes: 60
+    env:
+      UV_PYTHON_PREFERENCE: only-system
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download test durations
+        if: needs.restore_test_durations.outputs.restored == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: test-durations-before
+      - name: Use cached test durations
+        if: needs.restore_test_durations.outputs.restored == 'true'
+        run: mv .test_durations_cached .test_durations_fallback
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+      - name: Install FABulous with dev dependencies
+        run: uv sync --locked
+      - name: Set PATH
+        run: |
+          echo "$GITHUB_WORKSPACE/.venv/bin:/usr/local/bin:/usr/bin:/bin:/opt/ghdl/bin:/opt/oss-cad-suite/bin" >> "$GITHUB_PATH"
+
+      - name: Run pytest
+        run: >-
+          python scripts/run_tests.py -p auto -m "not gl and not high_memory"
+          -v -x --runslow --cov=fabulous --cov-branch
+          --cov-config="$GITHUB_WORKSPACE/pyproject.toml" --cov-report=
+
+      - name: Upload coverage data
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-after-partial-container-light-attempt-${{ github.run_attempt }}
+          path: .coverage.group_*
+          if-no-files-found: error
+          include-hidden-files: true
+
   pytest_testing:
     needs: restore_test_durations
     # ghdl/setup-ghdl reads its OS matrix from the GHDL release inventory.json; v6.0.0 has no Ubuntu 26.04 build.
@@ -74,10 +116,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Push/PR runs use only the fast apt/oss-cad-suite container env. The
-        # slower Nix devshell is added on the nightly schedule.
         environment: ${{ github.event_name == 'schedule' && fromJSON('["container", "nix"]') || fromJSON('["container"]') }}
-        job-index: [1, 2, 3, 4, 5, 6, 7, 8]
+        job-index: ${{ github.event_name == 'schedule' && fromJSON('[1, 2, 3, 4, 5, 6, 7, 8]') || fromJSON('[1, 2, 3, 4]') }}
     steps:
       # These two steps will be executed only when there IS a cache hit (exact match or not).
       # When a matrix job is retried, it will reuse the same artifact, to execute the exact same split.
@@ -128,7 +168,8 @@ jobs:
           echo "Running pytest in '${{ matrix.environment }}' environment"
           # Ensure no stale coverage data from previous attempts (no coverage module needed)
           rm -f .coverage* || true
-          pytest_args="--splits 8 --group ${{ matrix.job-index }} \
+          pytest_args="--splits ${{ github.event_name == 'schedule' && 8 || 4 }} \
+            --group ${{ matrix.job-index }} ${{ github.event_name != 'schedule' && '-m high_memory' || '' }} \
             --store-durations --clean-durations -v -x --runslow \
             --cov=fabulous --cov-branch --cov-config=pyproject.toml --cov-report="
           if [ "${{ matrix.environment }}" = "nix" ]; then
@@ -175,7 +216,7 @@ jobs:
   cache_test_durations:
     name: Cache test durations
     needs: pytest_testing
-    if: github.run_attempt == 1 && (success() || failure())
+    if: github.run_attempt == 1 && github.event_name == 'schedule' && (success() || failure())
     runs-on: ubuntu-latest
     steps:
       - name: Download all partial test durations
@@ -210,7 +251,10 @@ jobs:
 
   coverage_check:
     name: Combine, publish, and check coverage
-    needs: pytest_testing
+    needs: [pytest_testing, pytest_light]
+    if: >-
+      !cancelled() && needs.pytest_testing.result == 'success'
+      && contains(fromJSON('["success", "skipped"]'), needs.pytest_light.result)
     runs-on: ubuntu-latest
     permissions:
       id-token: write

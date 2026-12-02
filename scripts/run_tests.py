@@ -128,7 +128,8 @@ def run_pytest_group(
         capture_output=True,
         text=True,
         cwd=group_dir,
-        env=pytest_environment(),
+        env=pytest_environment()
+        | {"COVERAGE_FILE": str(REPO_ROOT / f".coverage.group_{group_index}")},
     )
     duration = time.monotonic() - start_time
 
