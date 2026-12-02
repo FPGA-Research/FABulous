@@ -1,5 +1,6 @@
 """Global pytest configuration and fixtures for all FABulous tests."""
 
+import argparse
 import os
 import shutil
 from collections.abc import Callable, Generator
@@ -308,6 +309,33 @@ def pytest_addoption(parser: pytest.Parser) -> None:  # type: ignore[name-define
         action="store_true",
         default=False,
         help="enable Verilator structural coverage for Verilog BEL tests",
+    )
+    demo_projects_dir = (
+        Path(__file__).parent / "reference_test" / "FABulous-demo-projects"
+    )
+    parser.addoption(
+        "--download-projects",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Download or update reference projects before running tests",
+    )
+    parser.addoption(
+        "--repo-url",
+        action="store",
+        default="https://github.com/FPGA-Research/FABulous-demo-projects.git",
+        help="GitHub repository URL for reference projects",
+    )
+    parser.addoption(
+        "--projects-dir",
+        action="store",
+        default=str(demo_projects_dir),
+        help="Local directory for reference projects",
+    )
+    parser.addoption(
+        "--reference-projects-config",
+        action="store",
+        default=str(demo_projects_dir / "reference_projects_config.yaml"),
+        help="Reference projects configuration file path",
     )
 
 
