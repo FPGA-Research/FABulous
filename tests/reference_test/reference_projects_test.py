@@ -22,6 +22,13 @@ from tests.reference_test.helpers import (
     run_shell_commands,
 )
 
+HIGH_MEMORY_PROJECTS = frozenset(
+    {
+        "diff_2.2.0.post_upgrade_vhdl_reference_sim",
+        "diff_2.2_dsp_top_vhdl_reference_sim",
+    }
+)
+
 
 class ReferenceProject(NamedTuple):
     """Configuration for a reference project test."""
@@ -41,7 +48,6 @@ class ReferenceProject(NamedTuple):
     cleanup_commands: list[dict[str, str]] | None = None
     skip_reason: str | None = None
     rtl_equivalence: bool = False
-    high_memory: bool = False
 
 
 def load_reference_projects_config(config_path: Path) -> list[ReferenceProject]:
@@ -75,7 +81,6 @@ def load_reference_projects_config(config_path: Path) -> list[ReferenceProject]:
                 cleanup_commands=project_data.get("cleanup_commands"),
                 skip_reason=project_data.get("skip_reason"),
                 rtl_equivalence=project_data.get("rtl_equivalence", False),
-                high_memory=project_data.get("high_memory", False),
             )
             projects.append(project)
         except KeyError as e:
@@ -108,6 +113,11 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         active_projects = [p for p in projects if p.skip_reason is None]
 
         assert active_projects, "No active reference projects found in config."
+        missing = HIGH_MEMORY_PROJECTS - {p.name for p in projects}
+        assert not missing, (
+            f"HIGH_MEMORY_PROJECTS names {sorted(missing)}, which {config_path} does "
+            "not define. Update HIGH_MEMORY_PROJECTS to match the config."
+        )
 
         metafunc.parametrize(
             "ref_project",
@@ -115,7 +125,9 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                 pytest.param(
                     project,
                     id=project.name,
-                    marks=[pytest.mark.high_memory] if project.high_memory else [],
+                    marks=[pytest.mark.high_memory]
+                    if project.name in HIGH_MEMORY_PROJECTS
+                    else [],
                 )
                 for project in active_projects
             ],
