@@ -20,8 +20,8 @@ nextpnr can find all model files.
 
 nextpnr selects the BEL file as follows:
 
-- if `.FABulous/bel.v3.txt` exists, it is used and the design is timing-aware for
-  BELs as well as pips;
+- if `.FABulous/bel.v3.txt` exists, it is used and its timing arcs time the BELs;
+  a BEL block without arcs uses nextpnr's built-in per-type estimate;
 - otherwise `.FABulous/bel.v2.txt` is used (BEL timing falls back to built-in
   defaults baked into the viaduct).
 
