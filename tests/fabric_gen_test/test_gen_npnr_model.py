@@ -216,12 +216,12 @@ def test_bel_lines_unknown_type_emits_no_timing_arcs() -> None:
         ),
     ],
 )
-def test_fabric_pin_timing_follows_its_external_ports(
+def test_io_bel_timing_follows_its_external_ports(
     internal: list[tuple[str, IO]],
     external: list[tuple[str, IO]],
     arcs: list[str],
 ) -> None:
-    """A fabric pin of any name is timed and constrained by its external ports."""
+    """An I/O BEL of any name is timed and constrained by its external ports."""
     bel = make_pin_bel(internal, external)
 
     _, _, v3_lines, constraints = bel_lines(bel, "A", 0, 0)
@@ -233,7 +233,7 @@ def test_fabric_pin_timing_follows_its_external_ports(
 
 
 def test_bel_without_external_ports_is_not_constrained(lut_fabric: Fabric) -> None:
-    """Only fabric pins get a `set_io` line."""
+    """Only I/O BELs get a `set_io` line."""
     tile = lut_fabric.tile[0][0]
     assert tile is not None
 
