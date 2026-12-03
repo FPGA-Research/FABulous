@@ -561,21 +561,26 @@ def write_pnr_model(artifacts: dict[str, str | bytes], out_dir: Path) -> None:
 def make_hex(binfile: Path, outfile: Path) -> None:
     """Convert a binary file into hex file.
 
-    If the binary file exceeds MAX_BITBYTES, logs error.
-
     Parameters
     ----------
     binfile : Path
         Path to binary file.
     outfile : Path
         Path to ouput hex file.
+
+    Raises
+    ------
+    ValueError
+        If the binary file exceeds MAX_BITBYTES.
     """
     with Path(binfile).open("rb") as f:
         bindata = f.read()
 
     if len(bindata) > MAX_BITBYTES:
-        logger.error("Binary file too big.")
-        return
+        raise ValueError(
+            f"{binfile} holds {len(bindata)} bytes, more than the "
+            f"{MAX_BITBYTES} bytes the hex file can hold."
+        )
 
     with Path(outfile).open("w") as f:
         for i in range(MAX_BITBYTES):
@@ -622,7 +627,7 @@ def wrap_with_except_handling(fun_to_wrap: Callable) -> Callable:
 
             traceback.print_exc()
             logger.error("TCL command failed. Please check the logs for details.")
-            raise Exception from Exception  # noqa: TRY002 - Raising a new exception with the original traceback
+            raise
 
     return inter
 
@@ -1193,7 +1198,7 @@ def get_file_path(
             file = get_option(project_dir / "Fabric", file_extension)
         elif tile is not None:
             file = get_option(project_dir / "Tile" / tile, file_extension)
-        elif tile is None and not fabric:
+        else:
             file = get_option(project_dir, file_extension)
 
     if not file:

@@ -6,7 +6,7 @@ Launch the FABulator, OpenROAD, and KLayout GUIs.
 import subprocess as sp
 import tempfile
 from pathlib import Path
-from typing import Annotated, cast
+from typing import Annotated
 
 from cmd2 import Choices, CompletionItem, with_annotated, with_category
 from cmd2.annotated import Argument, Option
@@ -22,7 +22,7 @@ from fabulous.fabulous_repl.helper import (
     get_file_path,
     start_fabulator,
 )
-from fabulous.fabulous_settings import get_context
+from fabulous.fabulous_settings import get_context, require_pdk_config
 
 # klayout layer property file naming differs by PDK:
 # - the ihp-sg13 variant names keep the `ihp-` prefix but the file drops it, so
@@ -79,10 +79,7 @@ class GuiCommandSet(ReplCommandSet):
             int, Option("--head", help_text="number of item to select from")
         ] = 10,
     ) -> None:
-        """Start OpenROAD GUI if an installation can be found.
-
-        If no installation can be found, a warning is produced.
-        """
+        """Start OpenROAD GUI if an installation can be found."""
         repl = self._cmd
         logger.info("Checking for OpenROAD installation")
         openroad = get_context().openroad_path
@@ -114,7 +111,8 @@ class GuiCommandSet(ReplCommandSet):
                     str(openroad),
                     "-gui",
                     str(file_name),
-                ]
+                ],
+                check=True,
             )
         finally:
             Path(file_name).unlink(missing_ok=True)
@@ -146,10 +144,7 @@ class GuiCommandSet(ReplCommandSet):
             int, Option("--head", help_text="number of item to select from")
         ] = 10,
     ) -> None:
-        """Start KLayout GUI if an installation can be found.
-
-        If no installation can be found, a warning is produced.
-        """
+        """Start KLayout GUI if an installation can be found."""
         repl = self._cmd
         logger.info("Checking for klayout installation")
         klayout = get_context().klayout_path
@@ -166,8 +161,7 @@ class GuiCommandSet(ReplCommandSet):
             )
         else:
             gds_file = file
-        pdk_name = cast("str", get_context().pdk)
-        pdk_root = cast("Path", get_context().pdk_root)
+        pdk_name, pdk_root = require_pdk_config()
         layer_file_name = KLAYOUT_LAYER_FILE_NAMES.get(pdk_name, f"{pdk_name}.lyp")
         layer_file = (
             pdk_root / pdk_name / "libs.tech" / "klayout" / "tech" / layer_file_name
@@ -180,5 +174,6 @@ class GuiCommandSet(ReplCommandSet):
                 "-l",
                 str(layer_file),
                 gds_file,
-            ]
+            ],
+            check=True,
         )

@@ -31,7 +31,7 @@ from pydantic_settings import (
     SettingsConfigDict,
 )
 
-from fabulous.custom_exception import PluginError
+from fabulous.custom_exception import EnvironmentNotSet, PluginError
 from fabulous.fabric_definition.define import HDLType, PnRTool
 
 # User configuration directory for FABulous
@@ -785,16 +785,26 @@ def add_var_to_global_env(key: str, value: str) -> None:
     set_key(env_file, key, value)
 
 
-def is_pdk_config_set() -> bool:
-    """Check if PDK root and PDK name are configured in the global context.
+def require_pdk_config() -> tuple[str, Path]:
+    """Return the PDK name and PDK root configured in the global context.
 
     Returns
     -------
-    bool
-        True if both ``pdk`` and ``pdk_root`` are set in the global context,
-        False otherwise.
+    tuple[str, Path]
+        The PDK name and the PDK family directory.
+
+    Raises
+    ------
+    EnvironmentNotSet
+        If `pdk` or `pdk_root` is not set.
     """
-    return get_context().pdk is not None and get_context().pdk_root is not None
+    context = get_context()
+    if context.pdk is None or context.pdk_root is None:
+        raise EnvironmentNotSet(
+            "PDK configuration is not set. Set FAB_PDK and FAB_PDK_ROOT, or "
+            "install the PDK with ciel."
+        )
+    return context.pdk, context.pdk_root
 
 
 def _log_settings_validation_error(error: ValidationError, project_dir: Path) -> None:

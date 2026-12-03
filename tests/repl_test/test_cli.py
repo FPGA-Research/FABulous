@@ -18,7 +18,7 @@ import pytest
 from librelane.state.state import State
 from pytest_mock import MockerFixture
 
-from fabulous.custom_exception import CommandError
+from fabulous.custom_exception import CommandError, EnvironmentNotSet
 from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.define import ConfigBitMode, HDLType
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
@@ -430,7 +430,8 @@ def test_gen_macro_tile_with_io_pin_config_skips_generation(
 ) -> None:
     """`gen_macro tile --io-pin-config <file>` uses the user-provided pin config."""
     mocker.patch(
-        "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
+        "fabulous.fabulous_repl.cmd_macro.require_pdk_config",
+        return_value=("sky130A", Path("/pdk")),
     )
     gen_pin_order_spy = mocker.spy(cli.fabulousAPI, "gen_io_pin_order_config")
     gen_tile_macro_mock = mocker.patch.object(cli.fabulousAPI, "genTileMacro")
@@ -450,7 +451,8 @@ def test_gen_macro_tile_without_io_pin_config_generates_for_tile(
 ) -> None:
     """Without ``--io-pin-config``, the CLI auto-generates the pin order for a tile."""
     mocker.patch(
-        "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
+        "fabulous.fabulous_repl.cmd_macro.require_pdk_config",
+        return_value=("sky130A", Path("/pdk")),
     )
     gen_pin_order_mock = mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
     gen_tile_macro_mock = mocker.patch.object(cli.fabulousAPI, "genTileMacro")
@@ -832,7 +834,8 @@ class TestGenMacroTileFlags:
 
     def _patch(self, cli: FABulousREPL, mocker: MockerFixture) -> MagicMock:
         mocker.patch(
-            "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
+            "fabulous.fabulous_repl.cmd_macro.require_pdk_config",
+            return_value=("sky130A", Path("/pdk")),
         )
         mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
         return mocker.patch.object(cli.fabulousAPI, "genTileMacro")
@@ -899,7 +902,8 @@ class TestGenMacroFullForwarding:
 
     def _patch(self, cli: FABulousREPL, mocker: MockerFixture) -> MagicMock:
         mocker.patch(
-            "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
+            "fabulous.fabulous_repl.cmd_macro.require_pdk_config",
+            return_value=("sky130A", Path("/pdk")),
         )
         return mocker.patch.object(cli.fabulousAPI, "full_fabric_automation")
 
@@ -936,17 +940,19 @@ class TestGenMacroFullForwarding:
         tile_opt_config = full_auto.call_args.kwargs["tile_opt_config"]
         assert tile_opt_config == Path(summary)
 
-    def test_skips_when_pdk_not_set(
+    def test_fails_when_pdk_not_set(
         self, cli: FABulousREPL, mocker: MockerFixture
     ) -> None:
         mocker.patch(
-            "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=False
+            "fabulous.fabulous_repl.cmd_macro.require_pdk_config",
+            side_effect=EnvironmentNotSet("PDK configuration is not set."),
         )
         full_auto = mocker.patch.object(cli.fabulousAPI, "full_fabric_automation")
 
         run_cmd(cli, "gen_macro full")
 
         full_auto.assert_not_called()
+        assert cli.exit_code == 1
 
 
 class TestGenMacroAllTile:
@@ -954,7 +960,8 @@ class TestGenMacroAllTile:
 
     def _patch(self, cli: FABulousREPL, mocker: MockerFixture) -> MagicMock:
         mocker.patch(
-            "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
+            "fabulous.fabulous_repl.cmd_macro.require_pdk_config",
+            return_value=("sky130A", Path("/pdk")),
         )
         mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
         return mocker.patch.object(cli.fabulousAPI, "genTileMacro")
@@ -999,7 +1006,7 @@ class TestGenMacroAllTile:
             assert call.kwargs["optimisation"] == expected_mode
             overrides = call.kwargs["custom_config_overrides"]
             if expected_die_area is None:
-                assert overrides is None
+                assert overrides == {}
             else:
                 assert overrides["DIE_AREA"] == expected_die_area
 
@@ -1049,7 +1056,8 @@ class TestGenMacroResume:
         self, cli: FABulousREPL, mocker: MockerFixture, api_method: str
     ) -> MagicMock:
         mocker.patch(
-            "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
+            "fabulous.fabulous_repl.cmd_macro.require_pdk_config",
+            return_value=("sky130A", Path("/pdk")),
         )
         mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
         for tile in cli.fabulousAPI.fabric.get_all_unique_tiles():
@@ -1097,7 +1105,8 @@ class TestGenMacroResume:
         self, cli: FABulousREPL, mocker: MockerFixture, tmp_path: Path
     ) -> None:
         mocker.patch(
-            "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
+            "fabulous.fabulous_repl.cmd_macro.require_pdk_config",
+            return_value=("sky130A", Path("/pdk")),
         )
         mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
         step_dir = tmp_path / "runs" / "RUN_A" / "03-openroad-floorplan"
@@ -1202,7 +1211,8 @@ def test_deprecated_macro_commands_forward(
     `Statement`, so both entry paths have to reach the replacement.
     """
     mocker.patch(
-        "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
+        "fabulous.fabulous_repl.cmd_macro.require_pdk_config",
+        return_value=("sky130A", Path("/pdk")),
     )
     mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
     api_mock = mocker.patch.object(cli.fabulousAPI, api_method)
@@ -1231,7 +1241,8 @@ def test_deprecated_macro_command_propagates_failure(
 ) -> None:
     """A failing replacement stops a REPL script and raises in TCL."""
     mocker.patch(
-        "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
+        "fabulous.fabulous_repl.cmd_macro.require_pdk_config",
+        return_value=("sky130A", Path("/pdk")),
     )
     mocker.patch.object(cli.fabulousAPI, "gen_io_pin_order_config")
     mocker.patch.object(
@@ -1264,7 +1275,8 @@ def test_gen_macro_stitch_hands_over_exactly_the_fabric_tiles(
     `final_views` behind under `Tile/`, which must not reach the stitching flow.
     """
     mocker.patch(
-        "fabulous.fabulous_repl.cmd_macro.is_pdk_config_set", return_value=True
+        "fabulous.fabulous_repl.cmd_macro.require_pdk_config",
+        return_value=("sky130A", Path("/pdk")),
     )
     api_mock = mocker.patch.object(cli.fabulousAPI, "fabric_stitching")
     used = {tile.name for tile in cli.fabulousAPI.fabric.get_all_unique_tiles()}
