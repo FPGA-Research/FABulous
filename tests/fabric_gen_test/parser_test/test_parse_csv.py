@@ -1,5 +1,6 @@
 """Tests for parsing tile port lines from CSV fabric definitions."""
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -183,17 +184,45 @@ class TestUserCLKDirection:
             parseFabricCSV(str(self._set_direction(project, "UP")))
 
 
-@pytest.mark.parametrize("prefix", ["", "MUL_"])
-def test_supertile_bel_add_as_custom_prim(project: Path, prefix: str) -> None:
+EMPTY_PREFIX_CUSTOM_PRIM_FIELDS = [
+    pytest.param(",ADD_AS_CUSTOM_PRIM", "", id="empty_prefix"),
+    pytest.param("ADD_AS_CUSTOM_PRIM", "", id="keyword_in_prefix_field"),
+]
+
+
+@pytest.mark.parametrize(("fields", "prefix"), EMPTY_PREFIX_CUSTOM_PRIM_FIELDS)
+def test_tile_bel_add_as_custom_prim(project: Path, fields: str, prefix: str) -> None:
+    """A tile BEL flagged `ADD_AS_CUSTOM_PRIM` lands in `custom_prims.v`."""
+    init_context(project)
+    prims = project / "user_design" / "custom_prims.v"
+    prims.unlink(missing_ok=True)
+    csv = project / "Tile" / "DSP" / "DSP_bot" / "DSP_bot.csv"
+    csv.write_text(
+        csv.read_text().replace("BEL,./MULADD.v,", f"BEL,./MULADD.v,{fields},", 1)
+    )
+
+    (tile,), _ = parseTilesCSV(csv)
+
+    assert [bel.prefix for bel in tile.bels if bel.module_name == "MULADD"] == [prefix]
+    assert "module MULADD" in prims.read_text()
+
+
+@pytest.mark.parametrize(
+    ("fields", "prefix"),
+    [
+        *EMPTY_PREFIX_CUSTOM_PRIM_FIELDS,
+        pytest.param("MUL_,ADD_AS_CUSTOM_PRIM", "MUL_", id="prefix"),
+    ],
+)
+def test_supertile_bel_add_as_custom_prim(
+    project: Path, fields: str, prefix: str
+) -> None:
     """A supertile BEL flagged `ADD_AS_CUSTOM_PRIM` lands in `custom_prims.v`."""
     init_context(project)
     prims = project / "user_design" / "custom_prims.v"
     prims.unlink(missing_ok=True)
     csv = project / "Tile" / "DSP" / "ST.csv"
-    csv.write_text(
-        "SuperTILE,ST\nT\n"
-        f"BEL,./DSP_bot/MULADD.v,{prefix},ADD_AS_CUSTOM_PRIM\nEndSuperTILE\n"
-    )
+    csv.write_text(f"SuperTILE,ST\nT\nBEL,./DSP_bot/MULADD.v,{fields}\nEndSuperTILE\n")
 
     (supertile,) = parseSupertilesCSV(csv, {"T": make_empty_tile("T")})
 
@@ -201,44 +230,72 @@ def test_supertile_bel_add_as_custom_prim(project: Path, prefix: str) -> None:
     assert "module MULADD" in prims.read_text()
 
 
-def test_tile_prefix_add_as_custom_prim_warns(
-    project: Path, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    ("old", "new", "copies", "match"),
+    [
+        pytest.param(
+            ",DSP_top,",
+            ",LUT4AB,",
+            {},
+            "Supertile DSP is only partly placed",
+            id="partly-placed-supertile",
+        ),
+        pytest.param(
+            "Tile,./Tile/LUT4AB/LUT4AB.csv,",
+            "Tile,./Tile/LUT4AB/LUT4AB.csv,\nTile,./Tile/COPY/LUT4AB.csv,",
+            {"Tile/COPY": "Tile/LUT4AB"},
+            "Tile LUT4AB is defined in both",
+            id="duplicate-tile",
+        ),
+        pytest.param(
+            "Supertile,./Tile/DSP/DSP.csv,",
+            "Supertile,./Tile/DSP/DSP.csv,\nSupertile,./Tile/DSP/DSP_copy.csv,",
+            {"Tile/DSP/DSP_copy.csv": "Tile/DSP/DSP.csv"},
+            "Supertile DSP is defined in both",
+            id="duplicate-supertile",
+        ),
+        pytest.param(
+            "Tile,./Tile/LUT4AB/LUT4AB.csv,",
+            "Tile,./Tile/LUT4AB/LUT4AB.csv,\nTile,./Tile/include/Base.csv,",
+            {},
+            "defines no TILE",
+            id="tile-csv-without-tile",
+        ),
+    ],
+)
+def test_invalid_fabric_raises(
+    project: Path, old: str, new: str, copies: dict[str, str], match: str
 ) -> None:
-    """`ADD_AS_CUSTOM_PRIM` in a tile BEL's prefix field warns and still applies."""
+    """A fabric CSV with conflicting or empty tile definitions raises."""
+    for copy, original in copies.items():
+        if (project / original).is_dir():
+            shutil.copytree(project / original, project / copy)
+        else:
+            shutil.copy(project / original, project / copy)
+    fabric_csv = project / "fabric.csv"
+    text = fabric_csv.read_text()
+    assert old in text
+    fabric_csv.write_text(text.replace(old, new))
+
     init_context(project)
-    prims = project / "user_design" / "custom_prims.v"
-    prims.unlink(missing_ok=True)
-    csv = project / "Tile" / "DSP" / "DSP_bot" / "DSP_bot.csv"
-    csv.write_text(
-        csv.read_text().replace(
-            "BEL,./MULADD.v,", "BEL,./MULADD.v,ADD_AS_CUSTOM_PRIM", 1
-        )
+    with pytest.raises(InvalidFabricDefinition, match=match):
+        parseFabricCSV(fabric_csv)
+
+
+def test_fully_unused_supertile_is_allowed(project: Path) -> None:
+    """A supertile with none of its subtiles placed parses as unused."""
+    fabric_csv = project / "fabric.csv"
+    fabric_csv.write_text(
+        fabric_csv.read_text()
+        .replace(",DSP_top,", ",LUT4AB,")
+        .replace(",DSP_bot,", ",LUT4AB,")
     )
 
-    (tile,) = parseTilesCSV(csv)[0]
-
-    assert "ADD_AS_CUSTOM_PRIM in the prefix field" in caplog.text
-    assert tile.bels[0].prefix == ""
-    assert "module MULADD" in prims.read_text()
-
-
-def test_supertile_prefix_add_as_custom_prim_warns(
-    project: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    """`ADD_AS_CUSTOM_PRIM` in a supertile BEL's prefix field warns and applies."""
     init_context(project)
-    prims = project / "user_design" / "custom_prims.v"
-    prims.unlink(missing_ok=True)
-    csv = project / "Tile" / "DSP" / "ST.csv"
-    csv.write_text(
-        "SuperTILE,ST\nT\nBEL,./DSP_bot/MULADD.v,ADD_AS_CUSTOM_PRIM\nEndSuperTILE\n"
-    )
+    fabric = parseFabricCSV(fabric_csv)
 
-    (supertile,) = parseSupertilesCSV(csv, {"T": make_empty_tile("T")})
-
-    assert "ADD_AS_CUSTOM_PRIM in the prefix field" in caplog.text
-    assert supertile.bels[0].prefix == ""
-    assert "module MULADD" in prims.read_text()
+    assert "DSP" in fabric.unusedSuperTileDic
+    assert "DSP" not in fabric.superTileDic
 
 
 class TestConfigMemLocation:
