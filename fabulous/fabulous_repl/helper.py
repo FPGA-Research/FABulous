@@ -41,6 +41,7 @@ if TYPE_CHECKING:
     from loguru import Record
 
     from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
+    from fabulous.fabulous_settings import GlobalSettings
 
 MAX_BITBYTES = 16384
 # Angle brackets would be read as loguru colour tags when logged.
@@ -911,6 +912,28 @@ def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> boo
         if target_dir.exists():
             # If directory exists, try to update it
             if (target_dir / ".git").exists():
+                # Callers may run code from the checkout (FABulator's Maven
+                # build), so only update a checkout of the requested repository.
+                origin = subprocess.run(
+                    ["git", "remote", "get-url", "origin"],
+                    cwd=target_dir,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                ).stdout.strip()
+
+                # A user may have cloned over SSH, so compare owner/repo only.
+                def repo_id(url: str) -> str:
+                    url = re.sub(r"^(https://|git@)github\.com[:/]", "", url)
+                    return url.removesuffix(".git").lower()
+
+                if repo_id(origin) != repo_id(repo_url):
+                    logger.error(
+                        f"{target_dir} is a checkout of {origin or 'an unknown remote'}"
+                        f", not {repo_url}. Please remove it or specify a "
+                        "different directory."
+                    )
+                    return False
                 logger.info("Updating existing repository...")
                 result = subprocess.run(
                     ["git", "pull", "origin", branch],
@@ -971,16 +994,18 @@ def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> boo
     return False
 
 
-def install_fabulator(install_dir: Path) -> Path:
-    """Install FABulator and set FABULATOR_ROOT environment variable.
+def install_fabulator(install_dir: Path, verbose: bool = False) -> Path:
+    """Install and build FABulator and set FABULATOR_ROOT environment variable.
 
-    Clones FABulator into the specified directory by downloading the latest release
-    and sets the FAB_FABULATOR_ROOT environment variable in the global .env file.
+    Clones FABulator into the specified directory, builds it with Maven and sets
+    the FAB_FABULATOR_ROOT environment variable in the global .env file.
 
     Parameters
     ----------
     install_dir : Path
         The directory where FABulator will be installed.
+    verbose : bool
+        If True, show Maven's output while building.
 
     Returns
     -------
@@ -990,10 +1015,16 @@ def install_fabulator(install_dir: Path) -> Path:
     Raises
     ------
     RuntimeError
-        If the installation fails.
+        If the installation or the build fails.
     """
     fabulator_dir = (install_dir / "FABulator").absolute()
     repo_url = "https://github.com/FPGA-Research/FABulator.git"
+
+    if shutil.which("mvn") is None:
+        raise RuntimeError(
+            "Application mvn (Java Maven) not found in PATH, "
+            "please install it to build FABulator."
+        )
 
     if not install_dir.exists():
         logger.info(f"Creating installation directory {install_dir}")
@@ -1005,14 +1036,85 @@ def install_fabulator(install_dir: Path) -> Path:
     if not clone_git_repo(repo_url, fabulator_dir, "develop"):
         raise RuntimeError("Failed to install FABulator. Please install manually.")
 
-    if shutil.which("mvn") is None:
-        logger.warning(
-            "Application mvn (Java Maven) not found in PATH."
-            "FABulator may not work correctly."
+    logger.info("Building FABulator with Maven, this may take a while")
+    # Maven reports build errors on stdout, so without -v the output is
+    # kept for the error message instead of being dropped.
+    result = subprocess.run(
+        ["mvn", "-f", str(fabulator_dir / "pom.xml"), "compile"],
+        stdout=None if verbose else subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"Building FABulator failed:\n{result.stdout or 'see output above'}"
         )
 
     add_var_to_global_env("FAB_FABULATOR_ROOT", str(fabulator_dir))
     return fabulator_dir
+
+
+def start_fabulator(settings: "GlobalSettings") -> None:
+    """Start FABulator through Maven, detached, with its output in a log file.
+
+    FABulator runs until its window closes, so FABulous does not wait for it;
+    a failure after the start only shows up in the log.
+
+    Parameters
+    ----------
+    settings : GlobalSettings
+        Supplies `fabulator_root` and the user config directory for the log.
+
+    Raises
+    ------
+    EnvironmentNotSet
+        If Maven or the FABulator installation is not found.
+    CommandError
+        If the process cannot be started.
+    """
+    fabulator_root = settings.fabulator_root
+    if shutil.which("mvn") is None:
+        raise EnvironmentNotSet(
+            "Application mvn (Java Maven) not found in PATH, "
+            "please install it to use FABulator."
+        )
+    if fabulator_root is None:
+        raise EnvironmentNotSet(
+            "FABulator installation not found (FAB_FABULATOR_ROOT not set). "
+            "Run `install_FABulator` (or `FABulous install fabulator`)."
+        )
+    if not (fabulator_root / "pom.xml").is_file():
+        raise EnvironmentNotSet(
+            f"FAB_FABULATOR_ROOT is set to {fabulator_root} but it contains no "
+            "FABulator pom.xml. Run `install_FABulator` (or "
+            "`FABulous install fabulator`)."
+        )
+
+    logger.info(f"Found FABulator installation at {fabulator_root}")
+    settings.user_config_dir.mkdir(parents=True, exist_ok=True)
+    log_file = settings.user_config_dir / "fabulator.log"
+    startup_cmd = ["mvn", "-f", str(fabulator_root / "pom.xml"), "javafx:run"]
+    try:
+        # The child keeps its own handle, so closing ours here is fine. A new
+        # session keeps Ctrl-C and a closing terminal from killing the GUI.
+        with log_file.open("w") as log:
+            subprocess.Popen(
+                startup_cmd,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+    except (OSError, subprocess.SubprocessError) as e:
+        raise CommandError(
+            "Failed to start FABulator. Please ensure that FAB_FABULATOR_ROOT "
+            "is set correctly and that FABulator is installed."
+        ) from e
+    logger.info(
+        "Starting FABulator in the background. If it does not open, "
+        f"check the log at {log_file}"
+    )
 
 
 def get_file_path(

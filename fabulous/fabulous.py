@@ -20,7 +20,12 @@ from packaging.version import Version
 from pydantic import ValidationError
 from typer.main import get_command
 
-from fabulous.custom_exception import PipelineCommandError, ProjectUpgradeError
+from fabulous.custom_exception import (
+    CommandError,
+    EnvironmentNotSet,
+    PipelineCommandError,
+    ProjectUpgradeError,
+)
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabulous_repl import FABulousREPL
 from fabulous.fabulous_repl.helper import (
@@ -30,6 +35,7 @@ from fabulous.fabulous_repl.helper import (
     install_fabulator,
     install_oss_cad_suite,
     setup_logger,
+    start_fabulator,
     update_project_version,
 )
 from fabulous.fabulous_settings import (
@@ -310,15 +316,16 @@ def common_options(
         return
 
     subcommand = ctx.invoked_subcommand
-    if subcommand and (
-        subcommand.startswith("install")
-        or subcommand in {"create-project", "c", "nix-env"}
-    ):
+    if subcommand in {"create-project", "c", "nix-env"}:
         return
 
     resolved_dir = project_dir or Path.cwd()
     in_project = (resolved_dir / ".FABulous").is_dir()
-    global_only = subcommand == "plugins" and not in_project
+    # FABulator and the installers only need the global settings, so a project
+    # that fails to load must not stop them.
+    global_only = subcommand in {"start-fabulator", "fabulator", "install"} or (
+        subcommand == "plugins" and not in_project
+    )
     try:
         init_context(
             project_dir=resolved_dir,
@@ -329,6 +336,8 @@ def common_options(
     except ValidationError as e:
         _log_settings_validation_error(e, resolved_dir)
         raise typer.Exit(1) from None
+    if verbose:
+        get_context().verbose = verbose
 
     if platform.system() == "Windows":
         confirm_windows_use()
@@ -454,18 +463,33 @@ def install_fabulator_cmd(
         Path | None, typer.Argument(help="Directory to install FABulator in")
     ] = None,
 ) -> None:
-    """Install FABulator in the specified directory.
+    """Install and build FABulator in the specified directory.
 
-    This will create a new directory FABulator and install the suite there. If the
-    directory already exists, it will be replaced. This also automatically adds the
-    FABULATOR_ROOT env var in the global FABulous .env file.
+    This will create a new directory FABulator, install the suite there and build
+    it with Maven; `-v` shows the build output. An existing FABulator checkout is
+    updated and rebuilt; a checkout of another repository is refused. This also
+    automatically adds the FABULATOR_ROOT env var in the global FABulous .env file.
     """
     if directory is None:
-        directory = FAB_USER_CONFIG_DIR
+        directory = get_context().user_config_dir
 
-    install_fabulator(directory)
+    install_fabulator(directory, verbose=get_context().verbose >= 1)
 
     logger.info(f"FABulator installed successfully at {directory}")
+
+
+@app.command("start-fabulator")
+@app.command("fabulator", hidden=True)
+def start_fabulator_cmd() -> None:
+    """Start FABulator in the background; works inside or outside a project.
+
+    Alias: fabulator
+    """
+    try:
+        start_fabulator(get_context())
+    except (EnvironmentNotSet, CommandError) as e:
+        logger.error(e)
+        raise typer.Exit(1) from None
 
 
 @install_app.command("nix")
@@ -941,11 +965,7 @@ def convert_legacy_args_with_deprecation_warning() -> None:
         "--verbose",
         default=False,
         action="count",
-        help=(
-            "Show detailed log information including function and line number. For -vv "
-            "additionally output from FABulator is logged to the shell for the "
-            "start_FABulator command"
-        ),
+        help="Show detailed log information including function and line number.",
     )
 
     parser.add_argument(

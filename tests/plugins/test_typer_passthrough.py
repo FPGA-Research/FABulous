@@ -5,9 +5,11 @@ from pathlib import Path
 
 import pytest
 from dotenv import set_key
+from pytest_mock import MockerFixture
 from typer.testing import CliRunner
 
 from fabulous import fabulous as entry
+from fabulous import fabulous_settings
 
 runner = CliRunner()
 
@@ -80,3 +82,35 @@ def test_plugins_group_reads_plugin_dir_from_env_outside_a_project(
 
     assert result.exit_code == 0
     assert "env_plug" in result.stdout
+
+
+@pytest.mark.parametrize("broken_project", [False, True])
+@pytest.mark.parametrize("command", ["start-fabulator", "fabulator"])
+def test_start_fabulator_from_the_cli(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mocker: MockerFixture,
+    command: str,
+    broken_project: bool,
+) -> None:
+    """FABulator starts detached, found via the global .env.
+
+    A project in the cwd that fails to load (here: no FAB_PROJ_VERSION) must
+    not stop the GUI from opening.
+    """
+    (tmp_path / "pom.xml").touch()
+    if broken_project:
+        (tmp_path / ".FABulous").mkdir()
+    monkeypatch.chdir(tmp_path)
+    user_config_dir = fabulous_settings.FAB_USER_CONFIG_DIR
+    user_config_dir.mkdir(parents=True, exist_ok=True)
+    set_key(user_config_dir / ".env", "FAB_FABULATOR_ROOT", str(tmp_path))
+    mocker.patch("fabulous.fabulous_repl.helper.shutil.which", return_value="mvn")
+    popen = mocker.patch("fabulous.fabulous_repl.helper.subprocess.Popen")
+
+    result = runner.invoke(entry.app, [command], catch_exceptions=False)
+
+    assert result.exit_code == 0
+    assert popen.call_args.args[0][2] == str(tmp_path / "pom.xml")
+    assert popen.call_args.kwargs["start_new_session"]
+    assert (user_config_dir / "fabulator.log").is_file()
