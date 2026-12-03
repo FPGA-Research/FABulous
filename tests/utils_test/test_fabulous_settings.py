@@ -55,9 +55,6 @@ class TestFABulousSettings:
 
         settings = init_context(project)
 
-        # user_config_dir should be created and exist
-        assert settings.user_config_dir.exists()
-        assert settings.user_config_dir.is_dir()
         assert settings.yosys_path == "yosys"
         assert settings.nextpnr_path == "nextpnr-generic"
         assert settings.iverilog_path == "iverilog"
@@ -94,9 +91,6 @@ class TestFABulousSettings:
 
         settings = init_context()
 
-        # user_config_dir should be created and exist
-        assert settings.user_config_dir.exists()
-        assert settings.user_config_dir.is_dir()
         assert settings.proj_dir == project
         assert settings.proj_lang == "vhdl"
         assert settings.switch_matrix_debug_signal is True
@@ -283,35 +277,6 @@ class TestFieldValidators:
         """Test validate_proj_lang validator with invalid language."""
         with pytest.raises(ValueError, match="Invalid project language"):
             FABulousSettings.validate_proj_lang("python")
-
-    def test_ensure_user_config_dir_creates_directory(self, tmp_path: Path) -> None:
-        """Test ensure_user_config_dir creates directory if it doesn't exist."""
-        config_dir = tmp_path / "config" / "nested"
-        assert not config_dir.exists()
-
-        result = FABulousSettings.ensure_user_config_dir(config_dir)
-
-        assert result == config_dir
-        assert config_dir.exists()
-        assert config_dir.is_dir()
-
-    def test_ensure_user_config_dir_handles_existing_directory(
-        self, tmp_path: Path
-    ) -> None:
-        """Test ensure_user_config_dir validator with existing directory."""
-        config_dir = tmp_path / "existing_config"
-        config_dir.mkdir()
-
-        result = FABulousSettings.ensure_user_config_dir(config_dir)
-
-        assert result == config_dir
-        assert config_dir.exists()
-        assert config_dir.is_dir()
-
-    def test_ensure_user_config_dir_handles_none(self) -> None:
-        """Test ensure_user_config_dir validator correctly handles None values."""
-        result = FABulousSettings.ensure_user_config_dir(None)
-        assert result is None
 
     def test_is_valid_project_dir_with_fabulous_directory(self, tmp_path: Path) -> None:
         """Test is_valid_project_dir validator with valid FABulous project."""

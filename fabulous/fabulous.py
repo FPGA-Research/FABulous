@@ -35,6 +35,7 @@ from fabulous.fabulous_repl.helper import (
 from fabulous.fabulous_settings import (
     FAB_USER_CONFIG_DIR,
     _log_settings_validation_error,
+    add_var_to_global_env,
     get_context,
     init_context,
 )
@@ -317,23 +318,48 @@ def common_options(
 
     resolved_dir = project_dir or Path.cwd()
     in_project = (resolved_dir / ".FABulous").is_dir()
-    if subcommand == "plugins" and not in_project:
-        init_context(project_dir=resolved_dir, api_mode=True)
-        return
-
+    global_only = subcommand == "plugins" and not in_project
     try:
         init_context(
             project_dir=resolved_dir,
             global_dot_env=global_dot_env,
             project_dot_env=project_dot_env,
+            api_mode=global_only,
         )
     except ValidationError as e:
         _log_settings_validation_error(e, resolved_dir)
         raise typer.Exit(1) from None
 
+    if platform.system() == "Windows":
+        confirm_windows_use()
+
     # update-project-version is how an outdated project gets current.
-    if subcommand != "update-project-version":
+    if not global_only and subcommand != "update-project-version":
         check_version_compatibility()
+
+
+def confirm_windows_use() -> None:
+    """Ask once whether to continue on native Windows, unless already acknowledged.
+
+    Raises
+    ------
+    typer.Exit
+        If the user chooses not to continue.
+    """
+    if get_context().windows_warning_acknowledged:
+        return
+    if not typer.confirm("Do you want to continue anyway?", default=False):
+        logger.info("Exiting. Please use WSL for the best experience.")
+        raise typer.Exit(0)
+    if typer.confirm(
+        "Do you want to remember this choice? (Will be saved to global .env)",
+        default=True,
+    ):
+        add_var_to_global_env("FAB_WINDOWS_WARNING_ACKNOWLEDGED", "true")
+        logger.info(
+            "Choice saved. You won't be prompted again, "
+            "but the warning will still be shown."
+        )
 
 
 def check_version_compatibility() -> None:
@@ -771,8 +797,6 @@ def main() -> None:
     """Entry point for the application."""
     # Check for Windows and show warning (before any command processing)
     if platform.system() == "Windows":
-        from pydantic_settings import BaseSettings, SettingsConfigDict
-
         # Always show warning for Windows systems
         logger.warning(
             "FABulous is not officially supported on native Windows. "
@@ -780,46 +804,6 @@ def main() -> None:
             "For the best experience, please use Windows Subsystem for Linux (WSL).\n"
             "For more information, visit: https://docs.microsoft.com/en-us/windows/wsl/install"
         )
-
-        # Since the init_context of FABulousSettings context happens
-        # only on actual command execution, but we want this to be executed
-        # for every run on Windows, we create a minimal settings here,
-        # to check if the user has already acknowledged the warning.
-        class MinimalSettings(BaseSettings):
-            model_config = SettingsConfigDict(
-                env_prefix="FAB_",
-                case_sensitive=False,
-                env_file=str(FAB_USER_CONFIG_DIR / ".env"),
-                env_file_encoding="utf-8",
-            )
-            windows_warning_acknowledged: bool = False
-
-        settings = MinimalSettings()
-
-        if not settings.windows_warning_acknowledged:
-            # Ask user if they want to continue
-            continue_anyway = typer.confirm(
-                "Do you want to continue anyway?", default=False
-            )
-
-            if not continue_anyway:
-                logger.info("Exiting. Please use WSL for the best experience.")
-                sys.exit(0)
-
-            # Ask if they want to remember this choice
-            remember = typer.confirm(
-                "Do you want to remember this choice? (Will be saved to global .env)",
-                default=True,
-            )
-
-            if remember:
-                from fabulous.fabulous_settings import add_var_to_global_env
-
-                add_var_to_global_env("FAB_WINDOWS_WARNING_ACKNOWLEDGED", "true")
-                logger.info(
-                    "Choice saved. You won't be prompted again, "
-                    "but the warning will still be shown."
-                )
 
     try:
         if len(sys.argv) == 1:
