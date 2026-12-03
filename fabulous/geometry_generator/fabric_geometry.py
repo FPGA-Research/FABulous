@@ -5,6 +5,7 @@ from pathlib import Path
 
 from loguru import logger
 
+from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_definition.tile import Tile
 from fabulous.geometry_generator.geometry_obj import Border, Location
@@ -66,13 +67,20 @@ class FabricGeometry:
 
         self.generateGeometry()
 
-    def genNeighbourConstraints(self, queried: TileGeometry) -> None:
-        """Generate neighbour constraints for a given tile geometry.
+    def genNeighbourConstraints(
+        self, queried: TileGeometry, wired_tile_names: set[str]
+    ) -> None:
+        """Link the wire constraints of a tile's neighbour once they exist.
+
+        A neighbour whose wires are not yet generated is not linked, so the
+        queried tile lays out its wires freely and the neighbour aligns to it.
 
         Parameters
         ----------
         queried : TileGeometry
             The tile geometry to generate constraints for
+        wired_tile_names : set[str]
+            Names of the tiles whose wires are already generated
         """
         for i in range(self.fabric.numberOfRows):
             for j in range(self.fabric.numberOfColumns):
@@ -102,11 +110,15 @@ class FabricGeometry:
                         if searchedTile is None and j - 1 >= 0:
                             searchedTile = self.fabric.tile[i][j - 1]
 
-                    if searchedTile is not None:
+                    if (
+                        searchedTile is not None
+                        and searchedTile.name in wired_tile_names
+                    ):
                         searchedTileName = searchedTile.name
                         queried.neighbourConstraints = self.tileGeomMap[
                             searchedTileName
                         ].wireConstraints
+                        queried.neighbour_name = searchedTileName
 
     def generateGeometry(self) -> None:
         """Generate the geometric information from the given fabric object.
@@ -166,8 +178,6 @@ class FabricGeometry:
 
         for tileName in self.tileNames:
             tileGeom = self.tileGeomMap[tileName]
-            self.genNeighbourConstraints(tileGeom)
-
             if tileGeom.border == Border.NONE:
                 innerTileNames.append(tileName)
             else:
@@ -175,12 +185,11 @@ class FabricGeometry:
 
         # A supertile-level BEL is drawn in the supertile's master tile, so map
         # each master tile name to the supertile BELs it hosts.
-        master_bels: dict[str, list] = {}
+        master_bels: dict[str, list[Bel]] = {}
         for superTile in self.fabric.superTileDic.values():
             mx, my = superTile.get_master_tile_coords()
-            master_tile = superTile.tileMap[my][mx]
-            if master_tile is not None:
-                master_bels.setdefault(master_tile.name, []).extend(superTile.bels)
+            master_tile = superTile.tile_at(mx, my)
+            master_bels.setdefault(master_tile.name, []).extend(superTile.bels)
 
         for tileName in self.tileNames:
             named_tile = self.fabric.getTileByName(tileName)
@@ -188,7 +197,7 @@ class FabricGeometry:
                 raise TypeError(f"{tileName!r} is a supertile, not a tile.")
             tileGeom = self.tileGeomMap[tileName]
             tileGeom.generateGeometry(
-                named_tile, self.padding, extra_bels=master_bels.get(tileName)
+                named_tile, self.padding, extra_bels=master_bels.get(tileName, [])
             )
 
         # This step is for figuring out, which tile
@@ -314,9 +323,12 @@ class FabricGeometry:
             tileGeom = self.tileGeomMap[tileName]
             tileGeom.generateWires(self.padding)
 
+        wired_tile_names = set(innerTileNames)
         for tileName in outerTileNames:
             tileGeom = self.tileGeomMap[tileName]
+            self.genNeighbourConstraints(tileGeom, wired_tile_names)
             tileGeom.generateWires(self.padding)
+            wired_tile_names.add(tileName)
 
     def totalWireLines(self) -> int:
         """Return the total amount of lines (segments) of wires of the fabrics routing.

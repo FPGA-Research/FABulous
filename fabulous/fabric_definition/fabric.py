@@ -5,10 +5,12 @@ including tile layout, configuration parameters, and connectivity information. T
 fabric is the top-level container for all tiles, BELs, and routing resources.
 """
 
+from collections import Counter
 from collections.abc import Generator
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from fabulous.custom_exception import InvalidFabricDefinition, InvalidState
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.define import (
     DEFAULT_CONFIG_BIT_MODE,
@@ -237,11 +239,8 @@ class Fabric:
         # together must fit in 26 letters.
         for superTile in self.superTileDic.values():
             mx, my = superTile.get_master_tile_coords()
-            master_tile = superTile.tileMap[my][mx]
-            if (
-                master_tile is not None
-                and len(master_tile.bels) + len(superTile.bels) > 26
-            ):
+            master_tile = superTile.tile_at(mx, my)
+            if len(master_tile.bels) + len(superTile.bels) > 26:
                 raise ValueError(
                     "Due to naming limitations, supertile "
                     f"{superTile.name} and its master tile {master_tile.name} "
@@ -261,6 +260,30 @@ class Fabric:
                         f"Tile '{tile.name}' declares SJUMP wires but is not part "
                         "of any supertile. SJUMP wires route to a supertile-hosted "
                         "BEL and are only valid inside a supertile's tiles."
+                    )
+
+        placements_per_cell: Counter[tuple[int, int]] = Counter()
+        for base_x, base_y, super_tile in self.iter_super_tile_placements():
+            for local_y, st_row in enumerate(super_tile.tileMap):
+                for local_x, st_tile in enumerate(st_row):
+                    if st_tile is not None:
+                        placements_per_cell[(base_x + local_x, base_y + local_y)] += 1
+        for y, row in enumerate(self.tile):
+            for x, tile in enumerate(row):
+                if tile is None or not tile.partOfSuperTile:
+                    continue
+                placements = placements_per_cell[(x, y)]
+                if placements == 0:
+                    raise InvalidFabricDefinition(
+                        f"Tile {tile.name} at X{x}Y{y} belongs to a supertile but "
+                        "is not inside a complete placement of it. Place the whole "
+                        "supertile tile map around it."
+                    )
+                if placements > 1:
+                    raise InvalidFabricDefinition(
+                        f"Tile {tile.name} at X{x}Y{y} is inside {placements} "
+                        "overlapping supertile placements. Place each supertile "
+                        "so that no two placements share a cell."
                     )
 
         for row in self.tile:
@@ -431,7 +454,10 @@ class Fabric:
             fty = base_fy + ty_local
             master_tile = self.tile[fty][ftx]
             if master_tile is None:
-                continue
+                raise InvalidState(
+                    f"Supertile {superTile.name} placed at X{base_fx}Y{base_fy} has "
+                    f"its master tile at X{ftx}Y{fty}, but that fabric cell is NULL."
+                )
 
             for ly, st_row in enumerate(superTile.tileMap):
                 for lx, st_tile in enumerate(st_row):
@@ -441,7 +467,11 @@ class Fabric:
                     fx = base_fx + lx
                     grid_tile = self.tile[fy][fx]
                     if grid_tile is None:
-                        continue
+                        raise InvalidState(
+                            f"Supertile {superTile.name} placed at "
+                            f"X{base_fx}Y{base_fy} expects {st_tile.name} at "
+                            f"X{fx}Y{fy}, but that fabric cell is NULL."
+                        )
 
                     for p in grid_tile.get_sjump_ports():
                         if not p.is_output:
@@ -483,7 +513,9 @@ class Fabric:
         for fx, fy in touched:
             tile = self.tile[fy][fx]
             if tile is None:
-                continue
+                raise InvalidState(
+                    f"Fabric cell X{fx}Y{fy} got SJUMP wires but is NULL."
+                )
             tile.wireList = list(dict.fromkeys(tile.wireList))
 
     def iter_super_tile_placements(

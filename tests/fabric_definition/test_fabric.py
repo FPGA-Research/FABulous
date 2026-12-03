@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from fabulous.custom_exception import InvalidFabricDefinition
 from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.fabric import Fabric, resolve_wire_pair
 from fabulous.fabric_definition.supertile import SuperTile
@@ -261,3 +262,55 @@ class TestTileLookup:
 
         with pytest.raises(KeyError, match="Tile NOPE not found in fabric"):
             fabric.getTileByName("NOPE")
+
+
+@pytest.mark.parametrize(
+    ("tile_map", "grid", "match"),
+    [
+        pytest.param(
+            [["A"], ["B"]],
+            [["A", "A"], ["B", "C"]],
+            "Tile A at X1Y0 belongs to a supertile",
+            id="unrelated_tile_below",
+        ),
+        pytest.param(
+            [["A"], ["B"]],
+            [["A"], ["B"], ["B"]],
+            "Tile B at X0Y2 belongs to a supertile",
+            id="lone_subtile",
+        ),
+        pytest.param(
+            [["A"], ["A"]],
+            [["A"], ["A"], ["A"]],
+            "Tile A at X0Y1 is inside 2 overlapping",
+            id="overlapping_placements",
+        ),
+    ],
+)
+def test_supertile_cells_need_exactly_one_complete_placement(
+    make_fabric: Callable[..., Fabric],
+    tile_map: list[list[str]],
+    grid: list[list[str]],
+    match: str,
+) -> None:
+    """Each supertile cell lies in exactly one placement that matches its map."""
+    sub_names = {name for row in tile_map for name in row}
+    tiles = {name: make_empty_tile(name) for row in grid for name in row}
+    for name in sub_names:
+        tiles[name].partOfSuperTile = True
+    super_tile = SuperTile(
+        name="ST",
+        tileDir=Path(),
+        tiles=[tiles[name] for name in sorted(sub_names)],
+        tileMap=[[tiles[name] for name in row] for row in tile_map],
+        config_mem=empty_config_mem(Path("ConfigMem.csv")),
+    )
+
+    with pytest.raises(InvalidFabricDefinition, match=match):
+        make_fabric(
+            tile=[[tiles[name] for name in row] for row in grid],
+            numberOfRows=len(grid),
+            numberOfColumns=len(grid[0]),
+            tileDic=tiles,
+            superTileDic={"ST": super_tile},
+        )
