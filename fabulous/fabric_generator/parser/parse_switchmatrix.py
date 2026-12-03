@@ -10,12 +10,11 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Literal, overload
 
-from loguru import logger
-
 from fabulous.custom_exception import (
     InvalidListFileDefinition,
     InvalidSwitchMatrixDefinition,
 )
+from fabulous.fabric_definition.define import SWITCH_MATRIX_CONSTANTS
 
 
 def parseMatrix(
@@ -172,6 +171,9 @@ def parseList(
 ) -> list[tuple[str, str]] | dict[str, list[str]]:
     """Parse a list file and expand the list file information into a list of tuples.
 
+    A repeated constant input such as `GND0` is kept, because it pads a mux to a
+    power of two. Any other repeated pair raises.
+
     Parameters
     ----------
     filePath : Path
@@ -185,7 +187,7 @@ def parseList(
     FileNotFoundError
         The file does not exist.
     InvalidListFileDefinition
-        Invalid format in the list file.
+        Invalid format in the list file, or a repeated non-constant pair.
 
     Returns
     -------
@@ -225,23 +227,27 @@ def parseList(
             )
         pairs.extend(zip(expanded_sources, expanded_sinks, strict=True))
 
-    unique_pairs = list(dict.fromkeys(pairs))
-    if len(unique_pairs) != len(pairs):
-        logger.warning(
-            f"{path.name}: ignoring {len(pairs) - len(unique_pairs)} duplicate "
-            "connection(s)"
-        )
+    seen: set[tuple[str, str]] = set()
+    for source, sink in pairs:
+        if sink in SWITCH_MATRIX_CONSTANTS:
+            continue
+        if (source, sink) in seen:
+            raise InvalidListFileDefinition(
+                f"List file {path} repeats the connection {source},{sink}. Remove "
+                "the repeated line or the INCLUDE that repeats it."
+            )
+        seen.add((source, sink))
 
     if collect == "source":
         grouped: defaultdict[str, list[str]] = defaultdict(list)
-        for source, sink in unique_pairs:
+        for source, sink in pairs:
             grouped[source].append(sink)
         return dict(grouped)
 
     if collect == "sink":
         grouped = defaultdict(list)
-        for source, sink in unique_pairs:
+        for source, sink in pairs:
             grouped[sink].append(source)
         return dict(grouped)
 
-    return unique_pairs
+    return pairs
