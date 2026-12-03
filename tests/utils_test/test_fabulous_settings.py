@@ -4,7 +4,9 @@ import os
 from collections.abc import Callable, Generator
 from pathlib import Path
 
+import ciel
 import pytest
+from ciel.common import get_ciel_dir
 from dotenv import set_key
 from packaging.version import Version
 from pydantic import ValidationError
@@ -945,6 +947,12 @@ class TestCheckPdkAutoResolution:
     """Test cases for PDK auto-resolution in check_pdk validator."""
 
     @staticmethod
+    def _fake_enable(pdk_root: str, pdk: str, **_kwargs: object) -> None:
+        """Create the variant directories `ciel.manage.enable` would link."""
+        for variant in ciel.families.Family.by_name[pdk].variants:
+            (Path(pdk_root) / variant).mkdir(parents=True, exist_ok=True)
+
+    @staticmethod
     def _clear_project_env_file(project: Path) -> None:
         """Remove project .env file so pydantic-settings doesn't load stale values."""
         env_file = project / ".FABulous" / ".env"
@@ -1000,7 +1008,7 @@ class TestCheckPdkAutoResolution:
         mocker.patch("fabulous.fabulous_settings.which", return_value=None)
 
         if mock_ciel_enable:
-            mocker.patch("ciel.manage.enable")
+            mocker.patch("ciel.manage.enable", side_effect=self._fake_enable)
 
         if set_pdk_root_env:
             if pdk_root is None:
@@ -1096,7 +1104,7 @@ class TestCheckPdkAutoResolution:
             "librelane.common.misc.get_ciel_pdk_hash",
             return_value=expected_hash,
         )
-        mock_enable = mocker.patch("ciel.manage.enable")
+        mock_enable = mocker.patch("ciel.manage.enable", side_effect=self._fake_enable)
 
         settings = init_context(project)
         # Starting FABulous must not download a PDK.
@@ -1114,6 +1122,44 @@ class TestCheckPdkAutoResolution:
             assert settings.pdk_hash is None
             mock_get_hash.assert_not_called()
             mock_enable.assert_not_called()
+
+    def test_already_active_version_skips_enable(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
+    ) -> None:
+        """An already active PDK version is not relinked by ciel."""
+        pdk_root = self._setup_pdk_env(
+            project, monkeypatch, mocker, mock_ciel_enable=False
+        )
+        assert pdk_root is not None
+        mocker.patch(
+            "librelane.common.misc.get_ciel_pdk_hash", return_value="active_hash"
+        )
+        mock_enable = mocker.patch("ciel.manage.enable")
+        (pdk_root / "ihp-sg13g2").mkdir()
+        ciel_dir = get_ciel_dir(str(pdk_root), "ihp-sg13")
+        ciel_dir.mkdir(parents=True)
+        (ciel_dir / "current").write_text("active_hash")
+
+        init_context(project).ensure_pdk_installed()
+
+        mock_enable.assert_not_called()
+
+    def test_installed_pdk_root_installs_once(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
+    ) -> None:
+        """Startup installs nothing; the accessor installs on first use only."""
+        pdk_root = self._setup_pdk_env(
+            project, monkeypatch, mocker, mock_ciel_enable=False
+        )
+        mocker.patch("librelane.common.misc.get_ciel_pdk_hash", return_value="h")
+        mock_enable = mocker.patch("ciel.manage.enable", side_effect=self._fake_enable)
+
+        settings = init_context(project)
+        mock_enable.assert_not_called()
+
+        assert settings.installed_pdk_root() == pdk_root
+        assert settings.installed_pdk_root() == pdk_root
+        mock_enable.assert_called_once()
 
     def test_ciel_enable_failure_raises(
         self, project: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
@@ -1141,15 +1187,14 @@ class TestCheckPdkAutoResolution:
     def test_pdk_path_not_exists_raises(
         self, project: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
     ) -> None:
-        """Test that a non-existent pdk_path raises ValueError after enable."""
-        pdk_root = project.parent / "nonexistent_pdk_root"
-        self._setup_pdk_env(project, monkeypatch, mocker, pdk_root=pdk_root)
+        """A variant directory missing after enable raises ValueError."""
+        self._setup_pdk_env(project, monkeypatch, mocker, mock_ciel_enable=False)
         mocker.patch(
             "librelane.common.misc.get_ciel_pdk_hash",
             return_value="some_hash_abc",
         )
-        # _setup_pdk_env creates pdk_root; remove it so the exists() check fails
-        pdk_root.rmdir()
+        # An enable that links nothing leaves the variant directory missing.
+        mocker.patch("ciel.manage.enable")
 
         settings = init_context(project)
         with pytest.raises(ValueError, match="does not exist"):

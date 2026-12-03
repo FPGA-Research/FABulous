@@ -169,6 +169,7 @@ Key points about pyscripts:
 - Inside the pyscript an `app(...)` callable is available. Calling `app('some command')` runs that command using the same parsing and hooks as the REPL and returns a `CommandResult` namedtuple with `stdout`, `stderr`, `stop`, and `data` fields.
 - `sys.argv` will be set for the pyscript (so you can parse script arguments). The script runs with `__name__ == '__main__'` and the script directory is temporarily added to `sys.path` just like regular Python script execution.
 - By default the CLI exposes the raw `self` (CLI instance) into pyscript locals, which allows you to call the stable `FABulous_API` for direct API access and access the internal state of the CLI.
+- When passing the project's PDK to `FABulous_API` macro methods, use `get_context().installed_pdk_root()` rather than `get_context().pdk_root`. The PDK is installed only when first needed, and this call installs and activates it.
 
 Minimal pyscript example (`my_pipeline.py`):
 

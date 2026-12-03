@@ -346,6 +346,7 @@ class FABulousFabricOptimisationFlow(Flow):
                 "A PDK and PDK root are required to harden tiles; "
                 f"got pdk={pdk!r}, pdk_root={pdk_root!r}."
             )
+        pdk_root = get_context().installed_pdk_root()
 
         handlers: list[tuple[Future[WorkerResult], OptMode, Tile | SuperTile]] = []
         with DillProcessPoolExecutor(max_workers=get_context().max_worker) as executor:
@@ -518,6 +519,7 @@ class FABulousFabricOptimisationFlow(Flow):
                 "A PDK and PDK root are required to harden tiles; "
                 f"got pdk={pdk!r}, pdk_root={pdk_root!r}."
             )
+        pdk_root = get_context().installed_pdk_root()
 
         handlers: list[tuple[Future[WorkerResult], Tile | SuperTile]] = []
         with DillProcessPoolExecutor(max_workers=get_context().max_worker) as executor:
@@ -644,7 +646,7 @@ class FABulousFabricOptimisationFlow(Flow):
             base_config_path=proj_dir / "Fabric" / "gds_config.yaml",
             design_dir=proj_dir / "Fabric" / "macro",
             pdk=get_context().pdk,
-            pdk_root=get_context().pdk_root,
+            pdk_root=get_context().installed_pdk_root(),
         )
 
         final_state: State = stitching_flow.start()

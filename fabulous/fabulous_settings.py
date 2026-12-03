@@ -301,6 +301,7 @@ class FABulousSettings(GlobalSettings):
     )
     _plugin_settings: dict[str, PluginSettings] = PrivateAttr(default_factory=dict)
     _env_files: tuple[Path, ...] = PrivateAttr(default=())
+    _pdk_ready: bool = PrivateAttr(default=False)
     models_pack: Path | None = None
     switch_matrix_debug_signal: bool = False
     proj_version_created: Version = Version("0.0.1")
@@ -538,7 +539,7 @@ class FABulousSettings(GlobalSettings):
     def check_pdk(self) -> Self:
         """Check if PDK_root and PDK are set correctly.
 
-        This validator never downloads anything; `ensure_pdk_installed`
+        This validator never downloads anything; `installed_pdk_root`
         installs a ciel-managed PDK when a command actually needs it.
 
         Notes
@@ -603,7 +604,7 @@ class FABulousSettings(GlobalSettings):
             return self
 
         # Case 6: both set, ciel family -> only resolve the variant name here.
-        # The hash lookup and install wait for `ensure_pdk_installed`, so that
+        # The hash lookup and install wait for `installed_pdk_root`, so that
         # starting FABulous without the ASIC flow does not download a PDK.
         if self.pdk == ciel_family.name and self.pdk not in ciel_family.variants:
             logger.warning(
@@ -613,6 +614,23 @@ class FABulousSettings(GlobalSettings):
             )
             self.pdk = ciel_family.default_variant
         return self
+
+    def installed_pdk_root(self) -> Path:
+        """Return `pdk_root`, installing the PDK via ciel on first use.
+
+        Read the PDK root through this instead of the `pdk_root` field
+        whenever PDK files are about to be used, so the PDK is installed and
+        active by then. Only the first call per process does any work.
+
+        Returns
+        -------
+        Path
+            The PDK root, with the configured PDK variant installed under it.
+        """
+        if not self._pdk_ready:
+            self.ensure_pdk_installed()
+            self._pdk_ready = True
+        return cast("Path", self.pdk_root)
 
     def ensure_pdk_installed(self) -> None:
         """Install and enable the configured PDK via ciel if it is ciel-managed.
@@ -658,21 +676,28 @@ class FABulousSettings(GlobalSettings):
                 "You may experience compatibility issues."
             )
 
-        ciel.manage.enable(
-            pdk_root=str(self.pdk_root),
-            pdk=ciel_family.name,
-            version=self.pdk_hash,
-            data_source=StaticWebDataSource(
-                "https://fossi-foundation.github.io/ciel-releases"
-            ),
-        )
+        # enable() relinks the variant symlinks even when the version is already
+        # active, which would pull the PDK from under another running session.
+        version = ciel.common.Version(self.pdk_hash, ciel_family.name)
+        if not (
+            version.is_current(str(self.pdk_root))
+            and (self.pdk_root / self.pdk).is_dir()
+        ):
+            ciel.manage.enable(
+                pdk_root=str(self.pdk_root),
+                pdk=ciel_family.name,
+                version=self.pdk_hash,
+                data_source=StaticWebDataSource(
+                    "https://fossi-foundation.github.io/ciel-releases"
+                ),
+            )
         logger.info(
             f"Using PDK hash {self.pdk_hash[:12]} for family "
             f"'{ciel_family.name}' with variant '{self.pdk}'."
         )
 
-        pdk_path = self.pdk_root.resolve()
-        if not pdk_path.exists():
+        pdk_path = (self.pdk_root / self.pdk).resolve()
+        if not pdk_path.is_dir():
             raise ValueError(f"PDK path {pdk_path} does not exist.")
         logger.info(f"Using PDK at {pdk_path}")
 

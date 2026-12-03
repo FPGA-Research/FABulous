@@ -264,7 +264,6 @@ class MacroFlowCommandSet(ReplCommandSet):
         tile in the fabric, `gen_macro stitch` to assemble the fabric from the
         hardened tiles, and `gen_macro full` for the automated eFPGA flow.
         """
-        get_context().ensure_pdk_installed()
         cmd2_subcommand_func()
 
     @with_annotated(subcommand_to="gen_macro", help="Harden a single tile")
@@ -351,7 +350,7 @@ class MacroFlowCommandSet(ReplCommandSet):
             pin_order_file,
             tile_dir / "macro",
             cast("str", get_context().pdk),
-            cast("Path", get_context().pdk_root),
+            get_context().installed_pdk_root(),
             optimisation=opt_mode,
             base_config_path=repl.projectDir / "Tile" / "include" / "gds_config.yaml",
             config_override_path=tile_dir / "gds_config.yaml",
@@ -379,6 +378,8 @@ class MacroFlowCommandSet(ReplCommandSet):
                 self._harden_tile(tile, opt_mode, custom_overrides, options)
             return
 
+        # Install once here, not concurrently from every worker.
+        get_context().installed_pdk_root()
         with ThreadPoolExecutor(max_workers=repl.max_job) as executor:
             running = {
                 executor.submit(
@@ -423,7 +424,7 @@ class MacroFlowCommandSet(ReplCommandSet):
             / f"{repl.fabulousAPI.fabric.name}.{repl.extension}",
             repl.projectDir / "Fabric" / "macro",
             cast("str", get_context().pdk),
-            cast("Path", get_context().pdk_root),
+            get_context().installed_pdk_root(),
             base_config_path=repl.projectDir / "Fabric" / "gds_config.yaml",
             frm=resume.frm,
             run_tag=resume.run_tag,
@@ -466,7 +467,7 @@ class MacroFlowCommandSet(ReplCommandSet):
             repl.projectDir,
             repl.projectDir / "Fabric" / "macro",
             cast("str", get_context().pdk),
-            cast("Path", get_context().pdk_root),
+            get_context().installed_pdk_root(),
             base_config_path=repl.projectDir / "Fabric" / "gds_config.yaml",
             tile_opt_config=tile_opt_config,
             nlp_only=nlp_only,

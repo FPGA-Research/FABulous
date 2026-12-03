@@ -148,6 +148,7 @@ def _patch_context(
     ctx = mocker.Mock()
     ctx.pdk = pdk
     ctx.pdk_root = pdk_root
+    ctx.installed_pdk_root.return_value = pdk_root
     mocker.patch(f"{_CMD_MODULE}.get_context", return_value=ctx)
 
 

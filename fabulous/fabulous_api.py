@@ -922,7 +922,13 @@ class FABulous_API:
             current PDK and no manual configuration is provided.
         """
         pdk: str | None = get_context().pdk
-        pdk_root: Path | None = get_context().pdk_root
+        # The default configuration reads PDK files, so the PDK must be active
+        # before the paths below resolve its variant symlink.
+        pdk_root: Path | None = (
+            get_context().installed_pdk_root()
+            if manual_config is None
+            else get_context().pdk_root
+        )
 
         match pdk, pdk_root:
             case "ihp-sg13g2" as pdk_name, Path() as root:
@@ -982,7 +988,6 @@ class FABulous_API:
             iconfig = manual_config
             logger.info("Using manual timing model configuration.")
         else:
-            get_context().ensure_pdk_installed()
             iconfig = TimingModelConfig(
                 project_dir=get_context().proj_dir,
                 liberty_files=liberty_files,
