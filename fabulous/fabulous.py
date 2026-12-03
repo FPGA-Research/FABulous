@@ -846,7 +846,7 @@ def main() -> None:
     except typer.Exit as e:
         sys.exit(e.exit_code)
     except Exception as e:  # noqa: BLE001 General overall capture
-        logger.error(f"Unexpected error: {e}")
+        logger.opt(exception=e).error(f"Unexpected error: {e}")
         sys.exit(1)
 
 
