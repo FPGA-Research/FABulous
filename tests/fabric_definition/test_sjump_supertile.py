@@ -329,12 +329,12 @@ class TestGenNpnrModelSupertile:
     def test_supertile_bel_emitted_in_belv2_and_belv3(
         self, make_fabric: Callable[..., Fabric], tmp_path: Path
     ) -> None:
-        """Supertile BELs get bel.v2 and bel.v3 blocks at the master tile.
+        """Supertile BELs get bel.v2 blocks and, for timed types, bel.v3 arcs.
 
         `genNextpnrModel`'s supertile loop only ever emitted `belStr`/`belv2Str`
         blocks; `belv3Str` silently skipped every supertile BEL. Covers a
-        FABULOUS_LC supertile BEL at the master tile's fabric coordinates
-        (X0Y1, per the module fixture above).
+        supertile BEL of a type nextpnr times (FABULOUS_LC) at the master
+        tile's fabric coordinates (X0Y1, per the module fixture above).
         """
         bel = make_muladd_bel(
             [("LA_I0", IO.INPUT), ("LA_I1", IO.INPUT), ("LA_O", IO.OUTPUT)],
@@ -365,8 +365,8 @@ class TestGenNpnrModelSupertile:
         assert "X0Y1,X0,Y1,A,FABULOUS_LC" in belv1
         assert "BelBegin,X0Y1,A,FABULOUS_LC,LA_" in belv2
         assert "BelBegin,X0Y1,A,FABULOUS_LC,LA_" in belv3
+        assert "Delay,I0,O,3.0,FF=0" in belv3
         assert "Delay," not in belv2
-        assert "Delay," not in belv3
 
 
 class TestGenBitstreamSpecSupertileMux:

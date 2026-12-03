@@ -20,8 +20,8 @@ nextpnr can find all model files.
 
 nextpnr selects the BEL file as follows:
 
-- if `.FABulous/bel.v3.txt` exists, it is used and its timing arcs time the BELs;
-  a BEL block without arcs uses nextpnr's built-in per-type estimate;
+- if `.FABulous/bel.v3.txt` exists, it is used and the design is timing-aware for
+  BELs as well as pips;
 - otherwise `.FABulous/bel.v2.txt` is used (BEL timing falls back to built-in
   defaults baked into the viaduct).
 
@@ -164,11 +164,6 @@ Because the conditions are evaluated against each placed cell, the same physical
 BEL contributes different arcs depending on its mode. For example a LUT used
 combinationally gets an input-to-output `Delay`, while the same LUT used as a
 flip-flop instead gets `SetupHold` on its inputs and `ClkToOut` on `Q`.
-
-FABulous writes timing arcs only from the timing model. Without one, each
-`bel.v3.txt` block carries only its `GlobalClk` arrival time, and nextpnr
-times the BEL with its per-type placement estimate (see
-[](#per-type-placement-estimates)).
 
 A `FABULOUS_LC` block with timing:
 
@@ -339,35 +334,47 @@ matching nextpnr's original hard-coded values. By default, FABulous writes
 `delayOffset` equal to `delayScale`.
 :::
 
-(per-type-placement-estimates)=
-
 ### Per-type placement estimates
 
-`placement_estimate.txt` may also hold one representative block per cell type,
-delimited by `BelBegin,<type>`/`BelEnd` and containing the same timing-arc lines
-as `bel.v3.txt` (minus the pin lines):
+After the scaling keys, FABulous appends one representative block per timed
+BEL type, delimited by `BelBegin,<type>`/`BelEnd` and containing the same
+timing-arc lines as `bel.v3.txt` (minus the pin lines): `FABULOUS_LC`, the
+registered output pads (`OutPass4_frame_config`, `OutPass4_frame_config_mux`,
+`SetupHold` arcs on `I0`-`I3`), and the registered input pads
+(`InPass4_frame_config`, `InPass4_frame_config_mux`, `ClkToOut` arcs on
+`O0`-`O3`):
 
 ```{code-block} text
 delayScale=3.0
+delayOffset=3.0
 ...
 BelBegin,FABULOUS_LC
 Clock,CLK,FF=1
 Delay,I0,O,3.0,FF=0
 ...
+SetupHold,I0,CLK,2.5,0.1,FF=1
+ClkToOut,Q,CLK,1.0,FF=1
+BelEnd
+BelBegin,OutPass4_frame_config
+SetupHold,I0,CLK,2.5,0.1
+...
+BelEnd
+BelBegin,InPass4_frame_config
+ClkToOut,O0,CLK,2.5
+...
 BelEnd
 ```
 
-FABulous writes no such blocks. nextpnr then uses its built-in estimates for
-`FABULOUS_LC`, `OutPass4_frame_config`, `OutPass4_frame_config_mux`,
-`InPass4_frame_config` and `InPass4_frame_config_mux`.
-
-nextpnr applies BEL timing in two passes: the per-type estimates steer
+nextpnr applies BEL timing in two passes: these representative blocks steer
 placement (every instance of a type is estimated with its type's block), then
 after placement each BEL's own `bel.v3.txt` arcs replace them, so the routed
-report is per-instance. A BEL with no `bel.v3.txt` arcs keeps its estimate.
+report is per-instance.
 
 :::{note}
 `bel.v3.txt` and `placement_estimate.txt` are written
 together; if only one is present nextpnr warns (regenerate with
 `gen_routing_model`).
+
+Like `delayScale`/`delayOffset`, this block only steers
+placement, the final report always uses `bel.v3.txt`'s arcs.
 :::
