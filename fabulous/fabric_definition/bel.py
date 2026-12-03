@@ -202,15 +202,14 @@ class Bel:
     def is_io(self) -> bool:
         """Whether a design's I/O can be constrained to the BEL.
 
-        An I/O BEL connects the fabric's routing to the fabric's top-level
-        ports, so it has both internal ports and non-shared `EXTERNAL` ports.
-        Shared ports such as `UserCLK` are not part of the external ports.
-
-        Returns
-        -------
-        bool
-            True when the BEL has internal and external ports.
+        True when the BEL has a `BelPort.external` port and a port in the routing.
         """
-        has_internal = bool(self.input_ports or self.output_ports)
-        has_external = bool(self.external_input_ports or self.external_output_ports)
-        return has_internal and has_external
+        ports = [
+            *self.input_ports,
+            *self.output_ports,
+            *self.external_input_ports,
+            *self.external_output_ports,
+        ]
+        has_external = any(port.external for port in ports)
+        has_routing = any(not port.external for port in ports)
+        return has_external and has_routing
