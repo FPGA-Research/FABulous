@@ -671,6 +671,11 @@ def init_context(
     -------
     FABulousSettings
         The initialized FABulousSettings instance
+
+    Raises
+    ------
+    FileNotFoundError
+        If `global_dot_env` or `project_dot_env` is given but does not exist.
     """
     global _context_instance
 
@@ -684,15 +689,13 @@ def init_context(
         logger.debug(f"Loading user config .env file from {user_config_env}")
 
     # 2. User-provided global .env file
-    if global_dot_env is not None and global_dot_env.exists():
+    if global_dot_env is not None:
+        if not global_dot_env.is_file():
+            raise FileNotFoundError(
+                f"Explicit global .env file {global_dot_env} does not exist."
+            )
         env_files.append(global_dot_env)
         logger.info(f"Loading global .env file from {global_dot_env}")
-    else:
-        if global_dot_env is not None:
-            logger.warning(
-                f"Explicit Global .env file: {global_dot_env} is provided, "
-                "but this is not found, this entry is ignored"
-            )
 
     if api_mode:
         logger.debug("API mode: reading global settings only, no project")
@@ -715,15 +718,13 @@ def init_context(
         logger.debug(f"Loading project .env file from project_dir: {project_dir}")
 
     # 5. User-provided project .env file (highest .env priority)
-    if project_dot_env and project_dot_env.exists():
+    if project_dot_env is not None:
+        if not project_dot_env.is_file():
+            raise FileNotFoundError(
+                f"Explicit project .env file {project_dot_env} does not exist."
+            )
         env_files.append(project_dot_env)
         logger.info(f"Loading project .env file from {project_dot_env}")
-    else:
-        if project_dot_env is not None:
-            logger.warning(
-                f"Explicit project .env file: {project_dot_env} is provided, "
-                "but this is not found, this entry is ignored"
-            )
 
     if project_dir:
         _context_instance = FABulousSettings(
