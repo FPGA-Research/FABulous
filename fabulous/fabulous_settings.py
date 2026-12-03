@@ -620,23 +620,14 @@ class FABulousSettings(GlobalSettings):
 
         Read the PDK root through this instead of the `pdk_root` field
         whenever PDK files are about to be used, so the PDK is installed and
-        active by then. Only the first call per process does any work.
+        active by then. Only the first call per process does any work. For a
+        ciel-managed PDK, `pdk_hash` is resolved from librelane when it is not
+        configured; other PDKs are returned as configured.
 
         Returns
         -------
         Path
             The PDK root, with the configured PDK variant installed under it.
-        """
-        if not self._pdk_ready:
-            self.ensure_pdk_installed()
-            self._pdk_ready = True
-        return cast("Path", self.pdk_root)
-
-    def ensure_pdk_installed(self) -> None:
-        """Install and enable the configured PDK via ciel if it is ciel-managed.
-
-        Resolves ``pdk_hash`` from librelane when it is not configured. Does
-        nothing for PDKs that ciel does not manage.
 
         Raises
         ------
@@ -649,6 +640,9 @@ class FABulousSettings(GlobalSettings):
                 "PDK configuration is not set. Set FAB_PDK (and FAB_PDK_ROOT for "
                 "PDKs not managed by ciel) in the project .env."
             )
+        if self._pdk_ready:
+            return self.pdk_root
+
         ciel_family = next(
             (
                 family
@@ -658,7 +652,7 @@ class FABulousSettings(GlobalSettings):
             None,
         )
         if ciel_family is None:
-            return
+            return self.pdk_root
 
         # Import librelane lazily: a module-level import pulls in librelane's
         # plugin discovery, which imports librelane_plugin_fabulous (and thus the
@@ -700,6 +694,8 @@ class FABulousSettings(GlobalSettings):
         if not pdk_path.is_dir():
             raise ValueError(f"PDK path {pdk_path} does not exist.")
         logger.info(f"Using PDK at {pdk_path}")
+        self._pdk_ready = True
+        return self.pdk_root
 
 
 # Module-level singleton pattern for settings management

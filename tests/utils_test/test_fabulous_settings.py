@@ -1048,7 +1048,7 @@ class TestCheckPdkAutoResolution:
         monkeypatch.setenv("FAB_PDK_HASH", configured_hash)
 
         settings = init_context(project)
-        settings.ensure_pdk_installed()
+        settings.installed_pdk_root()
         assert settings.pdk_hash == configured_hash
         has_mismatch_warning = any(
             "PDK hash mismatch" in r.message for r in caplog.records
@@ -1067,7 +1067,7 @@ class TestCheckPdkAutoResolution:
 
         settings = init_context(project)
         with pytest.raises(ValueError, match="no validated version"):
-            settings.ensure_pdk_installed()
+            settings.installed_pdk_root()
 
     @pytest.mark.parametrize(
         ("pdk_name", "expected_family"),
@@ -1110,7 +1110,7 @@ class TestCheckPdkAutoResolution:
         # Starting FABulous must not download a PDK.
         mock_get_hash.assert_not_called()
         mock_enable.assert_not_called()
-        settings.ensure_pdk_installed()
+        settings.installed_pdk_root()
 
         if is_known_family:
             assert settings.pdk_hash == expected_hash
@@ -1140,7 +1140,7 @@ class TestCheckPdkAutoResolution:
         ciel_dir.mkdir(parents=True)
         (ciel_dir / "current").write_text("active_hash")
 
-        init_context(project).ensure_pdk_installed()
+        init_context(project).installed_pdk_root()
 
         mock_enable.assert_not_called()
 
@@ -1182,7 +1182,7 @@ class TestCheckPdkAutoResolution:
 
         settings = init_context(project)
         with pytest.raises(ValueError, match="Manifest not found"):
-            settings.ensure_pdk_installed()
+            settings.installed_pdk_root()
 
     def test_pdk_path_not_exists_raises(
         self, project: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
@@ -1198,7 +1198,7 @@ class TestCheckPdkAutoResolution:
 
         settings = init_context(project)
         with pytest.raises(ValueError, match="does not exist"):
-            settings.ensure_pdk_installed()
+            settings.installed_pdk_root()
 
     def test_auto_resolve_pdk_root_from_ciel_home(
         self,
@@ -1229,7 +1229,7 @@ class TestCheckPdkAutoResolution:
         )
 
         settings = init_context(project)
-        settings.ensure_pdk_installed()
+        settings.installed_pdk_root()
         assert settings.pdk_root == ciel_home / "ihp-sg13"
         assert settings.pdk_hash == "auto_hash"
 
