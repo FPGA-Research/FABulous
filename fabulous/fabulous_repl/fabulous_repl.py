@@ -210,6 +210,8 @@ class FABulousREPL(Cmd):
         self.self_in_py = True
         self.aliases["quit"] = "exit"
         self.aliases["q"] = "exit"
+        self.aliases["start_fabulator"] = "start_FABulator"
+        self.aliases["fabulator"] = "start_FABulator"
         logger.info(f"Running at: {get_context().proj_dir}")
 
         if max_job == -1:

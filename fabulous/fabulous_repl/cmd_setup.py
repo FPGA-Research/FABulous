@@ -80,7 +80,9 @@ class SetupCommandSet(ReplCommandSet):
 
         # The global .env is only read at startup, so update the live setting too
         # for start_FABulator to work without restarting the shell.
-        get_context().fabulator_root = install_fabulator(dest_dir)
+        get_context().fabulator_root = install_fabulator(
+            dest_dir, verbose=get_context().verbose >= 1
+        )
 
         logger.info("FABulator successfully installed")
 

@@ -22,7 +22,7 @@ from pytest_mock import MockerFixture
 from fabulous.fabulous import main
 from fabulous.fabulous_api import FABulous_API
 from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
-from fabulous.fabulous_repl.helper import setup_logger
+from fabulous.fabulous_repl.helper import clone_git_repo, setup_logger
 from fabulous.fabulous_settings import init_context, reset_context
 
 
@@ -1371,6 +1371,79 @@ def test_install_nix(
     assert config_path.exists()
     assert len(config_path.read_text().split("\n")) == 3
     assert exc_info.value.code == 0
+
+
+@pytest.mark.parametrize(
+    ("verbose", "which", "build_code", "expected_code"),
+    [
+        pytest.param([], "mvn", 0, 0, id="build-ok"),
+        pytest.param(["-v"], "mvn", 0, 0, id="verbose"),
+        pytest.param([], "mvn", 1, 1, id="build-fails"),
+        pytest.param([], None, 0, 1, id="no-maven"),
+    ],
+)
+def test_install_fabulator_builds(
+    monkeypatch: pytest.MonkeyPatch,
+    mocker: MockerFixture,
+    tmp_path: Path,
+    verbose: list[str],
+    which: str | None,
+    build_code: int,
+    expected_code: int,
+) -> None:
+    """Install clones, then builds with Maven; -v lets the build output through."""
+    clone = mocker.patch(
+        "fabulous.fabulous_repl.helper.clone_git_repo", return_value=True
+    )
+    mocker.patch("fabulous.fabulous_repl.helper.shutil.which", return_value=which)
+    set_env = mocker.patch("fabulous.fabulous_repl.helper.add_var_to_global_env")
+    mvn = mocker.patch(
+        "fabulous.fabulous_repl.helper.subprocess.run",
+        return_value=run(["sh", "-c", f"exit {build_code}"]),
+    )
+    monkeypatch.setattr(
+        sys, "argv", ["FABulous", *verbose, "install", "fabulator", str(tmp_path)]
+    )
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+
+    assert exc_info.value.code == expected_code
+    assert set_env.called == (expected_code == 0)
+    if which is None:
+        assert not clone.called
+        assert not mvn.called
+        return
+    assert mvn.call_args.args[0][-1] == "compile"
+    assert (mvn.call_args.kwargs["stdout"] is None) == bool(verbose)
+
+
+@pytest.mark.parametrize(
+    ("origin", "updated"),
+    [
+        pytest.param("https://example.com/fork.git", False, id="foreign"),
+        pytest.param("git@github.com:FPGA-Research/FABulator.git", True, id="ssh"),
+    ],
+)
+def test_clone_git_repo_checks_origin(
+    tmp_path: Path, mocker: MockerFixture, origin: str, updated: bool
+) -> None:
+    """Only a checkout of the requested repository is updated, over any protocol."""
+    target = tmp_path / "FABulator"
+    run(["git", "init", "-q", str(target)], check=True)
+    run(["git", "remote", "add", "origin", origin], cwd=target, check=True)
+    real_run = run
+    pull = mocker.patch(
+        "fabulous.fabulous_repl.helper.subprocess.run",
+        side_effect=lambda cmd, **kw: (
+            real_run(["true"]) if cmd[1] == "pull" else real_run(cmd, **kw)
+        ),
+    )
+
+    result = clone_git_repo("https://github.com/FPGA-Research/FABulator.git", target)
+
+    assert result == updated
+    assert any(c.args[0][1] == "pull" for c in pull.call_args_list) == updated
+    assert target.exists()
 
 
 def test_install_nix_skip(

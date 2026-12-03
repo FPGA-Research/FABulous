@@ -3,7 +3,6 @@
 Launch the FABulator, OpenROAD, and KLayout GUIs.
 """
 
-import shutil
 import subprocess as sp
 import tempfile
 from pathlib import Path
@@ -13,7 +12,7 @@ from cmd2 import Choices, CompletionItem, with_annotated, with_category
 from cmd2.annotated import Argument, Option
 from loguru import logger
 
-from fabulous.custom_exception import CommandError, EnvironmentNotSet
+from fabulous.custom_exception import CommandError
 from fabulous.fabulous_repl.command_set_base import (
     CMD_GUI,
     CMD_TOOLS,
@@ -21,6 +20,7 @@ from fabulous.fabulous_repl.command_set_base import (
 )
 from fabulous.fabulous_repl.helper import (
     get_file_path,
+    start_fabulator,
 )
 from fabulous.fabulous_settings import get_context
 
@@ -46,45 +46,11 @@ class GuiCommandSet(ReplCommandSet):
 
     @with_category(CMD_GUI)
     def do_start_FABulator(self, *_ignored: str) -> None:
-        """Start FABulator, failing with an install hint if it is not found."""
-        repl = self._cmd
-        if shutil.which("mvn") is None:
-            raise EnvironmentNotSet(
-                "Application mvn (Java Maven) not found in PATH, "
-                "please install it to use FABulator."
-            )
+        """Start FABulator, failing with an install hint if it is not found.
 
-        fabulator_root = get_context().fabulator_root
-        if fabulator_root is None:
-            raise EnvironmentNotSet(
-                "FABulator installation not found (FAB_FABULATOR_ROOT not set). "
-                "Run `install_FABulator` (or `FABulous install fabulator`)."
-            )
-
-        if not (fabulator_root / "pom.xml").is_file():
-            raise EnvironmentNotSet(
-                f"FAB_FABULATOR_ROOT is set to {fabulator_root} but it contains no "
-                "FABulator pom.xml. Run `install_FABulator` (or "
-                "`FABulous install fabulator`)."
-            )
-
-        logger.info(f"Found FABulator installation at {fabulator_root}")
-        logger.info("Trying to start FABulator...")
-
-        startup_cmd = ["mvn", "-f", f"{fabulator_root}/pom.xml", "javafx:run"]
-        try:
-            if repl.verbose:
-                # log FABulator output to the FABulous shell
-                sp.Popen(startup_cmd)
-            else:
-                # discard FABulator output
-                sp.Popen(startup_cmd, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
-
-        except sp.SubprocessError as e:
-            raise CommandError(
-                "Failed to start FABulator. Please ensure that the FABULATOR_ROOT "
-                "environment variable is set correctly and that FABulator is installed."
-            ) from e
+        Aliases: start_fabulator, fabulator
+        """
+        start_fabulator(get_context())
 
     @with_annotated
     def do_start_openroad_gui(
