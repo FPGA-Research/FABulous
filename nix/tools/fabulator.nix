@@ -16,7 +16,20 @@
   at-spi2-atk,
   at-spi2-core,
   libepoxy,
-  xorg,
+  libX11,
+  libXext,
+  libXrender,
+  libXi,
+  libXcursor,
+  libXrandr,
+  libXfixes,
+  libXcomposite,
+  libXdamage,
+  libXtst,
+  libxkbfile,
+  libXinerama,
+  libxshmfence,
+  libXxf86vm,
   libGL,
   libGLU,
   mesa,
@@ -41,20 +54,20 @@ let
 
   # X11 and graphics libraries needed for JavaFX
   displayLibs = [
-    xorg.libX11
-    xorg.libXext
-    xorg.libXrender
-    xorg.libXi
-    xorg.libXcursor
-    xorg.libXrandr
-    xorg.libXfixes
-    xorg.libXcomposite
-    xorg.libXdamage
-    xorg.libXtst
-    xorg.libxkbfile
-    xorg.libXinerama
-    xorg.libxshmfence
-    xorg.libXxf86vm
+    libX11
+    libXext
+    libXrender
+    libXi
+    libXcursor
+    libXrandr
+    libXfixes
+    libXcomposite
+    libXdamage
+    libXtst
+    libxkbfile
+    libXinerama
+    libxshmfence
+    libXxf86vm
     gtk3
     glib
     cairo
