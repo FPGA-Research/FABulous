@@ -221,7 +221,8 @@ def resolve_sim_libs(project: Path, overrides: list[str]) -> list[Path]:
             "project .env, install the PDK via ciel, or pass --gl-sim-libs."
         )
 
-    verilog_root = ctx.installed_pdk_root() / pdk / "libs.ref" / scl / "verilog"
+    ctx.check_pdk()
+    verilog_root = ctx.pdk_root / pdk / "libs.ref" / scl / "verilog"
     primary = verilog_root / f"{scl}.v"
     if not primary.exists():
         raise FileNotFoundError(f"PDK sim file {primary} is missing.")

@@ -8,7 +8,7 @@ various fabric-related operations.
 import shutil
 from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, overload
+from typing import TYPE_CHECKING, Literal, cast, overload
 
 from loguru import logger
 
@@ -69,6 +69,37 @@ from fabulous.geometry_generator.geometry_gen import GeometryGenerator
 
 if TYPE_CHECKING:
     from fabulous.plugins.manager import PluginManager
+
+
+def _resolve_pdk(pdk: str | None, pdk_root: Path | None) -> tuple[str, Path]:
+    """Return the given PDK, or the project PDK installed and ready.
+
+    Parameters
+    ----------
+    pdk : str | None
+        PDK name, or None for the project PDK.
+    pdk_root : Path | None
+        PDK root, or None for the project PDK.
+
+    Returns
+    -------
+    tuple[str, Path]
+        The PDK name and root to use.
+
+    Raises
+    ------
+    ValueError
+        If only one of `pdk` and `pdk_root` is given.
+    """
+    if pdk is None and pdk_root is None:
+        get_context().check_pdk()
+        return cast("str", get_context().pdk), cast("Path", get_context().pdk_root)
+    if pdk is None or pdk_root is None:
+        raise ValueError(
+            f"Pass both pdk and pdk_root, or neither to use the project PDK; "
+            f"got pdk={pdk!r}, pdk_root={pdk_root!r}."
+        )
+    return pdk, pdk_root
 
 
 class FABulous_API:
@@ -716,8 +747,8 @@ class FABulous_API:
         tile_dir: Path,
         io_pin_config: Path,
         out_folder: Path,
-        pdk: str,
-        pdk_root: Path,
+        pdk: str | None = None,
+        pdk_root: Path | None = None,
         *,
         final_view: Path | None = None,
         optimisation: OptMode = OptMode.BALANCE,
@@ -732,8 +763,10 @@ class FABulous_API:
 
         `frm`, `run_tag` and `last_run` go to `start_flow`, as in
         `fabric_stitching`. `last_run` picks the newest run under
-        `macro/<optimisation>/runs`.
+        `macro/<optimisation>/runs`. `pdk` and `pdk_root` work as in
+        `fabric_stitching`.
         """
+        pdk, pdk_root = _resolve_pdk(pdk, pdk_root)
         logger.info(f"PDK root: {pdk_root}")
         logger.info(f"PDK: {pdk}")
         logger.info(f"Output folder: {out_folder.resolve()}")
@@ -763,8 +796,8 @@ class FABulous_API:
         tile_macro_paths: dict[str, Path],
         fabric_path: Path,
         out_folder: Path,
-        pdk: str,
-        pdk_root: Path,
+        pdk: str | None = None,
+        pdk_root: Path | None = None,
         *,
         base_config_path: Path | None = None,
         config_override_path: Path | None = None,
@@ -783,9 +816,11 @@ class FABulous_API:
             Path to the fabric-level HDL file.
         out_folder : Path
             Output directory for the stitched fabric.
-        pdk : str
-            PDK name to use.
-        pdk_root : Path
+        pdk : str | None
+            PDK name to use. Leave `pdk` and `pdk_root` unset to use the
+            project PDK, which is installed via ciel if needed. A PDK passed
+            here is used as is.
+        pdk_root : Path | None
             Path to PDK root directory.
         base_config_path : Path | None
             Path to base configuration YAML file.
@@ -805,6 +840,7 @@ class FABulous_API:
         **custom_config_overrides : dict
             software configuration overrides.
         """
+        pdk, pdk_root = _resolve_pdk(pdk, pdk_root)
         logger.info(f"PDK root: {pdk_root}")
         logger.info(f"PDK: {pdk}")
         logger.info(f"Output folder: {out_folder.resolve()}")
@@ -829,8 +865,8 @@ class FABulous_API:
         self,
         project_dir: Path,
         out_folder: Path,
-        pdk: str,
-        pdk_root: Path,
+        pdk: str | None = None,
+        pdk_root: Path | None = None,
         *,
         base_config_path: Path | None = None,
         config_override_path: Path | None = None,
@@ -839,7 +875,11 @@ class FABulous_API:
         nlp_area_margin: float = 0.05,
         **config_overrides: dict,
     ) -> None:
-        """Run the stitching flow to assemble tile macros into a fabric-level GDS."""
+        """Run the full optimisation flow and stitch the fabric-level GDS.
+
+        `pdk` and `pdk_root` work as in `fabric_stitching`.
+        """
+        pdk, pdk_root = _resolve_pdk(pdk, pdk_root)
         logger.info(f"PDK root: {pdk_root}")
         logger.info(f"PDK: {pdk}")
         logger.info(f"Output folder: {out_folder.resolve()}")
@@ -924,11 +964,9 @@ class FABulous_API:
         pdk: str | None = get_context().pdk
         # The default configuration reads PDK files, so the PDK must be active
         # before the paths below resolve its variant symlink.
-        pdk_root: Path | None = (
-            get_context().installed_pdk_root()
-            if manual_config is None
-            else get_context().pdk_root
-        )
+        if manual_config is None:
+            get_context().check_pdk()
+        pdk_root: Path | None = get_context().pdk_root
 
         match pdk, pdk_root:
             case "ihp-sg13g2" as pdk_name, Path() as root:

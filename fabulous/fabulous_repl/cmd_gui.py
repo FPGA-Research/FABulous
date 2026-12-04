@@ -166,7 +166,8 @@ class GuiCommandSet(ReplCommandSet):
             )
         else:
             gds_file = file
-        pdk_root = get_context().installed_pdk_root()
+        get_context().check_pdk()
+        pdk_root = cast("Path", get_context().pdk_root)
         pdk_name = cast("str", get_context().pdk)
         layer_file_name = KLAYOUT_LAYER_FILE_NAMES.get(pdk_name, f"{pdk_name}.lyp")
         layer_file = (

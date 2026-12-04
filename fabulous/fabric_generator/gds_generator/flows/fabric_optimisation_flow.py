@@ -339,14 +339,8 @@ class FABulousFabricOptimisationFlow(Flow):
             OptMode.FIND_MIN_WIDTH,
         ]
 
-        pdk = get_context().pdk
-        pdk_root = get_context().pdk_root
-        if pdk is None or pdk_root is None:
-            raise FlowException(
-                "A PDK and PDK root are required to harden tiles; "
-                f"got pdk={pdk!r}, pdk_root={pdk_root!r}."
-            )
-        pdk_root = get_context().installed_pdk_root()
+        pdk: str = self.config["PDK"]
+        pdk_root = Path(self.config["PDK_ROOT"])
 
         handlers: list[tuple[Future[WorkerResult], OptMode, Tile | SuperTile]] = []
         with DillProcessPoolExecutor(max_workers=get_context().max_worker) as executor:
@@ -512,14 +506,8 @@ class FABulousFabricOptimisationFlow(Flow):
             generate_IO_pin_order_config(tile_type, io_config_path, fabric=fabric)
 
         # Compile tiles with optimal dimensions in parallel
-        pdk = get_context().pdk
-        pdk_root = get_context().pdk_root
-        if pdk is None or pdk_root is None:
-            raise FlowException(
-                "A PDK and PDK root are required to harden tiles; "
-                f"got pdk={pdk!r}, pdk_root={pdk_root!r}."
-            )
-        pdk_root = get_context().installed_pdk_root()
+        pdk: str = self.config["PDK"]
+        pdk_root = Path(self.config["PDK_ROOT"])
 
         handlers: list[tuple[Future[WorkerResult], Tile | SuperTile]] = []
         with DillProcessPoolExecutor(max_workers=get_context().max_worker) as executor:
@@ -645,8 +633,8 @@ class FABulousFabricOptimisationFlow(Flow):
             },
             base_config_path=proj_dir / "Fabric" / "gds_config.yaml",
             design_dir=proj_dir / "Fabric" / "macro",
-            pdk=get_context().pdk,
-            pdk_root=get_context().installed_pdk_root(),
+            pdk=self.config["PDK"],
+            pdk_root=Path(self.config["PDK_ROOT"]),
         )
 
         final_state: State = stitching_flow.start()

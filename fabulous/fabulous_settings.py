@@ -301,7 +301,6 @@ class FABulousSettings(GlobalSettings):
     )
     _plugin_settings: dict[str, PluginSettings] = PrivateAttr(default_factory=dict)
     _env_files: tuple[Path, ...] = PrivateAttr(default=())
-    _pdk_ready: bool = PrivateAttr(default=False)
     models_pack: Path | None = None
     switch_matrix_debug_signal: bool = False
     proj_version_created: Version = Version("0.0.1")
@@ -536,11 +535,11 @@ class FABulousSettings(GlobalSettings):
         return HDLType[alias_map[key]]
 
     @model_validator(mode="after")
-    def check_pdk(self) -> Self:
+    def resolve_pdk(self) -> Self:
         """Check if PDK_root and PDK are set correctly.
 
-        This validator never downloads anything; `installed_pdk_root`
-        installs a ciel-managed PDK when a command actually needs it.
+        This validator never downloads anything; `check_pdk` installs a
+        ciel-managed PDK when a command actually needs it.
 
         Notes
         -----
@@ -604,7 +603,7 @@ class FABulousSettings(GlobalSettings):
             return self
 
         # Case 6: both set, ciel family -> only resolve the variant name here.
-        # The hash lookup and install wait for `installed_pdk_root`, so that
+        # The hash lookup and install wait for `check_pdk`, so that
         # starting FABulous without the ASIC flow does not download a PDK.
         if self.pdk == ciel_family.name and self.pdk not in ciel_family.variants:
             logger.warning(
@@ -615,19 +614,13 @@ class FABulousSettings(GlobalSettings):
             self.pdk = ciel_family.default_variant
         return self
 
-    def installed_pdk_root(self) -> Path:
-        """Return `pdk_root`, installing the PDK via ciel on first use.
+    def check_pdk(self) -> None:
+        """Make sure the configured PDK is installed and active.
 
-        Read the PDK root through this instead of the `pdk_root` field
-        whenever PDK files are about to be used, so the PDK is installed and
-        active by then. Only the first call per process does any work. For a
+        Call this before reading PDK files under `pdk_root`. For a
         ciel-managed PDK, `pdk_hash` is resolved from librelane when it is not
-        configured; other PDKs are returned as configured.
-
-        Returns
-        -------
-        Path
-            The PDK root, with the configured PDK variant installed under it.
+        configured, and the PDK is installed and activated via ciel unless that
+        version is already active; other PDKs are used as configured.
 
         Raises
         ------
@@ -640,8 +633,6 @@ class FABulousSettings(GlobalSettings):
                 "PDK configuration is not set. Set FAB_PDK (and FAB_PDK_ROOT for "
                 "PDKs not managed by ciel) in the project .env."
             )
-        if self._pdk_ready:
-            return self.pdk_root
 
         ciel_family = next(
             (
@@ -652,7 +643,7 @@ class FABulousSettings(GlobalSettings):
             None,
         )
         if ciel_family is None:
-            return self.pdk_root
+            return
 
         # Import librelane lazily: a module-level import pulls in librelane's
         # plugin discovery, which imports librelane_plugin_fabulous (and thus the
@@ -685,17 +676,11 @@ class FABulousSettings(GlobalSettings):
                     "https://fossi-foundation.github.io/ciel-releases"
                 ),
             )
-        logger.info(
-            f"Using PDK hash {self.pdk_hash[:12]} for family "
-            f"'{ciel_family.name}' with variant '{self.pdk}'."
-        )
 
         pdk_path = (self.pdk_root / self.pdk).resolve()
         if not pdk_path.is_dir():
             raise ValueError(f"PDK path {pdk_path} does not exist.")
-        logger.info(f"Using PDK at {pdk_path}")
-        self._pdk_ready = True
-        return self.pdk_root
+        logger.info(f"Using PDK {self.pdk} ({self.pdk_hash[:12]}) at {pdk_path}")
 
 
 # Module-level singleton pattern for settings management
