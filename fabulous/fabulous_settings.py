@@ -697,6 +697,13 @@ def init_context(
         env_files.append(global_dot_env)
         logger.info(f"Loading global .env file from {global_dot_env}")
 
+    # Checked before the API-mode return, which never reads the project file, so
+    # a typo in the path still fails for the commands that run in API mode.
+    if project_dot_env is not None and not project_dot_env.is_file():
+        raise FileNotFoundError(
+            f"Explicit project .env file {project_dot_env} does not exist."
+        )
+
     if api_mode:
         logger.debug("API mode: reading global settings only, no project")
         global_settings = GlobalSettings(_env_file=tuple(env_files))
@@ -719,10 +726,6 @@ def init_context(
 
     # 5. User-provided project .env file (highest .env priority)
     if project_dot_env is not None:
-        if not project_dot_env.is_file():
-            raise FileNotFoundError(
-                f"Explicit project .env file {project_dot_env} does not exist."
-            )
         env_files.append(project_dot_env)
         logger.info(f"Loading project .env file from {project_dot_env}")
 

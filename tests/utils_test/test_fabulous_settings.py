@@ -638,11 +638,12 @@ class TestContextMethods:
         # .env file should be loaded
         assert settings.proj_lang == "system_verilog"  # From fabulous .env
 
+    @pytest.mark.parametrize("api_mode", [False, True])
     @pytest.mark.parametrize("env_kind", ["global_dot_env", "project_dot_env"])
     def test_init_context_missing_env_file_raises(
-        self, project: Path, tmp_path: Path, env_kind: str
+        self, project: Path, tmp_path: Path, env_kind: str, api_mode: bool
     ) -> None:
-        """Test that an explicit .env file that does not exist raises."""
+        """Test that an explicit .env file that does not exist raises in any mode."""
         nonexistent_env = tmp_path / "nonexistent.env"
         init = (
             partial(init_context, global_dot_env=nonexistent_env)
@@ -651,7 +652,7 @@ class TestContextMethods:
         )
 
         with pytest.raises(FileNotFoundError, match="does not exist"):
-            init(project_dir=project)
+            init(project_dir=project, api_mode=api_mode)
 
     def test_init_context_overwrites_existing(
         self, project: Path, tmp_path: Path
