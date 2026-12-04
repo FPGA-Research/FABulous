@@ -195,25 +195,17 @@ class GlobalSettings(BaseSettings):
         if value is None:
             return None
 
-        ocs_path = None
-        if isinstance(value, str):
-            ocs_path = Path(value).absolute()
-        elif isinstance(value, Path):
-            ocs_path = value.absolute()
-
-        if ocs_path.is_dir():
-            if (ocs_path / "bin").is_dir():
-                ocs_path = ocs_path / "bin"
-            logger.info(f"Using oss-cad-suite path: {ocs_path}")
-
-            # Add the oss-cad-suite bin folder to PATH
-            os.environ["PATH"] += os.pathsep + ocs_path.as_posix()
-            return ocs_path
-
-        logger.warning(
-            f"Could not find oss-cad-suite path{ocs_path}, ignoring setting."
-        )
-        return None
+        ocs_path = Path(value).absolute()
+        if not ocs_path.is_dir():
+            raise ValueError(
+                f"oss-cad-suite path {ocs_path} is not a directory. Point "
+                "FAB_OSS_CAD_SUITE at the oss-cad-suite install or unset it."
+            )
+        if (ocs_path / "bin").is_dir():
+            ocs_path = ocs_path / "bin"
+        logger.info(f"Using oss-cad-suite path: {ocs_path}")
+        os.environ["PATH"] += os.pathsep + ocs_path.as_posix()
+        return ocs_path
 
     # Resolve external tool paths only after object creation (post env setup)
     @field_validator(
@@ -228,9 +220,7 @@ class GlobalSettings(BaseSettings):
         mode="before",
     )
     @classmethod
-    def resolve_tool_paths(
-        cls, value: Path | str | None, info: ValidationInfo
-    ) -> Path | str:
+    def resolve_tool_paths(cls, value: Path | str, info: ValidationInfo) -> Path | str:
         """Resolve tool paths by checking if tools are available in `PATH`.
 
         This method is used as a field validator to automatically resolve tool paths
@@ -240,8 +230,8 @@ class GlobalSettings(BaseSettings):
 
         Parameters
         ----------
-        value : Path | str | None
-            The explicitly provided tool path, if any.
+        value : Path | str
+            The tool path or command name. An empty string selects the usual name.
         info : ValidationInfo
             Validation context containing field information.
 
@@ -311,11 +301,11 @@ class FABulousSettings(GlobalSettings):
         deprecated=True,
         description="Deprecated, use proj_version instead",
     )
-    max_worker: int | None = Field(
+    max_worker: int = Field(
         default=2,
         ge=0,
         description="Maximum number of worker processes for parallel tasks. "
-        "0 or None means use the system default. (Multiple workers are only "
+        "0 means use the system default. (Multiple workers are only "
         "used for the full fabric flow for now)",
     )
 
@@ -496,10 +486,8 @@ class FABulousSettings(GlobalSettings):
 
     @field_validator("proj_dir", mode="after")
     @classmethod
-    def is_valid_project_dir(cls, value: Path | None) -> Path | None:
+    def is_valid_project_dir(cls, value: Path) -> Path:
         """Check if project_dir is a valid directory."""
-        if value is None:
-            raise ValueError("Project directory is not set.")
         if not (Path(value) / ".FABulous").exists():
             raise ValueError(f"{value} is not a FABulous project")
         return value.resolve()
@@ -683,6 +671,11 @@ def init_context(
     -------
     FABulousSettings
         The initialized FABulousSettings instance
+
+    Raises
+    ------
+    FileNotFoundError
+        If `global_dot_env` or `project_dot_env` is given but does not exist.
     """
     global _context_instance
 
@@ -696,15 +689,20 @@ def init_context(
         logger.debug(f"Loading user config .env file from {user_config_env}")
 
     # 2. User-provided global .env file
-    if global_dot_env is not None and global_dot_env.exists():
+    if global_dot_env is not None:
+        if not global_dot_env.is_file():
+            raise FileNotFoundError(
+                f"Explicit global .env file {global_dot_env} does not exist."
+            )
         env_files.append(global_dot_env)
         logger.info(f"Loading global .env file from {global_dot_env}")
-    else:
-        if global_dot_env is not None:
-            logger.warning(
-                f"Explicit Global .env file: {global_dot_env} is provided, "
-                "but this is not found, this entry is ignored"
-            )
+
+    # Checked before the API-mode return, which never reads the project file, so
+    # a typo in the path still fails for the commands that run in API mode.
+    if project_dot_env is not None and not project_dot_env.is_file():
+        raise FileNotFoundError(
+            f"Explicit project .env file {project_dot_env} does not exist."
+        )
 
     if api_mode:
         logger.debug("API mode: reading global settings only, no project")
@@ -727,15 +725,9 @@ def init_context(
         logger.debug(f"Loading project .env file from project_dir: {project_dir}")
 
     # 5. User-provided project .env file (highest .env priority)
-    if project_dot_env and project_dot_env.exists():
+    if project_dot_env is not None:
         env_files.append(project_dot_env)
         logger.info(f"Loading project .env file from {project_dot_env}")
-    else:
-        if project_dot_env is not None:
-            logger.warning(
-                f"Explicit project .env file: {project_dot_env} is provided, "
-                "but this is not found, this entry is ignored"
-            )
 
     if project_dir:
         _context_instance = FABulousSettings(
