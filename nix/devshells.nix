@@ -196,12 +196,31 @@ in
         set -e _FAB_NIX_BIN_PATH
       '';
 
+      # tcsh has no fish -C equivalent, so it starts with HOME pointing here.
+      # This rc restores the real HOME before anything reads it, sources the
+      # user's rc the way tcsh would, then re-prepends the nix paths that a
+      # CAD-server rc file often rebuilds PATH without.
+      tcshInitHome = pkgs.writeTextDir ".tcshrc" ''
+        setenv HOME "$_FAB_REAL_HOME"
+        unsetenv _FAB_REAL_HOME
+        if ( -r ~/.tcshrc ) then
+          source ~/.tcshrc
+        else if ( -r ~/.cshrc ) then
+          source ~/.cshrc
+        endif
+        setenv PATH "${nixBinPath}:$PATH"
+      '';
+
       shellSwitchScript = pkgs.writeShellScript "fab-nix-shell-switch.sh" ''
         if [ -n "''${FAB_NIX_SHELL:-}" ]; then
           case "''${FAB_NIX_SHELL}" in
             fish)
               export _FAB_NIX_BIN_PATH="${nixBinPath}"
               exec fish -C "source ${fishInitScript}"
+              ;;
+            tcsh|csh)
+              export _FAB_REAL_HOME="$HOME"
+              HOME="${tcshInitHome}" exec tcsh
               ;;
             bash) ;;
             *) exec "''${FAB_NIX_SHELL}" ;;

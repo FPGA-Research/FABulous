@@ -42,7 +42,7 @@ On first start this will take a bit of time as Nix downloads and builds the requ
 You can customize the behavior with the following options:
 
 ```bash
-# Use a specific shell (bash, fish, or zsh)
+# Use a specific shell (bash, fish, zsh, tcsh, or csh)
 FABulous nix-env --shell bash
 FABulous nix-env --shell fish
 
@@ -60,6 +60,8 @@ By default, `FABulous nix-env` silently smoke test that software are available a
 ### Shell compatibility
 
 `FABulous nix-env` handles a known issue where fish shell re-orders PATH entries on startup, which can cause system-installed tools to shadow Nix tools. The command automatically re-prepends Nix paths after fish's configuration files have loaded.
+
+The same applies to tcsh, where `~/.tcshrc` or `~/.cshrc` often rebuilds PATH on EDA servers. The Nix paths go back to the front after that file runs. `csh` starts the Nix-provided tcsh, which reads `~/.cshrc` when no `~/.tcshrc` exists.
 
 ## Manual Nix Shell Activation
 

@@ -172,6 +172,8 @@ class NixShell(StrEnum):
     BASH = "bash"
     FISH = "fish"
     ZSH = "zsh"
+    TCSH = "tcsh"
+    CSH = "csh"
 
 
 class ScriptType(StrEnum):
@@ -541,7 +543,7 @@ def nix_env_cmd(
             "--shell",
             "-s",
             help=(
-                "Shell to use (bash, fish, zsh). "
+                "Shell to use (bash, fish, zsh, tcsh, csh). "
                 "Auto-detected from $SHELL if not specified."
             ),
             case_sensitive=False,
@@ -590,13 +592,13 @@ def nix_env_cmd(
         if selected_shell not in NixShell:
             raise ValueError(
                 f"Shell '{selected_shell}' is not supported by the nix environment. "
-                "Pass --shell bash|fish|zsh or set FAB_NIX_SHELL."
+                f"Pass --shell {'|'.join(NixShell)} or set FAB_NIX_SHELL."
             )
         shell = NixShell(selected_shell)
 
     # Tell the nix-env shellHook which shell to exec into after setup.
-    # The shellHook handles PATH setup, venv deactivation, and for fish
-    # uses -C to re-prepend nix paths after config (nix-darwin#1607).
+    # The shellHook handles PATH setup, venv deactivation, and for fish and
+    # tcsh re-prepends nix paths after the user's rc files (nix-darwin#1607).
     logger.info(f"Entering Nix environment with {shell.value} shell...")
 
     env = os.environ.copy()

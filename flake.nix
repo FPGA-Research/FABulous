@@ -146,6 +146,7 @@
             pkgs.git
             pkgs.fish
             pkgs.zsh
+            pkgs.tcsh
             pkgs.gtkwave
             customPkgs.nextpnr
             customPkgs.fabulator
