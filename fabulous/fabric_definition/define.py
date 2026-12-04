@@ -114,14 +114,36 @@ class Origin(StrEnum):
         return 1 if self is Origin.BOTTOM_LEFT else -1
 
 
-# Grid offset (dx, dy) of the tile whose UserCLKo feeds a tile's UserCLK, keyed by
-# the side the clock enters. y grows downwards, so SOUTH means "the row below".
+# Offset (dx, dy) of the tile whose UserCLKo feeds a tile's UserCLK, keyed by the
+# side the clock enters. dy counts north steps rather than row indices, so it
+# needs scaling by the grid's `north_step`; `user_clk_predecessor` does that.
 USER_CLK_PREDECESSOR: dict[Side, tuple[int, int]] = {
-    Side.SOUTH: (0, 1),
-    Side.NORTH: (0, -1),
+    Side.SOUTH: (0, -1),
+    Side.NORTH: (0, 1),
     Side.WEST: (-1, 0),
     Side.EAST: (1, 0),
 }
+
+
+def user_clk_predecessor(side: Side, *, north_step: int) -> tuple[int, int]:
+    """Return the grid offset of the tile whose UserCLKo feeds a tile's UserCLK.
+
+    Parameters
+    ----------
+    side : Side
+        The side on which the clock enters each tile.
+    north_step : int
+        The `Origin.north_step` of the grid the offset indexes.
+
+    Returns
+    -------
+    tuple[int, int]
+        `(dx, dy)` to add to a tile's coordinate to reach its predecessor.
+    """
+    # `Side.ANY` is the one value with no ladder direction, and the parser
+    # cannot produce it, so the lookup is left to fail on a programming error.
+    dx, dy = USER_CLK_PREDECESSOR[side]
+    return dx, dy * north_step
 
 
 def grid_at[T](grid: list[list[T | None]], x: int, y: int) -> T | None:

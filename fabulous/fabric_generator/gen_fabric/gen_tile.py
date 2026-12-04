@@ -19,11 +19,11 @@ from pathlib import Path
 from fabulous.custom_exception import InvalidSupertileDefinition
 from fabulous.fabric_definition.define import (
     IO,
-    USER_CLK_PREDECESSOR,
     ConfigBitMode,
     Direction,
     Side,
     grid_at,
+    user_clk_predecessor,
 )
 from fabulous.fabric_definition.fabric import resolve_wire_pair
 from fabulous.fabric_definition.port import NULL_PORT_NAME
@@ -641,6 +641,7 @@ def generateSuperTile(
         If an input on an inner edge has no output of the same channel on the
         neighbouring subtile.
     """
+    step = superTile.north_step
     writer.addHeader(f"{superTile.name}")
     writer.addParameterStart(indent_level=1)
     if isinstance(writer, VerilogCodeGenerator):
@@ -716,7 +717,10 @@ def generateSuperTile(
             for x, tile in enumerate(row):
                 if tile is None:
                     continue
-                if y - 1 < 0 or superTile.tileMap[y - 1][x] is None:
+                north = y + step
+                if not (0 <= north < len(superTile.tileMap)) or (
+                    superTile.tileMap[north][x] is None
+                ):
                     writer.addPortVector(
                         f"Tile_X{x}Y{y}_FrameStrobe_O",
                         IO.OUTPUT,
@@ -732,9 +736,9 @@ def generateSuperTile(
                         indentLevel=2,
                     )
                     writer.addComment("CONFIG_PORT", onNewLine=False)
-                if (
-                    y + 1 >= len(superTile.tileMap)
-                    or superTile.tileMap[y + 1][x] is None
+                south = y - step
+                if not (0 <= south < len(superTile.tileMap)) or (
+                    superTile.tileMap[south][x] is None
                 ):
                     writer.addPortVector(
                         f"Tile_X{x}Y{y}_FrameStrobe",
@@ -763,7 +767,7 @@ def generateSuperTile(
         writer.addPortScalar("CONF_CLK", IO.INPUT, indentLevel=2)
         writer.addComment("CONFIG_PORT", onNewLine=False)
 
-    dx, dy = USER_CLK_PREDECESSOR[user_clk_side]
+    dx, dy = user_clk_predecessor(user_clk_side, north_step=step)
     if not disable_user_clk:
         # A subtile only exposes the clock ports whose partner lies outside
         # the supertile: UserCLKo when no successor, UserCLK when no predecessor.
@@ -870,9 +874,10 @@ def generateSuperTile(
         for x, tile in enumerate(row):
             if tile is None:
                 continue
+            north = y + step
             if (
-                0 <= y - 1 < len(superTile.tileMap)
-                and superTile.tileMap[y - 1][x] is not None
+                0 <= north < len(superTile.tileMap)
+                and superTile.tileMap[north][x] is not None
                 and config_bit_mode == ConfigBitMode.FRAME_BASED
             ):
                 writer.addConnectionVector(
@@ -932,9 +937,9 @@ def generateSuperTile(
             # Inputs on each side come from the neighbouring subtile's outputs,
             # or from the wrapper port of the same name on the supertile edge.
             for get_ports, ox, oy in (
-                (Tile.getNorthPorts, 0, 1),
+                (Tile.getNorthPorts, 0, -step),
                 (Tile.getEastPorts, -1, 0),
-                (Tile.getSouthPorts, 0, -1),
+                (Tile.getSouthPorts, 0, step),
                 (Tile.getWestPorts, 1, 0),
             ):
                 nx, ny = x + ox, y + oy
@@ -1001,12 +1006,13 @@ def generateSuperTile(
 
                 ports_pairs.append(("FrameData_O", f"Tile_X{x}Y{y}_FrameData_O"))
 
+                south = y - step
                 if (
-                    0 <= y + 1 < len(superTile.tileMap)
-                    and superTile.tileMap[y + 1][x] is not None
+                    0 <= south < len(superTile.tileMap)
+                    and superTile.tileMap[south][x] is not None
                 ):
                     ports_pairs.append(
-                        ("FrameStrobe", f"Tile_X{x}Y{y + 1}_FrameStrobe_O")
+                        ("FrameStrobe", f"Tile_X{x}Y{south}_FrameStrobe_O")
                     )
                 else:
                     ports_pairs.append(("FrameStrobe", f"Tile_X{x}Y{y}_FrameStrobe"))
@@ -1046,11 +1052,12 @@ def generateSuperTile(
                 cm_frame_data = f"Tile_X{mx - 1}Y{my}_FrameData_O"
             else:
                 cm_frame_data = f"Tile_X{mx}Y{my}_FrameData"
+            cm_strobe_src = my - step
             if (
-                0 <= my + 1 < len(superTile.tileMap)
-                and superTile.tileMap[my + 1][mx] is not None
+                0 <= cm_strobe_src < len(superTile.tileMap)
+                and superTile.tileMap[cm_strobe_src][mx] is not None
             ):
-                cm_frame_strobe = f"Tile_X{mx}Y{my + 1}_FrameStrobe_O"
+                cm_frame_strobe = f"Tile_X{mx}Y{cm_strobe_src}_FrameStrobe_O"
             else:
                 cm_frame_strobe = f"Tile_X{mx}Y{my}_FrameStrobe"
             writer.addInstantiation(
