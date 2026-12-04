@@ -535,12 +535,11 @@ class FABulousSettings(GlobalSettings):
         return HDLType[alias_map[key]]
 
     @model_validator(mode="after")
-    def check_pdk(self) -> Self:
+    def resolve_pdk(self) -> Self:
         """Check if PDK_root and PDK are set correctly.
 
-        When a supported PDK family is configured and ``pdk_hash`` has not been
-        provided, this validator resolves the recommended hash from librelane
-        and auto-installs/activates the PDK via ciel.
+        This validator never downloads anything; `check_pdk` installs a
+        ciel-managed PDK when a command actually needs it.
 
         Notes
         -----
@@ -551,7 +550,7 @@ class FABulousSettings(GlobalSettings):
         3. ``pdk`` set, ``pdk_root`` None, ciel family   -> auto-resolve pdk_root
         4. ``pdk`` set, ``pdk_root`` None, not ciel       -> raise ValueError
         5. Both set, not ciel family               -> info log + return
-        6. Both set, ciel family                   -> hash resolution + enable
+        6. Both set, ciel family                   -> resolve variant name
         """
         # Case 1: neither set
         if self.pdk is None and self.pdk_root is None:
@@ -603,7 +602,49 @@ class FABulousSettings(GlobalSettings):
                 raise ValueError(f"FAB_PDK_ROOT path {pdk_path} does not exist.")
             return self
 
-        # Case 6: both set, ciel family -> hash resolution + enable
+        # Case 6: both set, ciel family -> only resolve the variant name here.
+        # The hash lookup and install wait for `check_pdk`, so that
+        # starting FABulous without the ASIC flow does not download a PDK.
+        if self.pdk == ciel_family.name and self.pdk not in ciel_family.variants:
+            logger.warning(
+                "FAB_PDK is set to a supported family name, but it should be set to "
+                "the variant name. "
+                "Auto resolving to the default variant for the family."
+            )
+            self.pdk = ciel_family.default_variant
+        return self
+
+    def check_pdk(self) -> None:
+        """Make sure the configured PDK is installed and active.
+
+        Call this before reading PDK files under `pdk_root`. For a
+        ciel-managed PDK, `pdk_hash` is resolved from librelane when it is not
+        configured, and the PDK is installed and activated via ciel unless that
+        version is already active; other PDKs are used as configured.
+
+        Raises
+        ------
+        ValueError
+            If the PDK is not configured, or its directory is missing after
+            enabling it.
+        """
+        if self.pdk is None or self.pdk_root is None:
+            raise ValueError(
+                "PDK configuration is not set. Set FAB_PDK (and FAB_PDK_ROOT for "
+                "PDKs not managed by ciel) in the project .env."
+            )
+
+        ciel_family = next(
+            (
+                family
+                for family in ciel.families.Family.by_name.values()
+                if self.pdk in family.variants
+            ),
+            None,
+        )
+        if ciel_family is None:
+            return
+
         # Import librelane lazily: a module-level import pulls in librelane's
         # plugin discovery, which imports librelane_plugin_fabulous (and thus the
         # gds flows that import this module), forming an import cycle.
@@ -612,7 +653,6 @@ class FABulousSettings(GlobalSettings):
         recommended_hash = get_ciel_pdk_hash(ciel_family.name)
         if self.pdk_hash is None:
             self.pdk_hash = recommended_hash
-
         elif self.pdk_hash != recommended_hash:
             logger.warning(
                 f"PDK hash mismatch: configured '{self.pdk_hash}' "
@@ -621,33 +661,26 @@ class FABulousSettings(GlobalSettings):
                 "You may experience compatibility issues."
             )
 
-        ciel.manage.enable(
-            pdk_root=str(self.pdk_root),
-            pdk=ciel_family.name,
-            version=self.pdk_hash,
-            data_source=StaticWebDataSource(
-                "https://fossi-foundation.github.io/ciel-releases"
-            ),
-        )
-
-        if self.pdk == ciel_family.name and self.pdk not in ciel_family.variants:
-            logger.warning(
-                "FAB_PDK is set to a supported family name, but it should be set to "
-                "the variant name. "
-                "Auto resolving to the default variant for the family."
+        # enable() relinks the variant symlinks even when the version is already
+        # active, which would pull the PDK from under another running session.
+        version = ciel.common.Version(self.pdk_hash, ciel_family.name)
+        if not (
+            version.is_current(str(self.pdk_root))
+            and (self.pdk_root / self.pdk).is_dir()
+        ):
+            ciel.manage.enable(
+                pdk_root=str(self.pdk_root),
+                pdk=ciel_family.name,
+                version=self.pdk_hash,
+                data_source=StaticWebDataSource(
+                    "https://fossi-foundation.github.io/ciel-releases"
+                ),
             )
-            self.pdk = ciel_family.default_variant
 
-        logger.info(
-            f"Auto-resolved PDK hash: {self.pdk_hash[:12]} for family "
-            f"'{ciel_family.name}' with variant '{self.pdk}'. "
-        )
-
-        pdk_path = self.pdk_root.resolve()
-        if not pdk_path.exists():
+        pdk_path = (self.pdk_root / self.pdk).resolve()
+        if not pdk_path.is_dir():
             raise ValueError(f"PDK path {pdk_path} does not exist.")
-        logger.info(f"Using PDK at {pdk_path}")
-        return self
+        logger.info(f"Using PDK {self.pdk} ({self.pdk_hash[:12]}) at {pdk_path}")
 
 
 # Module-level singleton pattern for settings management
@@ -791,18 +824,6 @@ def add_var_to_global_env(key: str, value: str) -> None:
     if not env_file.exists():
         env_file.touch()
     set_key(env_file, key, value)
-
-
-def is_pdk_config_set() -> bool:
-    """Check if PDK root and PDK name are configured in the global context.
-
-    Returns
-    -------
-    bool
-        True if both ``pdk`` and ``pdk_root`` are set in the global context,
-        False otherwise.
-    """
-    return get_context().pdk is not None and get_context().pdk_root is not None
 
 
 def _log_settings_validation_error(error: ValidationError, project_dir: Path) -> None:
