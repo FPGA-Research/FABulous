@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.4.0](https://github.com/FPGA-Research/FABulous/compare/v2.3.1...v2.4.0) (2026-12-04)
+
+
+### Features
+
+* start FABulator from the CLI without a project ([#1226](https://github.com/FPGA-Research/FABulous/issues/1226)) ([328f13d](https://github.com/FPGA-Research/FABulous/commit/328f13d315ef9422d95add5ca220e9448beef9c9))
+
+
+### Bug Fixes
+
+* **fabric-gen:** raise on malformed fabric definitions ([#1214](https://github.com/FPGA-Research/FABulous/issues/1214)) ([f7b8887](https://github.com/FPGA-Research/FABulous/commit/f7b888704d8772ec9f223a2f4cacc87d397c985a))
+* **fabric-model:** reject inconsistent fabric data ([#1207](https://github.com/FPGA-Research/FABulous/issues/1207)) ([7324b75](https://github.com/FPGA-Research/FABulous/commit/7324b75d8cd34547f4b9212e6e96feee640d195d))
+* **fabric:** give each CLOCKED_MUX GEN_IO pin one driver and its own config bit ([#1204](https://github.com/FPGA-Research/FABulous/issues/1204)) ([4680144](https://github.com/FPGA-Research/FABulous/commit/4680144670ef62638ca60f1cf6f49b745b60f909))
+* **nix:** replace deprecated xorg.libX* with top-level libX* in fabulator ([#1229](https://github.com/FPGA-Research/FABulous/issues/1229)) ([596d6df](https://github.com/FPGA-Research/FABulous/commit/596d6df8c7262c556fe5c528387ea7c8e0fa238e))
+* **switch-matrix:** raise on muxes with unused inputs ([#1208](https://github.com/FPGA-Research/FABulous/issues/1208)) ([f3f90d7](https://github.com/FPGA-Research/FABulous/commit/f3f90d7ae38910796cca2529fed3b8c10e64677e))
+
 ## [2.3.1](https://github.com/FPGA-Research/FABulous/compare/v2.3.0...v2.3.1) (2026-11-30)
 
 
