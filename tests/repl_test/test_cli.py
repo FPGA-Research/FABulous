@@ -89,6 +89,35 @@ def test_run_loads_fabric_from_any_directory(
     assert "ERROR" not in log
 
 
+@pytest.mark.parametrize(
+    ("fabric_csv", "command", "expected_code"),
+    [
+        pytest.param("rename", "load_fabric fabric2.csv", 0, id="renamed-fabric"),
+        pytest.param("break", "load_fabric", 1, id="broken-fabric"),
+    ],
+)
+def test_run_initial_fabric_load(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fabric_csv: str,
+    command: str,
+    expected_code: int,
+) -> None:
+    """A renamed definition loads through `run`; a broken `fabric.csv` stops it."""
+    fabric = project / "fabric.csv"
+    if fabric_csv == "rename":
+        fabric.rename(project / "fabric2.csv")
+    else:
+        fabric.write_text("not a fabric definition\n")
+    monkeypatch.chdir(project)
+    monkeypatch.setattr(sys, "argv", ["FABulous", "run", command])
+
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+
+    assert exc_info.value.code == expected_code
+
+
 def test_gen_config_mem(cli: FABulousREPL, caplog: pytest.LogCaptureFixture) -> None:
     """Test generating configuration memory."""
     run_cmd(cli, f"gen_config_mem {TILE}")

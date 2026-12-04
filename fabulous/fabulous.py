@@ -174,6 +174,35 @@ class NixShell(StrEnum):
     ZSH = "zsh"
 
 
+def load_default_fabric(repl: FABulousREPL) -> None:
+    """Load the project's `fabric.csv` before `run` or `script` executes commands.
+
+    A project may name its definition differently and load it with an explicit
+    `load_fabric`, so a missing `fabric.csv` is skipped. A `fabric.csv` that
+    exists but fails to load stops the run.
+
+    Parameters
+    ----------
+    repl : FABulousREPL
+        The REPL that runs the commands.
+
+    Raises
+    ------
+    typer.Exit
+        If `fabric.csv` exists but fails to load.
+    """
+    if not repl.csvFile.exists():
+        logger.info(
+            f"{repl.csvFile} not found, skipping the automatic fabric load. "
+            "Load the fabric definition with `load_fabric <file>`."
+        )
+        return
+    repl.onecmd_plus_hooks("load_fabric")
+    if repl.exit_code:
+        logger.error("Loading the fabric failed. Fix the fabric definition first.")
+        raise typer.Exit(repl.exit_code)
+
+
 class ScriptType(StrEnum):
     """Script execution modes supported by the ``script`` command."""
 
@@ -688,10 +717,7 @@ def script_cmd(
     )
     # Change to project directory
 
-    repl.onecmd_plus_hooks("load_fabric")
-    if repl.exit_code:
-        logger.error("Loading the fabric failed. Fix the fabric definition first.")
-        raise typer.Exit(repl.exit_code)
+    load_default_fabric(repl)
 
     # Check if script file exists before trying to execute
     if not script_file.exists():
@@ -780,10 +806,7 @@ def run_cmd(
 
     # Change to project directory
     logger.info(f"Setting current working directory to: {get_context().proj_dir}")
-    repl.onecmd_plus_hooks("load_fabric")
-    if repl.exit_code:
-        logger.error("Loading the fabric failed. Fix the fabric definition first.")
-        raise typer.Exit(repl.exit_code)
+    load_default_fabric(repl)
     # Ensure commands is a list
     if isinstance(commands, str):
         commands = [commands]
