@@ -72,12 +72,10 @@ class HelperCommandSet(ReplCommandSet):
         if not repl.fabric_loaded:
             raise CommandError("Need to load fabric first")
 
-        if (tile_obj := repl.fabulousAPI.getTile(tile)) or (
-            tile_obj := repl.fabulousAPI.getSuperTile(tile)
-        ):
-            logger.info(f"\n{pprint.pformat(tile_obj, width=200)}")
-        else:
+        tile_obj = repl.fabulousAPI.getTile(tile)
+        if tile_obj is None:
             raise CommandError(f"Tile {tile} not found in fabric")
+        logger.info(f"\n{pprint.pformat(tile_obj, width=200)}")
 
     @with_annotated
     def do_add_as_custom_prim(
