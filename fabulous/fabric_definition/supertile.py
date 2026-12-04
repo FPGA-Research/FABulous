@@ -13,7 +13,7 @@ from pathlib import Path
 
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.configmem import ConfigMem
-from fabulous.fabric_definition.define import Side
+from fabulous.fabric_definition.define import Origin, Side
 from fabulous.fabric_definition.port import TilePort
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
 from fabulous.fabric_definition.tile import Tile
@@ -69,13 +69,16 @@ class SuperTile:
         The supertile switch matrix (source file, connectivity, config bits), or
         None if the supertile has no switch matrix.
     master_tile_coords : tuple[int, int] | None
-        Local (x, y) of the master tile. Explicitly set via the `MASTER` token
-        in the supertile CSV, or computed as the last non-None tile in row-major
-        order if no MASTER is present.  All supertile config bits and BELs are
-        anchored to this tile.
+        Local (x, y) of the master tile, set from the `MASTER` token in the
+        supertile CSV. None means no token was given and
+        `get_master_tile_coords` derives the master instead. All supertile
+        config bits and BELs are anchored to this tile.
     config_mem : ConfigMem
         The supertile's own bits, placed in the crosspoints its master tile
         leaves free.
+    origin : Origin
+        Which corner of `tileMap` is (0, 0). `Origin.TOP_LEFT` is deprecated
+        and removed in 3.0.
     """
 
     name: str
@@ -87,6 +90,7 @@ class SuperTile:
     switch_matrix: SwitchMatrix | None = None
     master_tile_coords: tuple[int, int] | None = None
     config_mem: ConfigMem = field(kw_only=True)
+    origin: Origin = Origin.TOP_LEFT
 
     def __post_init__(self) -> None:
         """Reject a `tileMap` with no tile, which has neither anchor nor master.
@@ -98,6 +102,11 @@ class SuperTile:
         """
         if not any(tile is not None for row in self.tileMap for tile in row):
             raise ValueError(f"SuperTile '{self.name}' has no tiles")
+
+    @property
+    def north_step(self) -> int:
+        """Return the `tileMap` y increment that moves one sub-tile north."""
+        return self.origin.north_step
 
     def tile_at(self, x: int, y: int) -> Tile:
         """Return the sub-tile at local `(x, y)`, which must be occupied.
@@ -134,7 +143,8 @@ class SuperTile:
         The dictionary key is the location of where the tile is located in the
         supertile map with the format of "X{x}Y{y}",
         where x is the x coordinate of the tile and y is the y coordinate of the tile.
-        The top left tile will have key "00".
+        The tile at `tileMap[0][0]` has key "0,0"; which corner of the
+        supertile that is follows `origin`.
 
         Returns
         -------
@@ -147,11 +157,12 @@ class SuperTile:
                 if tile is None:
                     continue
                 ports[f"{x},{y}"] = []
-                if y - 1 < 0 or self.tileMap[y - 1][x] is None:
+                north, south = y + self.north_step, y - self.north_step
+                if not 0 <= north < len(self.tileMap) or self.tileMap[north][x] is None:
                     ports[f"{x},{y}"].append(tile.getNorthSidePorts())
                 if x + 1 >= len(self.tileMap[y]) or self.tileMap[y][x + 1] is None:
                     ports[f"{x},{y}"].append(tile.getEastSidePorts())
-                if y + 1 >= len(self.tileMap) or self.tileMap[y + 1][x] is None:
+                if not 0 <= south < len(self.tileMap) or self.tileMap[south][x] is None:
                     ports[f"{x},{y}"].append(tile.getSouthSidePorts())
                 if x - 1 < 0 or self.tileMap[y][x - 1] is None:
                     ports[f"{x},{y}"].append(tile.getWestSidePorts())
@@ -178,9 +189,10 @@ class SuperTile:
             for x, tile in enumerate(row):
                 if tile is None:
                     continue
+                north, south = y + self.north_step, y - self.north_step
                 if (
-                    0 <= y - 1 < len(self.tileMap)
-                    and self.tileMap[y - 1][x] is not None
+                    0 <= north < len(self.tileMap)
+                    and self.tileMap[north][x] is not None
                 ):
                     internal_connections.append((tile.getNorthSidePorts(), x, y))
                 if (
@@ -189,8 +201,8 @@ class SuperTile:
                 ):
                     internal_connections.append((tile.getEastSidePorts(), x, y))
                 if (
-                    0 <= y + 1 < len(self.tileMap)
-                    and self.tileMap[y + 1][x] is not None
+                    0 <= south < len(self.tileMap)
+                    and self.tileMap[south][x] is not None
                 ):
                     internal_connections.append((tile.getSouthSidePorts(), x, y))
                 if (
@@ -228,14 +240,19 @@ class SuperTile:
         The master tile is either:
         - The tile explicitly marked with `MASTER` in the supertile CSV
           (stored in `master_tile_coords`), or
-        - The last non-None tile in row-major order if no MASTER was specified.
+        - The easternmost tile of the southernmost occupied row.
+
+        The implicit rule is stated in compass terms rather than as an index
+        order because the master selects a physical child: `origin` decides
+        which end of `tileMap` is south, so a row-major scan would name
+        different children for the same supertile definition under the two
+        origins, and the coordinate it returns would be identical either way.
 
         Config bits for the supertile switch matrix and BELs are chained
         through this tile's frame path, and the BEL placement (nextpnr model,
         bitstream spec) is anchored here. This is distinct from the supertile's
-        structural *anchor* tile (`get_anchor_tile_coords`, where `gen_fabric`
-        places the wrapper instance); the master and the anchor are usually different
-        tiles (e.g. DSP master = `DSP_bot`, anchor = `DSP_top`).
+        structural anchor tile, `get_anchor_tile_coords`, which is index-based
+        because it must match the order `generateFabric` scans the grid in.
 
         Returns
         -------
@@ -249,18 +266,20 @@ class SuperTile:
         """
         if self.master_tile_coords is not None:
             return self.master_tile_coords
-        mx, my = 0, 0
-        found = False
-        for y, row in enumerate(self.tileMap):
-            for x, tile in enumerate(row):
-                if tile is not None:
-                    mx, my = x, y
-                    found = True
-        if not found:
-            raise ValueError(
-                f"SuperTile '{self.name}' has no tiles; cannot determine master tile"
-            )
-        return mx, my
+
+        south_to_north = (
+            range(len(self.tileMap))
+            if self.north_step == 1
+            else range(len(self.tileMap) - 1, -1, -1)
+        )
+        for y in south_to_north:
+            occupied = [x for x, tile in enumerate(self.tileMap[y]) if tile is not None]
+            if occupied:
+                return max(occupied), y
+
+        raise ValueError(
+            f"SuperTile '{self.name}' has no tiles; cannot determine master tile"
+        )
 
     def get_all_sjump_ports(self) -> list[tuple[int, int, TilePort]]:
         """Return all SJUMP OUTPUT ports across every child tile.

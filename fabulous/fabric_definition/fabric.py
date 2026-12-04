@@ -36,6 +36,7 @@ from fabulous.fabric_definition.define import (
     ConfigBitMode,
     Direction,
     MultiplexerStyle,
+    Origin,
     Side,
 )
 from fabulous.fabric_definition.port import NULL_PORT_NAME, TilePort
@@ -130,6 +131,9 @@ class Fabric:
     sync_header_hex : str
         Hex string of the 20-byte sync header written at the start of every
         binary bitstream.
+    origin : Origin
+        Which corner of the tile grid is (0, 0). `Origin.TOP_LEFT` is
+        deprecated and removed in 3.0.
     tileDic : dict[str, Tile]
         A dictionary of tiles used in the fabric. The key is the name of the tile and
         the value is the tile.
@@ -169,12 +173,36 @@ class Fabric:
     userCLKSide: Side = DEFAULT_USER_CLK_SIDE
     multiClkDomains: bool = DEFAULT_MULTI_CLK_DOMAINS
     sync_header_hex: str = DEFAULT_SYNC_HEADER_HEX
+    origin: Origin = Origin.TOP_LEFT
 
     tileDic: dict[str, Tile] = field(default_factory=dict)
     super_tile_dic: dict[str, SuperTile] = field(default_factory=dict)
     unusedTileDic: dict[str, Tile] = field(default_factory=dict)
     unusedSuperTileDic: dict[str, SuperTile] = field(default_factory=dict)
     common_wire_pair: list[tuple[str, str]] = field(default_factory=list)
+
+    @property
+    def north_step(self) -> int:
+        """Return the grid y increment that moves one tile north."""
+        return self.origin.north_step
+
+    @property
+    def rows_north_first(self) -> range:
+        """Return the row indices ordered north to south, as fabric.csv writes them."""
+        if self.origin is Origin.BOTTOM_LEFT:
+            return range(self.numberOfRows - 1, -1, -1)
+        return range(self.numberOfRows)
+
+    @property
+    def rows_south_first(self) -> range:
+        """Return the row indices ordered south to north.
+
+        This is the order external ports are vectorised in, so bit 0 names the
+        same physical tile whichever origin the fabric was written with.
+        """
+        if self.origin is Origin.BOTTOM_LEFT:
+            return range(self.numberOfRows)
+        return range(self.numberOfRows - 1, -1, -1)
 
     def __post_init__(self) -> None:
         """Generate and get all the wire pairs in the fabric.
@@ -534,7 +562,7 @@ class Fabric:
         """Yield `(base_fx, base_fy, super_tile)` for every supertile placement.
 
         Each supertile type's `tileMap` pattern is matched against the fabric
-        grid; `(base_fx, base_fy)` is the top-left corner of a match. Shared by
+        grid; `(base_fx, base_fy)` is the lowest-index corner of a match. Shared by
         the SJUMP wire pass, the nextpnr model, and the bitstream spec so they all
         locate supertile instances identically.
 
@@ -547,7 +575,7 @@ class Fabric:
         Yields
         ------
         tuple[int, int, SuperTile]
-            The placement's top-left grid coordinates and the supertile there.
+            The placement's lowest-index grid coordinates and the supertile there.
         """
         candidates = (
             [super_tile]
@@ -585,7 +613,7 @@ class Fabric:
             A formatted string showing the fabric layout and key parameters.
         """
         fabric = ""
-        for i in range(self.numberOfRows):
+        for i in self.rows_north_first:
             for j in range(self.numberOfColumns):
                 grid_tile = self.tile[i][j]
                 if grid_tile is None:
@@ -789,9 +817,15 @@ class Fabric:
             The border side (NORTH, SOUTH, EAST, or WEST) if the position is on
             a border, None otherwise. If on a corner, returns the vertical side
             (NORTH or SOUTH) as priority.
+
+        Notes
+        -----
+        Which y is the north row follows `origin`, so this answers correctly
+        under either convention.
         """
-        is_north = y == 0
-        is_south = y == self.numberOfRows - 1
+        north_row = self.numberOfRows - 1 if self.origin is Origin.BOTTOM_LEFT else 0
+        is_north = y == north_row
+        is_south = y == self.numberOfRows - 1 - north_row
         is_east = x == self.numberOfColumns - 1
         is_west = x == 0
 

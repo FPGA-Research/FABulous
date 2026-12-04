@@ -33,6 +33,7 @@ from fabulous.fabric_definition.define import (
     ConfigBitMode,
     Direction,
     MultiplexerStyle,
+    Origin,
     Side,
 )
 from fabulous.fabric_definition.fabric import Fabric
@@ -57,13 +58,71 @@ USER_CLK_DIRECTIONS: dict[str, Side] = {
 }
 
 
-def parse_port_line(line: str) -> tuple[list[TilePort], tuple[str, str] | None]:
+def _canonical_offset(
+    direction: Direction, raw_x: int, raw_y: int, *, line: str, origin: Origin
+) -> tuple[int, int]:
+    """Derive a wire's grid offset under `origin` from its direction and reach.
+
+    A cardinal wire's orientation is fixed by its direction token, so only the
+    reach magnitude of the authored offsets is meaningful; the sign is derived
+    here. The reach lies on the direction's own axis, and the orthogonal offset
+    must be zero.
+
+    Parameters
+    ----------
+    direction : Direction
+        The wire's cardinal direction (NORTH, SOUTH, EAST or WEST).
+    raw_x : int
+        The authored x offset.
+    raw_y : int
+        The authored y offset.
+    line : str
+        The originating CSV line, used in the error message.
+    origin : Origin
+        Which corner is (0, 0). Under the deprecated `Origin.TOP_LEFT` the y
+        axis counts the other way, so the derived y offset is negated.
+
+    Raises
+    ------
+    InvalidSwitchMatrixDefinition
+        If the offset orthogonal to the direction is non-zero, i.e. the wire is
+        diagonal and has no unambiguous cardinal reach.
+
+    Returns
+    -------
+    tuple[int, int]
+        The canonical `(x_offset, y_offset)` for `origin`.
+    """
+    match direction:
+        case Direction.NORTH:
+            off_axis, x, y = raw_x, 0, abs(raw_y)
+        case Direction.SOUTH:
+            off_axis, x, y = raw_x, 0, -abs(raw_y)
+        case Direction.EAST:
+            off_axis, x, y = raw_y, abs(raw_x), 0
+        case Direction.WEST:
+            off_axis, x, y = raw_y, -abs(raw_x), 0
+    if off_axis != 0:
+        raise InvalidSwitchMatrixDefinition(
+            f"Invalid port definition line {line!r}: a {direction.value} wire "
+            f"must have a zero offset on the orthogonal axis, got ({raw_x}, "
+            f"{raw_y})."
+        )
+    return x, y * origin.north_step
+
+
+def parse_port_line(
+    line: str, *, origin: Origin = Origin.TOP_LEFT
+) -> tuple[list[TilePort], tuple[str, str] | None]:
     """Parse a single line of the port configuration from the CSV file.
 
     Parameters
     ----------
     line : str
         CSV line containing port configuration data.
+    origin : Origin
+        Which corner of the fabric is (0, 0), fixing the sign of a cardinal
+        wire's y offset. Defaults to the deprecated `Origin.TOP_LEFT`.
 
     Raises
     ------
@@ -117,6 +176,10 @@ def parse_port_line(line: str) -> tuple[list[TilePort], tuple[str, str] | None]:
         Direction.SOUTH,
         Direction.WEST,
     ):
+        x_offset, y_offset = _canonical_offset(
+            wire_direction, x_offset, y_offset, line=line, origin=origin
+        )
+
         # Output port (source side)
         ports.append(
             TilePort(
@@ -288,6 +351,7 @@ def parseTilesCSV(
     preserve_list_order: bool = False,
     *,
     generate_matrix_list: bool = False,
+    origin: Origin = Origin.TOP_LEFT,
 ) -> tuple[list[Tile], list[tuple[str, str]]]:
     """Parse a CSV tile configuration file and returns all tile objects.
 
@@ -302,6 +366,9 @@ def parseTilesCSV(
         (Over)write each tile's switch matrix `.list` file from its BELs before
         reading it. Only the explicit generation commands pass True; loading a
         fabric never regenerates a list file. Defaults to False.
+    origin : Origin
+        Which corner of the fabric is (0, 0). Defaults to the deprecated
+        `Origin.TOP_LEFT`.
 
     Returns
     -------
@@ -365,7 +432,7 @@ def parseTilesCSV(
             if not temp or temp[0] == "":
                 continue
             if temp[0] in Direction:
-                port, common_wire_pair = parse_port_line(item)
+                port, common_wire_pair = parse_port_line(item, origin=origin)
                 if "CARRY" in temp[6]:
                     # For prefix after carry
                     carryPrefix = re.search(r'CARRY="([^"]+)"', temp[6])
@@ -538,7 +605,7 @@ def parseTilesCSV(
                     if not lineItem[0]:
                         continue
 
-                    port, common_wire_pair = parse_port_line(line)
+                    port, common_wire_pair = parse_port_line(line, origin=origin)
                     ports.extend(port)
                     if common_wire_pair:
                         common_wire_pairs.append(common_wire_pair)
@@ -652,7 +719,9 @@ def validate_super_tile_matrix(
         )
 
 
-def parseSupertilesCSV(fileName: Path, tileDic: dict[str, Tile]) -> list[SuperTile]:
+def parseSupertilesCSV(
+    fileName: Path, tileDic: dict[str, Tile], *, origin: Origin = Origin.TOP_LEFT
+) -> list[SuperTile]:
     """Parse a CSV supertile configuration file and returns all SuperTile objects.
 
     Parameters
@@ -661,6 +730,9 @@ def parseSupertilesCSV(fileName: Path, tileDic: dict[str, Tile]) -> list[SuperTi
         The path to the CSV file.
     tileDic : dict[str, Tile]
         Dict of tiles.
+    origin : Origin
+        Which corner of the fabric is (0, 0), fixing the row order of the
+        supertile's `tileMap`. Defaults to the deprecated `Origin.TOP_LEFT`.
 
     Raises
     ------
@@ -771,6 +843,15 @@ def parseSupertilesCSV(fileName: Path, tileDic: dict[str, Tile]) -> list[SuperTi
                 master_set = True
             tileMap.append(row)
 
+        # The CSV lists a supertile's rows north-first. Bottom-left origin
+        # stores them the other way round, so row 0 is the south row. The
+        # MASTER row index was recorded against the authored order, so it moves
+        # with the row it names.
+        if origin is Origin.BOTTOM_LEFT:
+            tileMap.reverse()
+            if master_coords is not None:
+                master_coords = (master_coords[0], len(tileMap) - 1 - master_coords[1])
+
         withUserCLK = any(bel.withUserCLK for bel in bels)
         # tileDir is the supertile CSV file path, matching Tile.tileDir.
         super_tile_csv = fileName.absolute()
@@ -787,6 +868,7 @@ def parseSupertilesCSV(fileName: Path, tileDic: dict[str, Tile]) -> list[SuperTi
             ),
         )
         super_tile.master_tile_coords = master_coords
+        super_tile.origin = origin
 
         # The supertile switch matrix is taken from the MATRIX line (resolved
         # relative to the CSV). There is no auto-discovery: a supertile without a
@@ -816,6 +898,7 @@ def parse_tile_from_dir(
     config_bit_mode: ConfigBitMode,
     frame_bits_per_row: int,
     max_frames_per_col: int,
+    origin: Origin = Origin.TOP_LEFT,
 ) -> Tile | SuperTile:
     """Parse a single tile or supertile from its own directory.
 
@@ -839,6 +922,12 @@ def parse_tile_from_dir(
         The fabric's `FrameBitsPerRow`.
     max_frames_per_col : int
         The fabric's `MaxFramesPerCol`.
+    origin : Origin
+        Which corner of the fabric is (0, 0). There is no surrounding fabric to
+        read `TopLeftOrigin` from, so the caller must pass the parent fabric's
+        origin; a mismatch gives the tile's artifacts the opposite y axis and
+        row order from the fabric that instantiates it. Defaults to the
+        deprecated `Origin.TOP_LEFT`, matching an absent `TopLeftOrigin`.
 
     Raises
     ------
@@ -859,7 +948,7 @@ def parse_tile_from_dir(
         raise FileNotFoundError(f"Tile CSV {tile_csv} does not exist")
 
     if not is_supertile:
-        tiles, _ = parseTilesCSV(tile_csv)
+        tiles, _ = parseTilesCSV(tile_csv, origin=origin)
         for tile in tiles:
             if tile.name == tile_name:
                 tile.config_mem = _read_config_mem(
@@ -897,7 +986,7 @@ def parse_tile_from_dir(
     tile_dic: dict[str, Tile] = {}
     for subtile_name in subtile_names:
         subtile_csv = tile_dir / subtile_name / f"{subtile_name}.csv"
-        tiles, _ = parseTilesCSV(subtile_csv)
+        tiles, _ = parseTilesCSV(subtile_csv, origin=origin)
         for tile in tiles:
             tile.config_mem = _read_config_mem(
                 tile.config_mem,
@@ -907,7 +996,7 @@ def parse_tile_from_dir(
             )
         tile_dic.update({tile.name: tile for tile in tiles})
 
-    supertiles = parseSupertilesCSV(tile_csv, tile_dic)
+    supertiles = parseSupertilesCSV(tile_csv, tile_dic, origin=origin)
     for supertile in supertiles:
         if supertile.name == tile_name:
             supertile.config_mem = _read_config_mem(
