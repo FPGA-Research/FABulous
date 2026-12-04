@@ -1,14 +1,9 @@
 """Tests for DillProcessPoolExecutor worker-count resolution.
 
-A worker count of 0 (from either the explicit argument or the context setting)
-means "use the system default"; ProcessPoolExecutor only accepts None for that,
-so the executor must coerce 0 -> None rather than crash.
+A worker count of 0 from the argument or the context setting means "use the
+system default", which ProcessPoolExecutor only accepts as None.
 """
 
-# accessing the private _max_workers is the cleanest observable here
-# ruff: noqa: SLF001
-
-import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
 
 import pytest
@@ -17,53 +12,26 @@ from pytest_mock import MockerFixture
 from fabulous import processpool
 
 
-@pytest.fixture
-def default_worker_count() -> int:
-    """The worker count ProcessPoolExecutor picks when given None."""
-    executor = ProcessPoolExecutor(
-        max_workers=None, mp_context=multiprocessing.get_context("spawn")
-    )
+@pytest.mark.parametrize(
+    ("max_workers", "context_max_worker", "expected"),
+    [
+        pytest.param(0, 7, None, id="zero-arg-maps-to-default"),
+        pytest.param(None, 0, None, id="zero-context-maps-to-default"),
+        pytest.param(3, 7, 3, id="positive-arg-preserved"),
+        pytest.param(None, 5, 5, id="positive-context-preserved"),
+    ],
+)
+def test_worker_count_passed_to_process_pool(
+    mocker: MockerFixture,
+    max_workers: int | None,
+    context_max_worker: int,
+    expected: int | None,
+) -> None:
+    context = mocker.patch.object(processpool, "get_context").return_value
+    context.max_worker = context_max_worker
+    pool_init = mocker.spy(ProcessPoolExecutor, "__init__")
+    executor = processpool.DillProcessPoolExecutor(max_workers=max_workers)
     try:
-        return executor._max_workers  # ty: ignore[missing-attribute]
+        assert pool_init.call_args.kwargs["max_workers"] == expected
     finally:
         executor.shutdown()
-
-
-class TestDillProcessPoolWorkers:
-    """Worker-count resolution for DillProcessPoolExecutor."""
-
-    def test_zero_arg_maps_to_default(
-        self, mocker: MockerFixture, default_worker_count: int
-    ) -> None:
-        mocker.patch.object(processpool, "get_context")
-        executor = processpool.DillProcessPoolExecutor(max_workers=0)
-        try:
-            assert executor._max_workers == default_worker_count  # ty: ignore[missing-attribute]
-        finally:
-            executor.shutdown()
-
-    def test_zero_context_maps_to_default(
-        self, mocker: MockerFixture, default_worker_count: int
-    ) -> None:
-        mocker.patch.object(processpool, "get_context").return_value.max_worker = 0
-        executor = processpool.DillProcessPoolExecutor(max_workers=None)
-        try:
-            assert executor._max_workers == default_worker_count  # ty: ignore[missing-attribute]
-        finally:
-            executor.shutdown()
-
-    def test_positive_arg_preserved(self, mocker: MockerFixture) -> None:
-        mocker.patch.object(processpool, "get_context")
-        executor = processpool.DillProcessPoolExecutor(max_workers=3)
-        try:
-            assert executor._max_workers == 3  # ty: ignore[missing-attribute]
-        finally:
-            executor.shutdown()
-
-    def test_positive_context_preserved(self, mocker: MockerFixture) -> None:
-        mocker.patch.object(processpool, "get_context").return_value.max_worker = 5
-        executor = processpool.DillProcessPoolExecutor(max_workers=None)
-        try:
-            assert executor._max_workers == 5  # ty: ignore[missing-attribute]
-        finally:
-            executor.shutdown()

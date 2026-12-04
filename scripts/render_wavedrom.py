@@ -1,24 +1,19 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["wavedrom==2.0.3.post3"]
+# dependencies = ["wavedrom==2.0.3.post3", "loguru>=0.7.3"]
 # ///
-"""Render a WaveJSON timing diagram to an SVG.
+"""Render a WaveJSON timing diagram to an SVG to preview it without a docs build.
 
-The Sphinx build renders the WaveJSON sources under `docs/` on its own through
-`sphinxcontrib.wavedrom`, so nothing in the documentation depends on this script.
-It exists to preview a diagram without paying for a full docs build:
-
-    uv run scripts/render_wavedrom.py docs/source/user_guide/building_doc/figs/bitbang1.json /tmp/preview.svg
-
-The output path is explicit so a preview never lands in the source tree. Each
-source also pastes straight into https://wavedrom.com/editor.html.
+Usage: `uv run scripts/render_wavedrom.py <wavejson> <output.svg>`. The Sphinx
+build renders `docs/` WaveJSON through `sphinxcontrib.wavedrom` on its own.
 """
 
 import sys
 from pathlib import Path
 
 import wavedrom
+from loguru import logger
 
 
 def main(argv: list[str]) -> None:
@@ -39,7 +34,7 @@ def main(argv: list[str]) -> None:
 
     source, target = Path(argv[0]), Path(argv[1])
     target.write_text(wavedrom.render(source.read_text()).tostring() + "\n")
-    print(f"{source} -> {target}")
+    logger.info(f"{source} -> {target}")
 
 
 if __name__ == "__main__":
