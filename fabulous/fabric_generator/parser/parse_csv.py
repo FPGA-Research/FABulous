@@ -1114,12 +1114,34 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
                 )
             preserveListOrder = fields[1] == "TRUE"
 
+    # TopLeftOrigin fixes the sign of every y offset, so like PreserveListOrder
+    # it must be known before the first tile is parsed. Absent means TRUE, which
+    # is what every pre-3.0 fabric was authored against.
+    origin = Origin.TOP_LEFT
+    for line in parameters:
+        fields = [f.strip() for f in line.split(",") if f.strip()]
+        if fields and fields[0].startswith("TopLeftOrigin"):
+            if len(fields) < 2 or fields[1] not in ("TRUE", "FALSE"):
+                raise InvalidFabricParameter(
+                    "TopLeftOrigin requires a value of TRUE or FALSE"
+                )
+            origin = Origin.TOP_LEFT if fields[1] == "TRUE" else Origin.BOTTOM_LEFT
+    if origin is Origin.TOP_LEFT:
+        logger.warning(
+            f"Deprecation warning: {csv_file} uses the top-left coordinate origin. "
+            "FABulous 3.0 places the origin at the bottom left for every fabric "
+            "and drops this option. Set TopLeftOrigin,FALSE to migrate, then "
+            "update anything that names a tile by coordinate, such as X0Y0."
+        )
+
     # For backwards compatibility parse tiles in fabric config
-    new_tiles, new_common_wire_pair = parseTilesCSV(csv_file, preserveListOrder)
+    new_tiles, new_common_wire_pair = parseTilesCSV(
+        csv_file, preserveListOrder, origin=origin
+    )
     _add_unique_tiles(tileDic, new_tiles)
     common_wire_pair += new_common_wire_pair
 
-    new_supertiles = parseSupertilesCSV(csv_file, tileDic)
+    new_supertiles = parseSupertilesCSV(csv_file, tileDic, origin=origin)
     _add_unique_supertiles(super_tile_dic, new_supertiles)
 
     if new_tiles or new_supertiles:
@@ -1157,7 +1179,9 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
                 )
 
             tile_csv = filePath.joinpath(i[1])
-            new_tiles, new_common_wire_pair = parseTilesCSV(tile_csv, preserveListOrder)
+            new_tiles, new_common_wire_pair = parseTilesCSV(
+                tile_csv, preserveListOrder, origin=origin
+            )
             if not new_tiles:
                 raise InvalidFabricDefinition(
                     f"Tile CSV {tile_csv} defines no TILE…EndTILE block; add one or "
@@ -1167,7 +1191,8 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
             common_wire_pair += new_common_wire_pair
         elif i[0].startswith("Supertile"):
             _add_unique_supertiles(
-                super_tile_dic, parseSupertilesCSV(filePath.joinpath(i[1]), tileDic)
+                super_tile_dic,
+                parseSupertilesCSV(filePath.joinpath(i[1]), tileDic, origin=origin),
             )
         elif i[0].startswith("ConfigBitMode"):
             if i[1] == "frame_based":
@@ -1225,9 +1250,9 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
                     "Valid options are TRUE and FALSE."
                 )
             multiClkDomains = i[1] == "TRUE"
-        elif i[0].startswith("PreserveListOrder"):
-            # Consumed and validated by the pre-scan above (it must be known
-            # before any tile is parsed); accepted here so it is not rejected.
+        elif i[0].startswith(("PreserveListOrder", "TopLeftOrigin")):
+            # Consumed and validated by the pre-scans above (both must be known
+            # before any tile is parsed); accepted here so they are not rejected.
             pass
         else:
             raise InvalidFabricParameter(f"The following parameter is not valid: {i}")
@@ -1278,6 +1303,11 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
             unusedSuperTileDic[i] = super_tile_dic[i]
             del super_tile_dic[i]
 
+    # fabric.csv writes the grid north-first. Bottom-left origin stores it the
+    # other way round, so fabricTiles[0] is the south row (y=0).
+    if origin is Origin.BOTTOM_LEFT:
+        fabricTiles.reverse()
+
     height = len(fabricTiles)
     width = len(fabricTiles[0])
     ragged = [y for y, row in enumerate(fabricTiles) if len(row) != width]
@@ -1320,6 +1350,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
         disableUserCLK=disableUserCLK,
         userCLKSide=userCLKSide,
         multiClkDomains=multiClkDomains,
+        origin=origin,
         tileDic=tileDic,
         super_tile_dic=super_tile_dic,
         unusedTileDic=unusedTileDic,

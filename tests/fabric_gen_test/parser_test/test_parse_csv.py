@@ -1,6 +1,8 @@
 """Tests for parsing tile port lines from CSV fabric definitions."""
 
+import re
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -13,6 +15,7 @@ from fabulous.custom_exception import (
     InvalidTileDefinition,
 )
 from fabulous.fabric_definition.define import IO, ConfigBitMode, Direction, Origin, Side
+from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.parser.parse_csv import (
     parse_port_line,
@@ -511,3 +514,52 @@ class TestSupertileMasterRow:
 
         mx, my = supertile.get_master_tile_coords()
         assert supertile.tile_at(mx, my).name == "DSP_bot"
+
+
+class TestTopLeftOrigin:
+    """`TopLeftOrigin` in fabric.csv selects the coordinate origin."""
+
+    TEMPLATE_LINE = re.compile(r"^TopLeftOrigin,.*\n", re.MULTILINE)
+
+    @classmethod
+    def _parse_with(cls, project: Path, line: str) -> Fabric:
+        init_context(project)
+        csv = project / "fabric.csv"
+        text, count = cls.TEMPLATE_LINE.subn(line, csv.read_text())
+        assert count == 1, "the project template must set TopLeftOrigin"
+        csv.write_text(text)
+        return parseFabricCSV(csv)
+
+    @pytest.mark.parametrize(
+        ("line", "origin"),
+        [
+            ("TopLeftOrigin,FALSE\n", Origin.BOTTOM_LEFT),
+            ("TopLeftOrigin,TRUE\n", Origin.TOP_LEFT),
+            ("", Origin.TOP_LEFT),
+        ],
+        ids=["false", "true", "absent"],
+    )
+    def test_value_selects_origin(
+        self, project: Path, line: str, origin: Origin
+    ) -> None:
+        assert self._parse_with(project, line).origin is origin
+
+    def test_bottom_left_stores_the_south_row_first(
+        self, project_factory: Callable[..., Path]
+    ) -> None:
+        """The same fabric.csv yields the same rows, stored the other way up."""
+
+        def row_names(fabric: Fabric, y: int) -> list[str | None]:
+            return [None if t is None else t.name for t in fabric.tile[y]]
+
+        top_left = self._parse_with(project_factory(name="tl"), "")
+        bottom_left = self._parse_with(
+            project_factory(name="bl"), "TopLeftOrigin,FALSE\n"
+        )
+
+        assert row_names(bottom_left, 0) == row_names(top_left, -1)
+        assert row_names(bottom_left, -1) == row_names(top_left, 0)
+
+    def test_invalid_value_raises(self, project: Path) -> None:
+        with pytest.raises(InvalidFabricParameter, match="TopLeftOrigin"):
+            self._parse_with(project, "TopLeftOrigin,MAYBE\n")
