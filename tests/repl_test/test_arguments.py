@@ -1449,6 +1449,55 @@ def test_clone_git_repo_checks_origin(
     assert target.exists()
 
 
+@pytest.mark.parametrize("failing", ["pull", "clone"])
+def test_clone_git_repo_git_failure_raises(
+    tmp_path: Path, mocker: MockerFixture, failing: str
+) -> None:
+    """A failed pull or clone raises, and a failed pull keeps the checkout."""
+    url = "https://github.com/FPGA-Research/FABulator.git"
+    target = tmp_path / "FABulator"
+    if failing == "pull":
+        run(["git", "init", "-q", str(target)], check=True)
+        run(["git", "remote", "add", "origin", url], cwd=target, check=True)
+        (target / "keep.txt").write_text("local work")
+    real_run = run
+    mocker.patch(
+        "fabulous.fabulous_repl.helper.subprocess.run",
+        side_effect=lambda cmd, **kw: (
+            real_run(["false"], **kw) if cmd[1] == failing else real_run(cmd, **kw)
+        ),
+    )
+
+    with pytest.raises(RuntimeError, match=f"git {failing}"):
+        clone_git_repo(url, target)
+
+    if failing == "pull":
+        assert (target / "keep.txt").read_text() == "local work"
+
+
+def test_install_fabulator_clone_failure(
+    monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, tmp_path: Path
+) -> None:
+    """A failed clone stops the install before Maven runs or settings change."""
+    mocker.patch(
+        "fabulous.fabulous_repl.helper.clone_git_repo",
+        side_effect=RuntimeError("git clone failed"),
+    )
+    mocker.patch("fabulous.fabulous_repl.helper.shutil.which", return_value="mvn")
+    set_env = mocker.patch("fabulous.fabulous_repl.helper.add_var_to_global_env")
+    mvn = mocker.patch("fabulous.fabulous_repl.helper.subprocess.run")
+    monkeypatch.setattr(
+        sys, "argv", ["FABulous", "install", "fabulator", str(tmp_path)]
+    )
+
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+
+    assert exc_info.value.code != 0
+    assert not mvn.called
+    assert not set_env.called
+
+
 def test_install_nix_skip(
     monkeypatch: pytest.MonkeyPatch,
     mocker: MockerFixture,
