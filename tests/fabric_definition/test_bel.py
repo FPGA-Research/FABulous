@@ -6,6 +6,8 @@ import pytest
 
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.define import IO
+from fabulous.fabric_generator.parser.parse_hdl import parseBelFile
+from fabulous.fabulous_settings import init_context
 
 
 def make_bel(
@@ -106,3 +108,72 @@ def test_identically_built_bels_are_equal() -> None:
     internal = [("LA_I0", IO.INPUT), ("LA_O", IO.OUTPUT)]
 
     assert make_bel(internal) == make_bel(internal)
+
+
+@pytest.mark.parametrize(
+    ("internal", "external", "is_io"),
+    [
+        pytest.param(
+            [("LA_O0", IO.OUTPUT)], [("LA_I0", IO.INPUT)], True, id="input-pad"
+        ),
+        pytest.param(
+            [("LA_I0", IO.INPUT)], [("LA_O0", IO.OUTPUT)], True, id="output-pad"
+        ),
+        pytest.param([], [("LA_C_bit0", IO.OUTPUT)], False, id="external-only"),
+        pytest.param(
+            [("LA_I0", IO.INPUT), ("LA_O", IO.OUTPUT)], [], False, id="routing-only"
+        ),
+    ],
+)
+def test_io_bel_has_external_and_routing_ports(
+    internal: list[tuple[str, IO]],
+    external: list[tuple[str, IO]],
+    is_io: bool,
+) -> None:
+    """A BEL is an I/O BEL when it links the routing to top-level ports."""
+    bel = make_bel(internal, external=external, user_clk=True)
+
+    assert bel.is_io is is_io
+
+
+@pytest.mark.parametrize(
+    ("bel_file", "external_ports", "is_io"),
+    [
+        pytest.param(
+            "W_IO/IO_1_bidirectional_frame_config_pass.v",
+            {"I_top", "T_top", "O_top"},
+            True,
+            id="bidirectional-pad",
+        ),
+        pytest.param(
+            "RAM_IO/InPass4_frame_config_mux.v",
+            {"I0", "I1", "I2", "I3"},
+            True,
+            id="input-pads",
+        ),
+        pytest.param(
+            "W_IO/Config_access.v",
+            {"C_bit0", "C_bit1", "C_bit2", "C_bit3"},
+            False,
+            id="config-access",
+        ),
+        pytest.param(
+            "LUT4AB/LUT4c_frame_config_dffesr.v", set(), False, id="shared-clock"
+        ),
+    ],
+)
+def test_parsed_external_attribute_sets_belport_external(
+    project: Path, bel_file: str, external_ports: set[str], is_io: bool
+) -> None:
+    """`(* FABulous, EXTERNAL *)` without `SHARED_PORT` sets `BelPort.external`."""
+    init_context(project)
+    bel = parseBelFile(project / "Tile" / bel_file, "A_")
+    ports = [
+        *bel.input_ports,
+        *bel.output_ports,
+        *bel.external_input_ports,
+        *bel.external_output_ports,
+    ]
+
+    assert {p.name.removeprefix("A_") for p in ports if p.external} == external_ports
+    assert bel.is_io is is_io

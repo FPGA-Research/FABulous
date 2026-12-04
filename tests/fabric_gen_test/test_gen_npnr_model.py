@@ -6,6 +6,9 @@ import pytest
 from pytest_mock import MockerFixture
 
 from fabulous.fabric_cad.gen_npnr_model import (
+    IO_CLK_TO_OUT,
+    IO_HOLD,
+    IO_SETUP,
     PLACEMENT_ESTIMATE_TEXT,
     belLines,
     generate_nextpnr_model,
@@ -130,6 +133,38 @@ def test_generate_nextpnr_model_returns_bel_v3_with_timing(lut_fabric: Fabric) -
         assert keyword not in belv2
 
 
+def make_pin_bel(internal: list[tuple[str, IO]], external: list[tuple[str, IO]]) -> Bel:
+    """Build a clocked BEL called `MyPads` with prefix `A_`.
+
+    Parameters
+    ----------
+    internal : list[tuple[str, IO]]
+        Ports connected to the switch matrix, as `(prefixed name, direction)`.
+    external : list[tuple[str, IO]]
+        `EXTERNAL` ports, as `(prefixed name, direction)`.
+
+    Returns
+    -------
+    Bel
+        The BEL.
+    """
+    return Bel(
+        src=Path("MyPads.v"),
+        prefix="A_",
+        module_name="MyPads",
+        internal=internal,
+        external=external,
+        configPort=[],
+        sharedPort=[("UserCLK", IO.INPUT)],
+        configBit=0,
+        belMap={},
+        userCLK=True,
+        ports_vectors={},
+        carry={},
+        localShared={},
+    )
+
+
 def test_belLines_unknown_type_emits_no_timing_arcs() -> None:
     """BEL types that nextpnr does not time produce no timing arcs in bel.v3."""
     bel = Bel.__new__(Bel)
@@ -143,13 +178,70 @@ def test_belLines_unknown_type_emits_no_timing_arcs() -> None:
         BelPort("O", IO.OUTPUT, 1, prefix="A_"),
         BelPort("Q", IO.OUTPUT, 1, prefix="A_"),
     ]
+    bel.external_input_ports = [
+        BelPort("O_top", IO.INPUT, 1, prefix="A_", external=True)
+    ]
+    bel.external_output_ports = [
+        BelPort("I_top", IO.OUTPUT, 1, prefix="A_", external=True),
+        BelPort("T_top", IO.OUTPUT, 1, prefix="A_", external=True),
+    ]
     bel.belFeatureMap = {}
     bel.withUserCLK = False
 
-    _, _, v3_lines, _ = belLines(bel, "A", 0, 0)
+    _, _, v3_lines, constraints = belLines(bel, "A", 0, 0)
 
     for keyword in ("Delay,", "SetupHold,", "ClkToOut,", "Clock,"):
         assert not any(line.startswith(keyword) for line in v3_lines)
+    assert constraints == ["set_io Tile_X0Y0_A Tile_X0Y0.A"]
+
+
+@pytest.mark.parametrize(
+    ("internal", "external", "arcs"),
+    [
+        (
+            [("A_O0", IO.OUTPUT), ("A_O1", IO.OUTPUT)],
+            [("A_I0", IO.INPUT), ("A_I1", IO.INPUT)],
+            [f"ClkToOut,O0,CLK,{IO_CLK_TO_OUT}", f"ClkToOut,O1,CLK,{IO_CLK_TO_OUT}"],
+        ),
+        (
+            [("A_I0", IO.INPUT)],
+            [("A_O0", IO.OUTPUT)],
+            [f"SetupHold,I0,CLK,{IO_SETUP},{IO_HOLD}"],
+        ),
+        (
+            [("A_I0", IO.INPUT), ("A_O0", IO.OUTPUT)],
+            [("A_PAD_I", IO.INPUT), ("A_PAD_O", IO.OUTPUT)],
+            [
+                f"SetupHold,I0,CLK,{IO_SETUP},{IO_HOLD}",
+                f"ClkToOut,O0,CLK,{IO_CLK_TO_OUT}",
+            ],
+        ),
+    ],
+)
+def test_io_bel_timing_follows_its_external_ports(
+    internal: list[tuple[str, IO]],
+    external: list[tuple[str, IO]],
+    arcs: list[str],
+) -> None:
+    """An I/O BEL of any name is timed and constrained by its external ports."""
+    bel = make_pin_bel(internal, external)
+
+    _, _, v3_lines, constraints = belLines(bel, "A", 0, 0)
+
+    assert [
+        line for line in v3_lines if line.startswith(("SetupHold,", "ClkToOut,"))
+    ] == arcs
+    assert constraints == ["set_io Tile_X0Y0_A Tile_X0Y0.A"]
+
+
+def test_bel_without_external_ports_is_not_constrained(lut_fabric: Fabric) -> None:
+    """Only I/O BELs get a `set_io` line."""
+    tile = lut_fabric.tile[0][0]
+    assert tile is not None
+
+    *_, constraints = belLines(tile.bels[0], "A", 0, 0)
+
+    assert constraints == []
 
 
 def test_placement_estimate_text_has_tunables_and_type_blocks() -> None:
