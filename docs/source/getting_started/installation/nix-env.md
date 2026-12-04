@@ -33,7 +33,7 @@ This command will:
 2. Deactivate any active virtual environment or conda environment that could conflict
 3. Set up the Nix development shell with all EDA tools (Yosys, NextPNR, OpenROAD, GHDL, etc.)
 4. Verify that the tools are correctly sourced from the Nix store
-5. Drop you into your preferred shell (auto-detected from `$SHELL`)
+5. Drop you into your preferred shell (auto-detected from `$SHELL`, where `sh` and `dash` start bash)
 
 On first start this will take a bit of time as Nix downloads and builds the required packages. Subsequent starts will be much faster thanks to the Nix binary cache.
 

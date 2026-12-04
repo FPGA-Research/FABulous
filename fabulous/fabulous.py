@@ -586,9 +586,13 @@ def nix_env_cmd(
     # Detect shell (precedence: CLI option > FAB_NIX_SHELL setting > $SHELL)
     if shell is None:
         configured_shell = get_context().nix_shell
-        selected_shell = (
-            configured_shell or Path(os.environ.get("SHELL", "/bin/bash")).name
-        )
+        if configured_shell is not None:
+            selected_shell = configured_shell
+        else:
+            login_shell = Path(os.environ.get("SHELL", "/bin/bash")).name
+            # Debian's `useradd` defaults accounts to /bin/sh, so a plain POSIX
+            # login shell is usually unchosen and bash is the nearest supported.
+            selected_shell = "bash" if login_shell in ("sh", "dash") else login_shell
         if selected_shell not in NixShell:
             raise ValueError(
                 f"Shell '{selected_shell}' is not supported by the nix environment. "

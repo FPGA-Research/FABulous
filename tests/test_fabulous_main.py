@@ -103,6 +103,8 @@ def test_flake_dir_auto_discovery(
         pytest.param("/bin/zsh", None, "zsh", id="auto-zsh"),
         pytest.param("/bin/tcsh", None, "tcsh", id="auto-tcsh"),
         pytest.param("/bin/csh", None, "csh", id="auto-csh"),
+        pytest.param("/bin/sh", None, "bash", id="auto-sh"),
+        pytest.param("/usr/bin/dash", None, "bash", id="auto-dash"),
         pytest.param("/bin/zsh", "bash", "bash", id="override-bash"),
         pytest.param("/bin/bash", "fish", "fish", id="override-fish"),
         pytest.param("/bin/bash", "zsh", "zsh", id="override-zsh"),
@@ -154,6 +156,7 @@ def test_nix_env_shell_and_execvp(
     [
         pytest.param("/usr/bin/ksh", None, id="auto-unsupported"),
         pytest.param("/bin/bash", "ksh", id="setting-unsupported"),
+        pytest.param("/bin/bash", "sh", id="setting-sh"),
     ],
 )
 def test_nix_env_unsupported_shell_fails(
