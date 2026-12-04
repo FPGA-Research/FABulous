@@ -22,6 +22,7 @@ from fabulous.fabric_definition.define import (
     MAX_FRAMES_PER_COL,
     ConfigBitMode,
     MultiplexerStyle,
+    Origin,
     Side,
 )
 from fabulous.fabric_definition.supertile import SuperTile
@@ -42,6 +43,9 @@ from fabulous.fabric_generator.gds_generator.helper import (
 )
 from fabulous.fabric_generator.gds_generator.registry import register_flow
 from fabulous.fabric_generator.gds_generator.steps.tile_area_opt import OptMode
+from fabulous.fabric_generator.gds_generator.steps.tile_IO_placement import (
+    FABULOUS_ORIGIN_VAR,
+)
 from fabulous.fabric_generator.gen_fabric.gen_configmem import (
     generate_tile_config_mem,
 )
@@ -100,6 +104,7 @@ class FABulousTile(SequentialFlow):
             "switch matrix. Must match the parent fabric.",
             default=MultiplexerStyle.CUSTOM,
         ),
+        FABULOUS_ORIGIN_VAR,
     ]
 
     gating_config_vars = FABulousTileVerilogMacroFlow.gating_config_vars
@@ -131,6 +136,15 @@ class FABulousTile(SequentialFlow):
         tile_name = self.config.get("DESIGN_NAME") or tile_dir.name
         is_supertile = bool(self.config.get("FABULOUS_SUPERTILE", False))
 
+        origin = Origin(self.config["FABULOUS_ORIGIN"])
+        if origin is Origin.TOP_LEFT:
+            logger.warning(
+                "Deprecation warning: FABULOUS_ORIGIN is TOP_LEFT. FABulous 3.0 "
+                "places the origin at the bottom left for every fabric and drops "
+                "this option. Set FABULOUS_ORIGIN to BOTTOM_LEFT once the parent "
+                "fabric sets TopLeftOrigin,FALSE."
+            )
+
         # A chain tile must not read a stale mapping left by a frame-based run.
         config_bit_mode = ConfigBitMode(self.config["FABULOUS_CONFIG_BIT_MODE"])
         try:
@@ -141,6 +155,7 @@ class FABulousTile(SequentialFlow):
                 config_bit_mode=config_bit_mode,
                 frame_bits_per_row=FRAME_BITS_PER_ROW,
                 max_frames_per_col=MAX_FRAMES_PER_COL,
+                origin=origin,
             )
         except (
             FileNotFoundError,

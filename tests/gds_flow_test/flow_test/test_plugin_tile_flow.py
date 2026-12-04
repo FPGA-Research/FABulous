@@ -17,7 +17,11 @@ from librelane.flows.flow import Flow, FlowException
 from librelane.state import State
 from pytest_mock import MockerFixture
 
-from fabulous.fabric_definition.define import ConfigBitMode, MultiplexerStyle
+from fabulous.fabric_definition.define import (
+    ConfigBitMode,
+    MultiplexerStyle,
+    Origin,
+)
 from fabulous.fabric_generator.gds_generator.flows import plugin_tile_flow
 from fabulous.fabric_generator.gds_generator.flows.plugin_tile_flow import (
     FABulousTile,
@@ -248,6 +252,7 @@ class TestFABulousTileRunAdapter:
         (tile_dir.parent / "shared.v").write_text("", encoding="utf-8")
         return {"project": project, "tile_dir": tile_dir}
 
+    @pytest.mark.parametrize("origin", list(Origin), ids=lambda o: o.value)
     @pytest.mark.parametrize("pin_source", ["generated", "tile_dir", "user"])
     def test_run_populates_config_and_delegates(
         self,
@@ -255,6 +260,7 @@ class TestFABulousTileRunAdapter:
         tmp_path: Path,
         project_tree: dict[str, Path],
         pin_source: str,
+        origin: Origin,
     ) -> None:
         from decimal import Decimal
 
@@ -300,6 +306,7 @@ class TestFABulousTileRunAdapter:
             "DESIGN_NAME": "LUT4AB",
             "FABULOUS_TILE_DIR": [str(tile_dir)],
             "DESIGN_DIR": str(tile_dir),
+            "FABULOUS_ORIGIN": origin,
         }
         expected_pin_yaml = tmp_path / "run" / "io_pin_order.yaml"
         if pin_source == "tile_dir":
@@ -339,6 +346,7 @@ class TestFABulousTileRunAdapter:
             config_bit_mode=ConfigBitMode.FRAME_BASED,
             frame_bits_per_row=32,
             max_frames_per_col=20,
+            origin=origin,
         )
         emit_verilog.assert_called_once()
         # Only without an existing pin file is one generated, below run_dir.
@@ -389,11 +397,13 @@ class TestFABulousTileRunAdapter:
         with pytest.raises(FlowException, match="is not a directory"):
             flow.run(initial_state=mocker.MagicMock())
 
+    @pytest.mark.parametrize("origin", list(Origin), ids=lambda o: o.value)
     def test_run_uses_get_super_tile_when_supertile_flag_set(
         self,
         mocker: MockerFixture,
         tmp_path: Path,
         project_tree: dict[str, Path],
+        origin: Origin,
     ) -> None:
         from decimal import Decimal
 
@@ -442,6 +452,7 @@ class TestFABulousTileRunAdapter:
                 "FABULOUS_TILE_DIR": [str(tile_dir)],
                 "FABULOUS_SUPERTILE": True,
                 "DESIGN_DIR": str(tile_dir),
+                "FABULOUS_ORIGIN": origin,
             },
             design_dir=str(tile_dir),
             pdk="sky130A",
@@ -459,6 +470,7 @@ class TestFABulousTileRunAdapter:
             config_bit_mode=ConfigBitMode.FRAME_BASED,
             frame_bits_per_row=32,
             max_frames_per_col=20,
+            origin=origin,
         )
         # Supertile logical dimensions must be taken from the tile itself.
         assert flow.config["FABULOUS_TILE_LOGICAL_WIDTH"] == 4
