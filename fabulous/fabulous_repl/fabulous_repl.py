@@ -35,10 +35,8 @@ try:
 except ModuleNotFoundError as e:
     raise ModuleNotFoundError(
         f"FABulous needs a Python with tkinter, and {sys.executable} has none. "
-        "Reinstall FABulous on a uv-managed Python with "
-        "`uv tool install --reinstall --managed-python --with-executables-from "
-        "go-task-bin,fabulous-bit-gen fabulous-fpga`, or "
-        "install your distribution's tkinter package (e.g. `python3-tk`)."
+        "Install your distribution's tkinter package (e.g. `python3-tk`), or "
+        "reinstall FABulous on a Python that includes it."
     ) from e
 
 from cmd2 import (

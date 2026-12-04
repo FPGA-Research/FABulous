@@ -109,7 +109,7 @@ def test_documented_uv_tool_install_puts_bundled_binaries_on_path(
     assert "+pypi" in run(["task", "--version"], fresh_home).stdout
 
 
-def test_python_without_tkinter_names_the_fix(
+def test_python_without_tkinter_fails_with_a_clear_error(
     uv: str, wheel: Path, fresh_home: dict[str, str]
 ) -> None:
     python = run([uv, "python", "find", "--no-managed-python", ">=3.12"], fresh_home)
@@ -126,4 +126,4 @@ def test_python_without_tkinter_names_the_fix(
     version = run(["FABulous", "--version"], fresh_home)
 
     assert version.returncode != 0
-    assert "--managed-python" in version.stderr
+    assert "FABulous needs a Python with tkinter" in version.stderr

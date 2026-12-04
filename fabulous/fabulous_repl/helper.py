@@ -257,9 +257,8 @@ def _resolve_task_binary() -> Path:
     if on_path is None:
         raise EnvironmentNotSet(
             "The 'task' command (go-task) was found neither in the Python "
-            f"environment ({script_dir}) nor on PATH. It ships with FABulous; "
-            "reinstall with 'uv tool install --reinstall --managed-python "
-            "--with-executables-from go-task-bin,fabulous-bit-gen fabulous-fpga'."
+            f"environment ({script_dir}) nor on PATH. It ships with FABulous "
+            "through the go-task-bin dependency, so reinstall FABulous."
         )
     return Path(on_path)
 
