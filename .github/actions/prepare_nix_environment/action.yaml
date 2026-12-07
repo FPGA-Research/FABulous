@@ -26,7 +26,7 @@ runs:
     # and no sudo, so the install, disk cleanup and store cache steps are hosted-only.
     - name: Install Nix
       if: ${{ runner.environment == 'github-hosted' }}
-      uses: nixbuild/nix-quick-install-action@v35
+      uses: nixbuild/nix-quick-install-action@v36
       with:
         nix_version: ${{ inputs.nix_version }}
         nix_conf: |
