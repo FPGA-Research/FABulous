@@ -42,7 +42,7 @@ repos:
   # Whole-project type checking. `uv check` takes no paths and no ty flags, so
   # scope and rule selection live in `[tool.ty]` in pyproject.toml.
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v1.0.0
+    rev: v1.1.0
     hooks:
       - id: ty
 
