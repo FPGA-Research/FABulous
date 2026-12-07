@@ -118,7 +118,7 @@ def genTileSwitchMatrix(
     connections = tile.switch_matrix.connections
     for port_name in connections:
         if not connections[port_name]:
-            hint = _unconnected_port_diagnostic(tile.portsInfo, port_name)
+            hint = _unconnected_port_diagnostic(tile.ports_info, port_name)
             raise ValueError(f"{port_name} not connected to anything!{hint}")
     noConfigBits = tile.switch_matrix.no_config_bits
 
@@ -136,7 +136,7 @@ def genTileSwitchMatrix(
     writer.addPortStart(indentLevel=1)
 
     # normal wire input (excludes JUMP and SJUMP which are handled separately)
-    for i in tile.portsInfo:
+    for i in tile.ports_info:
         if i.wire_direction not in (Direction.JUMP, Direction.SJUMP) and i.is_input:
             for p in i.expand_port_info_by_name():
                 writer.addPortScalar(p, IO.INPUT, indentLevel=2)
@@ -147,13 +147,13 @@ def genTileSwitchMatrix(
             writer.addPortScalar(p.name, IO.INPUT, indentLevel=2)
 
     # jump wire input
-    for i in tile.portsInfo:
+    for i in tile.ports_info:
         if i.wire_direction == Direction.JUMP and i.is_input:
             for p in i.expand_port_info_by_name():
                 writer.addPortScalar(p, IO.INPUT, indentLevel=2)
 
     # normal wire output (excludes JUMP and SJUMP which are handled separately)
-    for i in tile.portsInfo:
+    for i in tile.ports_info:
         if i.wire_direction not in (Direction.JUMP, Direction.SJUMP) and i.is_output:
             for p in i.expand_port_info_by_name():
                 writer.addPortScalar(p, IO.OUTPUT, indentLevel=2)
@@ -164,19 +164,19 @@ def genTileSwitchMatrix(
             writer.addPortScalar(p.name, IO.OUTPUT, indentLevel=2)
 
     # jump wire output
-    for i in tile.portsInfo:
+    for i in tile.ports_info:
         if i.wire_direction == Direction.JUMP and i.is_output:
             for p in i.expand_port_info_by_name():
                 writer.addPortScalar(p, IO.OUTPUT, indentLevel=2)
 
     # sjump wire output - SM drives OUTPUT signals exiting to supertile SM
-    for i in tile.portsInfo:
+    for i in tile.ports_info:
         if i.wire_direction == Direction.SJUMP and i.is_output:
             for p in i.expand_port_info_by_name():
                 writer.addPortScalar(p, IO.OUTPUT, indentLevel=2)
 
     # sjump wire input - SM receives INPUT signals arriving from supertile SM
-    for i in tile.portsInfo:
+    for i in tile.ports_info:
         if i.wire_direction == Direction.SJUMP and i.is_input:
             for p in i.expand_port_info_by_name():
                 writer.addPortScalar(p, IO.INPUT, indentLevel=2)
@@ -352,7 +352,7 @@ def _gen_switch_matrix_body(
                 # synthesises to standard cells. The writer emits the indexing
                 # in language-correct syntax for Verilog and VHDL.
                 select_width = paddedMuxSize.bit_length() - 1
-                writer.addMuxAssign(
+                writer.add_mux_assign(
                     portName,
                     f"{portName}_input",
                     "ConfigBits",

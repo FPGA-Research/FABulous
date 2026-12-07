@@ -224,7 +224,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.addLogicStart()
 
     if isinstance(writer, VerilogCodeGenerator):
-        writer.addPreprocIfNotDef("EMULATION")
+        writer.add_preproc_if_not_def("EMULATION")
 
     # the config module
     writer.addNewLine()

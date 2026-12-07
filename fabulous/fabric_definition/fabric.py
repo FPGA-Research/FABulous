@@ -290,7 +290,7 @@ class Fabric:
             for tile in row:
                 if tile is None:
                     continue
-                for port in tile.portsInfo:
+                for port in tile.ports_info:
                     self.common_wire_pair.append(
                         (port.source_name, port.destination_name)
                     )
@@ -314,13 +314,13 @@ class Fabric:
             *(t for row in self.tile for t in row if t is not None),
             *(t for st in self.super_tile_dic.values() for t in st.tiles),
         ]:
-            tile.portsInfo = sorted(tile.portsInfo, key=channel_key)
+            tile.ports_info = sorted(tile.ports_info, key=channel_key)
 
         for y, row in enumerate(self.tile):
             for x, tile in enumerate(row):
                 if tile is None:
                     continue
-                for port in tile.portsInfo:
+                for port in tile.ports_info:
                     if (
                         abs(port.x_offset) <= 1
                         and abs(port.y_offset) <= 1

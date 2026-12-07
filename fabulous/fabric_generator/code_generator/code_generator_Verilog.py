@@ -35,23 +35,23 @@ class VerilogCodeGenerator(CodeGenerator):
         self,
         name: str,
         package: str = "",  # noqa: ARG002
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add the Verilog module header.
 
         Args:
             name: Module name
             package: Package parameter (unused in Verilog)
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
-        self._add(f"module {name}", indentLevel)
+        self._add(f"module {name}", indent_level)
 
-    def addHeaderEnd(self, name: str, indentLevel: int = 0) -> None:
+    def addHeaderEnd(self, name: str, indent_level: int = 0) -> None:
         """Add the module end statement (no-op for Verilog).
 
         Args:
             name: Module name (unused)
-            indentLevel: The indentation level (unused)
+            indent_level: The indentation level (unused)
         """
 
     def addParameterStart(self, indentLevel: int = 0) -> None:
@@ -172,31 +172,31 @@ class VerilogCodeGenerator(CodeGenerator):
             f"{attribute}{ioString} {regString} [{msbIndex}:0] {name},", indentLevel
         )
 
-    def addDesignDescriptionStart(self, name: str, indentLevel: int = 0) -> None:
+    def addDesignDescriptionStart(self, name: str, indent_level: int = 0) -> None:
         """Start the design description (no-op for Verilog).
 
         Args:
             name: Module name (unused)
-            indentLevel: The indentation level (unused)
+            indent_level: The indentation level (unused)
         """
 
-    def addDesignDescriptionEnd(self, indentLevel: int = 0) -> None:
+    def addDesignDescriptionEnd(self, indent_level: int = 0) -> None:
         """End the design description with endmodule.
 
         Args:
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
-        self._add("endmodule", indentLevel)
+        self._add("endmodule", indent_level)
 
-    def addConstant(self, name: str, value: str, indentLevel: int = 0) -> None:
+    def addConstant(self, name: str, value: str, indent_level: int = 0) -> None:
         """Add a parameter/constant declaration.
 
         Args:
             name: Constant name
             value: Constant value
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
-        self._add(f"parameter {name} = {value};", indentLevel)
+        self._add(f"parameter {name} = {value};", indent_level)
 
     def addConnectionScalar(
         self, name: str, reg: bool = False, indentLevel: int = 0
@@ -217,7 +217,7 @@ class VerilogCodeGenerator(CodeGenerator):
         self,
         name: str,
         startIndex: str | int,
-        endIndex: str | int = 0,
+        end_index: str | int = 0,
         reg: bool = False,
         indentLevel: int = 0,
     ) -> None:
@@ -226,25 +226,25 @@ class VerilogCodeGenerator(CodeGenerator):
         Args:
             name: Signal name
             startIndex: Start index (MSB)
-            endIndex: End index (LSB)
+            end_index: End index (LSB)
             reg: Whether to declare as `reg` type
             indentLevel: The indentation level
         """
         con_type = "reg" if reg else "wire"
-        self._add(f"{con_type}[{startIndex}:{endIndex}] {name};", indentLevel)
+        self._add(f"{con_type}[{startIndex}:{end_index}] {name};", indentLevel)
 
-    def addLogicStart(self, indentLevel: int = 0) -> None:
+    def addLogicStart(self, indent_level: int = 0) -> None:
         """Start the logic section (no-op for Verilog).
 
         Args:
-            indentLevel: The indentation level (unused)
+            indent_level: The indentation level (unused)
         """
 
-    def addLogicEnd(self, indentLevel: int = 0) -> None:
+    def add_logic_end(self, indent_level: int = 0) -> None:
         """End the logic section (no-op for Verilog).
 
         Args:
-            indentLevel: The indentation level (unused)
+            indent_level: The indentation level (unused)
         """
 
     def addInstantiation(
@@ -379,7 +379,7 @@ end
         left: str,
         right: str | list[str],
         delay: int = 0,  # noqa: ARG002
-        indentLevel: int = 0,
+        indent_level: int = 0,
         inverted: bool = False,
     ) -> None:
         """Add a continuous assignment statement.
@@ -393,7 +393,7 @@ end
         """
         inv = "~" if inverted else ""
         if isinstance(right, list):
-            self._add(f"assign {left} = {inv}{{{','.join(right)}}};", indentLevel)
+            self._add(f"assign {left} = {inv}{{{','.join(right)}}};", indent_level)
         else:
             self._add(f"assign {left} = {inv}{right};")
 
@@ -403,7 +403,7 @@ end
         right: str,
         widthL: int | str,
         widthR: int | str,
-        indentLevel: int = 0,
+        indent_level: int = 0,
         inverted: bool = False,
     ) -> None:
         """Add a vector slice assignment.
@@ -417,9 +417,9 @@ end
             inverted: Whether to invert the right-hand side
         """
         inv = "~" if inverted else ""
-        self._add(f"assign {left} = {inv}{right}[{widthL}:{widthR}];", indentLevel)
+        self._add(f"assign {left} = {inv}{right}[{widthL}:{widthR}];", indent_level)
 
-    def addMuxAssign(
+    def add_mux_assign(
         self,
         output: str,
         inputVector: str,
@@ -427,7 +427,7 @@ end
         selectLow: int,
         selectWidth: int,
         delay: int = 0,
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Assign a behavioral mux output using a Verilog vector index.
 
@@ -438,14 +438,14 @@ end
             selectLow: Index of the lowest select bit
             selectWidth: Number of select bits
             delay: Assignment delay
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
         if selectWidth == 1:
             index = f"{selectVector}[{selectLow}]"
         else:
             index = f"{selectVector}[{selectLow + selectWidth - 1}:{selectLow}]"
         delayStr = f"#{delay} " if delay else ""
-        self._add(f"assign {delayStr}{output} = {inputVector}[{index}];", indentLevel)
+        self._add(f"assign {delayStr}{output} = {inputVector}[{index}];", indent_level)
 
     def addPreprocIfDef(self, macro: str, indentLevel: int = 0) -> None:
         """Add an `ifdef` preprocessor directive.
@@ -456,7 +456,7 @@ end
         """
         self._add(f"`ifdef {macro}", indentLevel)
 
-    def addPreprocIfNotDef(self, macro: str, indentLevel: int = 0) -> None:
+    def add_preproc_if_not_def(self, macro: str, indentLevel: int = 0) -> None:
         """Add an `ifndef` preprocessor directive.
 
         Args:
@@ -465,7 +465,7 @@ end
         """
         self._add(f"`ifndef {macro}", indentLevel)
 
-    def addPreprocElse(self, indentLevel: int = 0) -> None:
+    def add_preproc_else(self, indentLevel: int = 0) -> None:
         """Add an `else` preprocessor directive.
 
         Args:
@@ -481,7 +481,7 @@ end
         """
         self._add("`endif", indentLevel)
 
-    def addBelMapAttribute(
+    def add_bel_map_attribute(
         self, configBitValues: list[tuple[str, int]], indentLevel: int = 0
     ) -> None:
         """Add the BEL mapping attribute as a Verilog attribute.

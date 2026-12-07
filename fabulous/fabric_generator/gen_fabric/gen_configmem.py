@@ -111,7 +111,7 @@ def generate_config_mem(
         for crosspoint, bit in memory.bit_at.items():
             index = crosspoint.frame * memory.frame_bits_per_row + crosspoint.data_bit
             writer.addAssignScalar(f"ConfigBits[{bit}]", f"Emulate_Bitstream[{index}]")
-        writer.addPreprocElse()
+        writer.add_preproc_else()
     writer.addNewLine()
     writer.addNewLine()
     writer.addLogicStart()

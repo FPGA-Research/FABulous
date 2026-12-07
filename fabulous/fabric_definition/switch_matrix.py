@@ -34,7 +34,7 @@ def switch_matrix_signal_order(
     Parameters
     ----------
     ports : list[TilePort]
-        The tile's ports (`tile.portsInfo`).
+        The tile's ports (`tile.ports_info`).
     bels : list[Bel]
         The tile's BELs (`tile.bels`).
 
@@ -163,7 +163,7 @@ class SwitchMatrix:
         # on fabric_generator (the same layering pattern Tile uses for its GDS
         # import); the parser itself only depends on custom_exception.
         from fabulous.fabric_generator.parser.parse_switchmatrix import (
-            parseList,
+            parse_list,
             parseMatrix,
         )
 
@@ -182,7 +182,7 @@ class SwitchMatrix:
                     # No tile context to canonicalise against, so honour the
                     # file order; preserve keeps it MSB-first (reversed), the
                     # same convention _canonical_list_connections applies.
-                    connections = parseList(path, "source")
+                    connections = parse_list(path, "source")
                     if preserve_list_order:
                         connections = {
                             k: list(reversed(v)) for k, v in connections.items()
@@ -244,10 +244,10 @@ class SwitchMatrix:
         dict[str, list[str]]
             Canonically ordered connectivity.
         """
-        from fabulous.fabric_generator.parser.parse_switchmatrix import parseList
+        from fabulous.fabric_generator.parser.parse_switchmatrix import parse_list
 
         raw: dict[str, list[str]] = {}
-        for source, sink in parseList(path, "pair"):
+        for source, sink in parse_list(path, "pair"):
             raw.setdefault(source, []).append(sink)
 
         sources, dests = switch_matrix_signal_order(ports, bels)
@@ -376,7 +376,7 @@ class SwitchMatrix:
 
         One line per mux output in the compact form
         `{N}mux_output,[input0|input1|...]` where `N` is the number of mux
-        inputs. The `{N}` multiplier repeats the output so `parseList`
+        inputs. The `{N}` multiplier repeats the output so `parse_list`
         pairs it with each bracketed input. Outputs with no inputs are omitted.
 
         The inputs are always written reversed (MSB-first), independent of
