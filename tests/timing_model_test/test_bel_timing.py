@@ -90,7 +90,7 @@ def make_bel(
         external=[(f"A_{pin}", direction) for pin, (direction, _) in external.items()],
         config_port=[],
         shared_port=[(pin, direction) for pin, (direction, _) in shared.items()],
-        configBit=len(features),
+        config_bit=len(features),
         bel_map={feature: {} for feature in features},
         user_clk="UserCLK" in shared,
         ports_vectors={"internal": internal, "external": external, "shared": shared},

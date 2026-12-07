@@ -43,7 +43,7 @@ class Bel:
         List of configuration ports with their IO direction.
     shared_port : list[tuple[str, IO]]
         List of shared ports with their IO direction.
-    configBit : int
+    config_bit : int
         The number of configuration bits of the BEL.
     bel_map : dict[str, dict]
         The feature map of the BEL.
@@ -74,7 +74,7 @@ class Bel:
         All the config ports of the BEL.
     shared_port : list[tuple[str, IO]]
         All the shared ports of the BEL.
-    configBit : int
+    config_bit : int
         The number of config bits of the BEL.
     language : str
         Language of the BEL. Currently only VHDL and Verilog are supported.
@@ -117,7 +117,7 @@ class Bel:
     filetype: HDLType
     config_port: list[tuple[str, IO]]
     shared_port: list[tuple[str, IO]]
-    configBit: int
+    config_bit: int
     language: str
     bel_feature_map: dict[str, dict] = field(default_factory=dict)
     withUserCLK: bool = False
@@ -140,7 +140,7 @@ class Bel:
         external: list[tuple[str, IO]],
         config_port: list[tuple[str, IO]],
         shared_port: list[tuple[str, IO]],
-        configBit: int,
+        config_bit: int,
         bel_map: dict[str, dict],
         user_clk: bool,
         ports_vectors: dict[str, dict[str, tuple[IO, int]]],
@@ -183,7 +183,7 @@ class Bel:
         )
         self.config_port = config_port
         self.shared_port = shared_port
-        self.configBit = configBit
+        self.config_bit = config_bit
         self.bel_feature_map = bel_map
         self.withUserCLK = user_clk
         self.ports_vectors = ports_vectors

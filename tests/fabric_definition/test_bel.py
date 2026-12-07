@@ -41,7 +41,7 @@ def make_bel(
         external=external or [],
         config_port=[],
         shared_port=[("UserCLK", IO.INPUT)] if user_clk else [],
-        configBit=0,
+        config_bit=0,
         bel_map={},
         user_clk=user_clk,
         ports_vectors={},

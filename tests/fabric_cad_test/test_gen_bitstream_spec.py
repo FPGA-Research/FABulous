@@ -252,7 +252,7 @@ _DESTS = ["D0", "D1"]
 
 # Three BEL features consuming four config bits (F_B is a two-bit feature) plus
 # two switch-matrix sources consuming one control bit each => 6 global config
-# bits, matching matrixConfigBits (2) + bel.configBit (4).
+# bits, matching matrixConfigBits (2) + bel.config_bit (4).
 _FEATURE_MAP = {
     "F_A": {0: {0: "1"}},
     "F_B": {0: {0: "0", 1: "1"}},
@@ -353,7 +353,7 @@ def _build_fabric(
         external=[],
         config_port=[],
         shared_port=[],
-        configBit=4,
+        config_bit=4,
         bel_map=feature_map,
         user_clk=False,
         ports_vectors={},

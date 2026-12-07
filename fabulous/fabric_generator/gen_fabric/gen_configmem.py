@@ -66,14 +66,14 @@ def generate_config_mem(
     writer.add_parameter_start(indent_level=1)
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
         max_bits = memory.frame_bits_per_row * memory.max_frames_per_col
-        writer.addPreprocIfDef("EMULATION")
+        writer.add_preproc_if_def("EMULATION")
         writer.addParameter(
             "Emulate_Bitstream",
             f"[{max_bits - 1}:0]",
             f"{max_bits}'b0",
             indentLevel=2,
         )
-        writer.addPreprocEndif()
+        writer.add_preproc_endif()
     if config_bit_mode is ConfigBitMode.FRAME_BASED:
         if memory.max_frames_per_col != 0:
             writer.addParameter(
@@ -85,21 +85,21 @@ def generate_config_mem(
             )
     writer.addParameter("NoConfigBits", "integer", memory.config_bits, indentLevel=2)
     writer.add_parameter_end(indent_level=1)
-    writer.addPortStart(indent_level=1)
+    writer.add_port_start(indent_level=1)
     match config_bit_mode:
         case ConfigBitMode.FRAME_BASED:
-            writer.addPortVector(
+            writer.add_port_vector(
                 "FrameData", IO.INPUT, "FrameBitsPerRow - 1", indentLevel=2
             )
-            writer.addPortVector(
+            writer.add_port_vector(
                 "FrameStrobe", IO.INPUT, "MaxFramesPerCol - 1", indentLevel=2
             )
         case ConfigBitMode.FLIPFLOP_CHAIN:
-            writer.addPortScalar("CONF_CLK", IO.INPUT, indentLevel=2)
-            writer.addPortScalar("CONFin", IO.INPUT, indentLevel=2)
-            writer.addPortScalar("CONFout", IO.OUTPUT, indentLevel=2)
-    writer.addPortVector("ConfigBits", IO.OUTPUT, "NoConfigBits - 1", indentLevel=2)
-    writer.addPortVector("ConfigBits_N", IO.OUTPUT, "NoConfigBits - 1", indentLevel=2)
+            writer.add_port_scalar("CONF_CLK", IO.INPUT, indentLevel=2)
+            writer.add_port_scalar("CONFin", IO.INPUT, indentLevel=2)
+            writer.add_port_scalar("CONFout", IO.OUTPUT, indentLevel=2)
+    writer.add_port_vector("ConfigBits", IO.OUTPUT, "NoConfigBits - 1", indentLevel=2)
+    writer.add_port_vector("ConfigBits_N", IO.OUTPUT, "NoConfigBits - 1", indentLevel=2)
     writer.add_port_end(indent_level=1)
     writer.add_header_end(f"{name}_ConfigMem")
     writer.add_new_line()
@@ -107,7 +107,7 @@ def generate_config_mem(
     writer.add_design_description_start(f"{name}_ConfigMem")
 
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
-        writer.addPreprocIfDef("EMULATION")
+        writer.add_preproc_if_def("EMULATION")
         for crosspoint, bit in memory.bit_at.items():
             index = crosspoint.frame * memory.frame_bits_per_row + crosspoint.data_bit
             writer.add_assign_scalar(
@@ -150,9 +150,9 @@ def generate_config_mem(
                 d_source = f"ConfigBits[{bit}]"
             writer.add_assign_scalar("CONFout", f"ConfigBits[{chain[-1]}]")
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
-        writer.addPreprocEndif()
+        writer.add_preproc_endif()
     writer.add_design_description_end()
-    writer.writeToFile()
+    writer.write_to_file()
 
 
 def _module_path(writer: CodeGenerator, name: str, tile_dir: Path) -> Path:

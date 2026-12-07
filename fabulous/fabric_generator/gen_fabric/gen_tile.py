@@ -38,7 +38,7 @@ from fabulous.fabric_generator.code_generator.code_generator_VHDL import (
 )
 
 
-def generateTile(
+def generate_tile(
     writer: CodeGenerator,
     tile: Tile,
     frame_bits_per_row: int = 32,
@@ -105,14 +105,14 @@ def generateTile(
     writer.add_parameter_start(indent_level=1)
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
         maxBits = frame_bits_per_row * max_frame_per_col
-        writer.addPreprocIfDef("EMULATION")
+        writer.add_preproc_if_def("EMULATION")
         writer.addParameter(
             "Emulate_Bitstream",
             f"[{maxBits - 1}:0]",
             f"{maxBits}'b0",
             indentLevel=2,
         )
-        writer.addPreprocEndif()
+        writer.add_preproc_endif()
     writer.addParameter("MaxFramesPerCol", "integer", max_frame_per_col, indentLevel=2)
     writer.addParameter("FrameBitsPerRow", "integer", frame_bits_per_row, indentLevel=2)
     if tile.globalConfigBits > 0:
@@ -121,7 +121,7 @@ def generateTile(
         )
 
     writer.add_parameter_end(indent_level=1)
-    writer.addPortStart(indent_level=1)
+    writer.add_port_start(indent_level=1)
 
     # holder for each direction of port string
     portList = (
@@ -139,7 +139,7 @@ def generateTile(
         # destination port are input to the tile
         # source port are output of the tile
         wireSize = (abs(port.x_offset) + abs(port.y_offset)) * port.wire_count - 1
-        writer.addPortVector(port.name, port.io_direction, wireSize, indentLevel=2)
+        writer.add_port_vector(port.name, port.io_direction, wireSize, indentLevel=2)
         writer.add_comment(str(port), indentLevel=2, onNewLine=False)
 
     # SJUMP ports: OUTPUT exits toward supertile SM; INPUT enters from supertile SM
@@ -149,7 +149,7 @@ def generateTile(
             "SJUMP ports (supertile BEL interface)", onNewLine=True, indentLevel=1
         )
         for p in sjump_ports:
-            writer.addPortVector(
+            writer.add_port_vector(
                 p.name, p.io_direction, f"{p.wire_count}-1", indentLevel=2
             )
 
@@ -158,9 +158,9 @@ def generateTile(
     externalPorts = []
     for i in tile.bels:
         for p in i.external_input_ports:
-            writer.addPortScalar(p.name, IO.INPUT, indentLevel=2)
+            writer.add_port_scalar(p.name, IO.INPUT, indentLevel=2)
         for p in i.external_output_ports:
-            writer.addPortScalar(p.name, IO.OUTPUT, indentLevel=2)
+            writer.add_port_scalar(p.name, IO.OUTPUT, indentLevel=2)
         externalPorts += [p.name for p in i.external_input_ports]
         externalPorts += [p.name for p in i.external_output_ports]
 
@@ -172,27 +172,29 @@ def generateTile(
     writer.add_comment("Tile IO ports from BELs", onNewLine=True, indentLevel=1)
 
     if not disable_user_clk:
-        writer.addPortScalar("UserCLK", IO.INPUT, indentLevel=2)
-        writer.addPortScalar("UserCLKo", IO.OUTPUT, indentLevel=2)
+        writer.add_port_scalar("UserCLK", IO.INPUT, indentLevel=2)
+        writer.add_port_scalar("UserCLKo", IO.OUTPUT, indentLevel=2)
 
     if config_bit_mode == ConfigBitMode.FRAME_BASED:
-        writer.addPortVector("FrameData", IO.INPUT, "FrameBitsPerRow-1", indentLevel=2)
+        writer.add_port_vector(
+            "FrameData", IO.INPUT, "FrameBitsPerRow-1", indentLevel=2
+        )
         writer.add_comment("CONFIG_PORT", onNewLine=False, end="")
-        writer.addPortVector(
+        writer.add_port_vector(
             "FrameData_O", IO.OUTPUT, "FrameBitsPerRow-1", indentLevel=2
         )
-        writer.addPortVector(
+        writer.add_port_vector(
             "FrameStrobe", IO.INPUT, "MaxFramesPerCol-1", indentLevel=2
         )
         writer.add_comment("CONFIG_PORT", onNewLine=False, end="")
-        writer.addPortVector(
+        writer.add_port_vector(
             "FrameStrobe_O", IO.OUTPUT, "MaxFramesPerCol-1", indentLevel=2
         )
 
     elif config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
-        writer.addPortScalar("CONFin", IO.INPUT, indentLevel=2)
-        writer.addPortScalar("CONFout", IO.OUTPUT, indentLevel=2)
-        writer.addPortScalar("CONF_CLK", IO.INPUT, indentLevel=2)
+        writer.add_port_scalar("CONFin", IO.INPUT, indentLevel=2)
+        writer.add_port_scalar("CONFout", IO.OUTPUT, indentLevel=2)
+        writer.add_port_scalar("CONF_CLK", IO.INPUT, indentLevel=2)
 
     writer.add_comment("global", onNewLine=True, indentLevel=1)
 
@@ -480,11 +482,11 @@ def generateTile(
         if userclk_pair is not None:
             ports_pairs.append(userclk_pair)
 
-        if bel.configBit > 0:
+        if bel.config_bit > 0:
             ports_pairs.append(
                 (
                     "ConfigBits",
-                    f"ConfigBits[{belConfigBitsCounter + bel.configBit}-1:"
+                    f"ConfigBits[{belConfigBitsCounter + bel.config_bit}-1:"
                     f"{belConfigBitsCounter}]",
                 )
             )
@@ -495,7 +497,7 @@ def generateTile(
             portsPairs=ports_pairs,
         )
 
-        belConfigBitsCounter += bel.configBit
+        belConfigBitsCounter += bel.config_bit
 
     ports_pairs = []
     # normal input wire (excludes JUMP and SJUMP, which are handled separately;
@@ -591,7 +593,7 @@ def generateTile(
     )
 
     writer.add_design_description_end()
-    writer.writeToFile()
+    writer.write_to_file()
 
 
 def generateSuperTile(
@@ -644,7 +646,7 @@ def generateSuperTile(
     writer.add_header(f"{superTile.name}")
     writer.add_parameter_start(indent_level=1)
     if isinstance(writer, VerilogCodeGenerator):
-        writer.addPreprocIfDef("EMULATION")
+        writer.add_preproc_if_def("EMULATION")
         maxBits = frame_bits_per_row * max_frame_per_col
         for y, row in enumerate(superTile.tileMap):
             for x, tile in enumerate(row):
@@ -656,12 +658,12 @@ def generateSuperTile(
                     f"{maxBits}'b0",
                     indentLevel=2,
                 )
-        writer.addPreprocEndif()
+        writer.add_preproc_endif()
     writer.addParameter("MaxFramesPerCol", "integer", max_frame_per_col, indentLevel=2)
     writer.addParameter("FrameBitsPerRow", "integer", frame_bits_per_row, indentLevel=2)
 
     writer.add_parameter_end(indent_level=1)
-    writer.addPortStart(indent_level=1)
+    writer.add_port_start(indent_level=1)
 
     ports_around = superTile.get_ports_around_tile()
 
@@ -681,7 +683,7 @@ def generateSuperTile(
             )
             for p in pList:
                 wire = (abs(p.x_offset) + abs(p.y_offset)) * p.wire_count - 1
-                writer.addPortVector(
+                writer.add_port_vector(
                     f"Tile_X{x}Y{y}_{p.name}", p.io_direction, wire, indentLevel=2
                 )
                 writer.add_comment(str(p), onNewLine=False)
@@ -691,22 +693,22 @@ def generateSuperTile(
     for i in superTile.tiles:
         for b in i.bels:
             for p in b.external_input_ports:
-                writer.addPortScalar(p.name, IO.INPUT, indentLevel=2)
+                writer.add_port_scalar(p.name, IO.INPUT, indentLevel=2)
             for p in b.external_output_ports:
-                writer.addPortScalar(p.name, IO.OUTPUT, indentLevel=2)
+                writer.add_port_scalar(p.name, IO.OUTPUT, indentLevel=2)
             for p in b.shared_port:
                 if p[0] == "UserCLK":
                     continue
-                writer.addPortScalar(p[0], p[1], indentLevel=2)
+                writer.add_port_scalar(p[0], p[1], indentLevel=2)
 
     # add supertile-level BEL external ports
     if superTile.bels:
         writer.add_comment("SuperTile BEL IO ports", onNewLine=True, indentLevel=1)
         for b in superTile.bels:
             for p in b.external_input_ports:
-                writer.addPortScalar(p.name, IO.INPUT, indentLevel=2)
+                writer.add_port_scalar(p.name, IO.INPUT, indentLevel=2)
             for p in b.external_output_ports:
-                writer.addPortScalar(p.name, IO.OUTPUT, indentLevel=2)
+                writer.add_port_scalar(p.name, IO.OUTPUT, indentLevel=2)
 
     st_config_bits = superTile.total_config_bits
 
@@ -717,7 +719,7 @@ def generateSuperTile(
                 if tile is None:
                     continue
                 if y - 1 < 0 or superTile.tileMap[y - 1][x] is None:
-                    writer.addPortVector(
+                    writer.add_port_vector(
                         f"Tile_X{x}Y{y}_FrameStrobe_O",
                         IO.OUTPUT,
                         "MaxFramesPerCol-1",
@@ -725,7 +727,7 @@ def generateSuperTile(
                     )
                     writer.add_comment("CONFIG_PORT", onNewLine=False)
                 if x - 1 < 0 or superTile.tileMap[y][x - 1] is None:
-                    writer.addPortVector(
+                    writer.add_port_vector(
                         f"Tile_X{x}Y{y}_FrameData",
                         IO.INPUT,
                         "FrameBitsPerRow-1",
@@ -736,7 +738,7 @@ def generateSuperTile(
                     y + 1 >= len(superTile.tileMap)
                     or superTile.tileMap[y + 1][x] is None
                 ):
-                    writer.addPortVector(
+                    writer.add_port_vector(
                         f"Tile_X{x}Y{y}_FrameStrobe",
                         IO.INPUT,
                         "MaxFramesPerCol-1",
@@ -747,7 +749,7 @@ def generateSuperTile(
                     x + 1 >= len(superTile.tileMap[y])
                     or superTile.tileMap[y][x + 1] is None
                 ):
-                    writer.addPortVector(
+                    writer.add_port_vector(
                         f"Tile_X{x}Y{y}_FrameData_O",
                         IO.OUTPUT,
                         "FrameBitsPerRow-1",
@@ -756,11 +758,11 @@ def generateSuperTile(
                     writer.add_comment("CONFIG_PORT", onNewLine=False)
 
     elif config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
-        writer.addPortScalar("CONFin", IO.INPUT, indentLevel=2)
+        writer.add_port_scalar("CONFin", IO.INPUT, indentLevel=2)
         writer.add_comment("CONFIG_PORT", onNewLine=False)
-        writer.addPortScalar("CONFout", IO.OUTPUT, indentLevel=2)
+        writer.add_port_scalar("CONFout", IO.OUTPUT, indentLevel=2)
         writer.add_comment("CONFIG_PORT", onNewLine=False)
-        writer.addPortScalar("CONF_CLK", IO.INPUT, indentLevel=2)
+        writer.add_port_scalar("CONF_CLK", IO.INPUT, indentLevel=2)
         writer.add_comment("CONFIG_PORT", onNewLine=False)
 
     dx, dy = USER_CLK_PREDECESSOR[user_clk_side]
@@ -772,11 +774,11 @@ def generateSuperTile(
                 if tile is None:
                     continue
                 if grid_at(superTile.tileMap, x - dx, y - dy) is None:
-                    writer.addPortScalar(
+                    writer.add_port_scalar(
                         f"Tile_X{x}Y{y}_UserCLKo", IO.OUTPUT, indentLevel=2
                     )
                 if grid_at(superTile.tileMap, x + dx, y + dy) is None:
-                    writer.addPortScalar(
+                    writer.add_port_scalar(
                         f"Tile_X{x}Y{y}_UserCLK", IO.INPUT, indentLevel=2
                     )
     writer.add_port_end()
@@ -793,7 +795,7 @@ def generateSuperTile(
                 f"{basePath}/{t.name}/{t.name}.vhdl"
             )
         # The wrapper instantiates the supertile-level BELs directly, so declare
-        # each BEL's component once (mirroring generateTile).
+        # each BEL's component once (mirroring generate_tile).
         bel_srcs_seen: list = []
         for bel in superTile.bels:
             if bel.src not in bel_srcs_seen:
@@ -801,7 +803,7 @@ def generateSuperTile(
                 writer.add_component_declaration_for_file(bel.src)
         # The wrapper also instantiates its own switch matrix and ConfigMem
         # (see below), so VHDL needs their component declarations too - mirroring
-        # generateTile. Guarded by the same conditions as those instantiations.
+        # generate_tile. Guarded by the same conditions as those instantiations.
         if superTile.supertile_matrix_dir is not None:
             sm_file = basePath / f"{superTile.name}_switch_matrix.vhdl"
             if not sm_file.exists():
@@ -936,10 +938,10 @@ def generateSuperTile(
             # Inputs on each side come from the neighbouring subtile's outputs,
             # or from the wrapper port of the same name on the supertile edge.
             for get_ports, ox, oy in (
-                (Tile.getNorthPorts, 0, 1),
-                (Tile.getEastPorts, -1, 0),
-                (Tile.getSouthPorts, 0, -1),
-                (Tile.getWestPorts, 1, 0),
+                (Tile.get_north_ports, 0, 1),
+                (Tile.get_east_ports, -1, 0),
+                (Tile.get_south_ports, 0, -1),
+                (Tile.get_west_ports, 1, 0),
             ):
                 nx, ny = x + ox, y + oy
                 neighbour = grid_at(superTile.tileMap, nx, ny)
@@ -966,10 +968,10 @@ def generateSuperTile(
                     ports_pairs.append((p.name, f"Tile_X{nx}Y{ny}_{source}"))
 
             for p in (
-                tile.getNorthPorts(IO.OUTPUT)
-                + tile.getEastPorts(IO.OUTPUT)
-                + tile.getSouthPorts(IO.OUTPUT)
-                + tile.getWestPorts(IO.OUTPUT)
+                tile.get_north_ports(IO.OUTPUT)
+                + tile.get_east_ports(IO.OUTPUT)
+                + tile.get_south_ports(IO.OUTPUT)
+                + tile.get_west_ports(IO.OUTPUT)
             ):
                 ports_pairs.append((p.name, f"Tile_X{x}Y{y}_{p.name}"))
 
@@ -1179,15 +1181,15 @@ def generateSuperTile(
             else:
                 bel_user_clk = f"Tile_X{mx}Y{my}_UserCLK"
             bel_ports_pairs.append(("UserCLK", bel_user_clk))
-        if bel.configBit > 0:
+        if bel.config_bit > 0:
             bel_ports_pairs.append(
                 (
                     "ConfigBits",
-                    f"ST_ConfigBits[{st_bel_config_offset + bel.configBit}"
+                    f"ST_ConfigBits[{st_bel_config_offset + bel.config_bit}"
                     f"-1:{st_bel_config_offset}]",
                 )
             )
-        st_bel_config_offset += bel.configBit
+        st_bel_config_offset += bel.config_bit
         writer.add_instantiation(
             compName=bel.name,
             compInsName=f"Inst_ST_{bel.prefix}{bel.name}",
@@ -1199,4 +1201,4 @@ def generateSuperTile(
         writer.add_new_line()
 
     writer.add_design_description_end()
-    writer.writeToFile()
+    writer.write_to_file()

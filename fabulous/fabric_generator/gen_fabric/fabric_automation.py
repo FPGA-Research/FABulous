@@ -1041,7 +1041,7 @@ def genIOBel(
 
     config_bits = 0
     for gio in gen_ios:
-        config_bits += gio.configBit
+        config_bits += gio.config_bit
 
     bel_map: list[tuple[str, int]] = [("INIT", config_bits)]
 
@@ -1056,7 +1056,7 @@ def genIOBel(
     writer.add_parameter_start(indent_level=1)
     writer.addParameter("NoConfigBits", "integer", config_bits, indentLevel=2)
     writer.add_parameter_end(indent_level=1)
-    writer.addPortStart(indent_level=1)
+    writer.add_port_start(indent_level=1)
 
     # Append generative IO ports as gel ports and also as external ports
     # Since one port goes to the fabric and one to the top level,
@@ -1109,24 +1109,24 @@ def genIOBel(
                 raise InvalidPortType("Invalid IO type for generative IO")
 
     for port, direction, reg in internal_ports:
-        writer.addPortScalar(port, direction, reg, indentLevel=2)
+        writer.add_port_scalar(port, direction, reg, indentLevel=2)
 
     for port, direction, reg in external_ports:
-        writer.addPortScalar(port, direction, reg, "EXTERNAL", indentLevel=2)
+        writer.add_port_scalar(port, direction, reg, "EXTERNAL", indentLevel=2)
 
     if clocked:
-        writer.addPortScalar(
+        writer.add_port_scalar(
             "UserCLK", IO.INPUT, False, "EXTERNAL, SHARED_PORT", indentLevel=2
         )
 
     if config_bits > 0:
         if language == "vhdl":
             writer.add_comment("GLOBAL", True, indentLevel=2)
-            writer.addPortVector(
+            writer.add_port_vector(
                 "ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2
             )
         else:  #  Verilog
-            writer.addPortVector(
+            writer.add_port_vector(
                 "ConfigBits",
                 IO.INPUT,
                 "NoConfigBits -1",
@@ -1263,7 +1263,7 @@ def genIOBel(
                                 sink, f"{select} ? {reg} : {bypass}"
                             )
 
-                config_bit_offset += gio.configBit
+                config_bit_offset += gio.config_bit
             else:
                 for i in range(gio.pins):
                     # for single pins we kick out the index
@@ -1284,7 +1284,7 @@ def genIOBel(
     writer.add_new_line()
     writer.add_design_description_end()
     writer.add_new_line()
-    writer.writeToFile()
+    writer.write_to_file()
 
     bel: Bel = parse_bel_file(writer.outFileName, "")
 

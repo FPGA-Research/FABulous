@@ -121,7 +121,7 @@ class VHDLCodeGenerator(CodeGenerator):
         """
         self._add(f"{name} : {storage_type} := {value};", indentLevel)
 
-    def addPortStart(self, indent_level: int = 0) -> None:
+    def add_port_start(self, indent_level: int = 0) -> None:
         """Start the port declaration section.
 
         Parameters
@@ -154,7 +154,7 @@ class VHDLCodeGenerator(CodeGenerator):
             self._add(de_semicolon(temp))
         self._add(");", indent_level)
 
-    def addPortScalar(
+    def add_port_scalar(
         self,
         name: str,
         io: IO,
@@ -188,7 +188,7 @@ class VHDLCodeGenerator(CodeGenerator):
             f"{name:<10} : {io_vhdl} STD_LOGIC;{attribute}", indent_level=indentLevel
         )
 
-    def addPortVector(
+    def add_port_vector(
         self,
         name: str,
         io: IO,
@@ -591,7 +591,7 @@ end process;
         self.add_new_line()
         return config_port_used
 
-    def addPreprocIfDef(
+    def add_preproc_if_def(
         self,
         macro: str,  # noqa: ARG002
         indent_level: int = 0,  # noqa: ARG002
@@ -669,7 +669,7 @@ end process;
         """
         raise AssertionError("preprocessor not supported in VHDL")
 
-    def addPreprocEndif(self, indent_level: int = 0) -> Never:  # noqa: ARG002
+    def add_preproc_endif(self, indent_level: int = 0) -> Never:  # noqa: ARG002
         """Define to keep parity with Verilog.
 
         VHDL does not support preprocessor directives.

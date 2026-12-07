@@ -218,7 +218,7 @@ class Tile:
             if p.side_of_tile == Side.SOUTH and not p.name_is_null
         ]
 
-    def getNorthPorts(self, io: IO) -> list[TilePort]:
+    def get_north_ports(self, io: IO) -> list[TilePort]:
         """Get all ports with north wire direction filtered by I/O type.
 
         Parameters
@@ -239,7 +239,7 @@ class Tile:
             and p.io_direction == io
         ]
 
-    def getSouthPorts(self, io: IO) -> list[TilePort]:
+    def get_south_ports(self, io: IO) -> list[TilePort]:
         """Get all ports with south wire direction filtered by I/O type.
 
         Parameters
@@ -260,7 +260,7 @@ class Tile:
             and p.io_direction == io
         ]
 
-    def getEastPorts(self, io: IO) -> list[TilePort]:
+    def get_east_ports(self, io: IO) -> list[TilePort]:
         """Get all ports with east wire direction filtered by I/O type.
 
         Parameters
@@ -281,7 +281,7 @@ class Tile:
             and p.io_direction == io
         ]
 
-    def getWestPorts(self, io: IO) -> list[TilePort]:
+    def get_west_ports(self, io: IO) -> list[TilePort]:
         """Get all ports with west wire direction filtered by I/O type.
 
         Parameters
@@ -381,7 +381,7 @@ class Tile:
         ret = self.switch_matrix.no_config_bits
 
         for b in self.bels:
-            ret += b.configBit
+            ret += b.config_bit
 
         return ret
 
