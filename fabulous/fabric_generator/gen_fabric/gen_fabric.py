@@ -45,7 +45,7 @@ _SIDE_INPUT_CONNECTIONS = (
 def iter_super_tile_anchors(
     fabric: Fabric,
 ) -> Generator[tuple[int, int, SuperTile], None, None]:
-    """Yield `(anchor_x, anchor_y, superTile)` for every supertile placement.
+    """Yield `(anchor_x, anchor_y, super_tile)` for every supertile placement.
 
     The anchor is `SuperTile.get_anchor_tile_coords` offset by the placement
     base, the same position at which `generateFabric` instantiates the
@@ -61,9 +61,9 @@ def iter_super_tile_anchors(
     tuple[int, int, SuperTile]
         The anchor `(x, y)` and the `SuperTile` placed there.
     """
-    for base_fx, base_fy, superTile in fabric.iter_super_tile_placements():
-        lx, ly = superTile.get_anchor_tile_coords()
-        yield base_fx + lx, base_fy + ly, superTile
+    for base_fx, base_fy, super_tile in fabric.iter_super_tile_placements():
+        lx, ly = super_tile.get_anchor_tile_coords()
+        yield base_fx + lx, base_fy + ly, super_tile
 
 
 def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
@@ -77,16 +77,16 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
     # we first scan all tiles if those have IOs that have to go to top
     # the order of this scan is later maintained when instantiating the actual tiles
     # header
-    fabricName = fabric.name
-    writer.addHeader(fabricName)
-    writer.addParameterStart(indent_level=1)
+    fabric_name = fabric.name
+    writer.addHeader(fabric_name)
+    writer.add_parameter_start(indent_level=1)
     writer.addParameter(
         "MaxFramesPerCol", "integer", fabric.maxFramesPerCol, indentLevel=2
     )
     writer.addParameter(
         "FrameBitsPerRow", "integer", fabric.frameBitsPerRow, indentLevel=2
     )
-    writer.addParameterEnd(indent_level=1)
+    writer.add_parameter_end(indent_level=1)
     writer.addPortStart(indent_level=1)
     for y, row in enumerate(fabric.tile):
         for x, tile in enumerate(row):
@@ -105,8 +105,8 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
 
     # supertile-level BEL external ports (the BEL lives in the wrapper, not a
     # child tile); declare them at the wrapper's anchor coordinates.
-    for ax, ay, superTile in iter_super_tile_anchors(fabric):
-        for bel in superTile.bels:
+    for ax, ay, super_tile in iter_super_tile_anchors(fabric):
+        for bel in super_tile.bels:
             for p in bel.external_input_ports:
                 writer.addPortScalar(
                     f"Tile_X{ax}Y{ay}_{p.name}", IO.INPUT, indentLevel=2
@@ -118,7 +118,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                 )
                 writer.addComment("EXTERNAL", onNewLine=False)
 
-    if fabric.configBitMode == ConfigBitMode.FRAME_BASED:
+    if fabric.config_bit_mode == ConfigBitMode.FRAME_BASED:
         writer.addPortVector(
             "FrameData",
             IO.INPUT,
@@ -134,7 +134,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         )
         writer.addComment("CONFIG_PORT", onNewLine=False)
 
-    elif fabric.configBitMode == ConfigBitMode.FLIPFLOP_CHAIN:
+    elif fabric.config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
         writer.addPortScalar("CONFin", IO.INPUT, indentLevel=2)
         writer.addComment("CONFIG_PORT", onNewLine=False)
         writer.addPortScalar("CONFout", IO.OUTPUT, indentLevel=2)
@@ -142,12 +142,12 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         writer.addPortScalar("CONF_CLK", IO.INPUT, indentLevel=2)
         writer.addComment("CONFIG_CLK", onNewLine=False)
 
-    if not fabric.disableUserCLK:
+    if not fabric.disable_user_clk:
         writer.addPortScalar("UserCLK", IO.INPUT, indentLevel=2)
 
     writer.addPortEnd()
-    writer.addHeaderEnd(fabricName)
-    writer.addDesignDescriptionStart(fabricName)
+    writer.addHeaderEnd(fabric_name)
+    writer.add_design_description_start(fabric_name)
     writer.addNewLine()
 
     if isinstance(writer, VHDLCodeGenerator):
@@ -158,37 +158,37 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         # (fabric_dir is the fabric.csv, so its parent is that root). This is
         # correct for both per-tile CSVs and the legacy inline fabric.csv, where
         # every tileDir is the fabric.csv itself rather than a per-tile directory.
-        tileRoot = fabric.fabric_dir.parent / "Tile"
+        tile_root = fabric.fabric_dir.parent / "Tile"
         for tile in fabric.tileDic.values():
             if tile.partOfSuperTile:
                 continue
             writer.addComponentDeclarationForFile(
-                str(tileRoot / tile.name / f"{tile.name}.vhdl")
+                str(tile_root / tile.name / f"{tile.name}.vhdl")
             )
-        for superTile in fabric.super_tile_dic.values():
+        for super_tile in fabric.super_tile_dic.values():
             writer.addComponentDeclarationForFile(
-                str(tileRoot / superTile.name / f"{superTile.name}.vhdl")
+                str(tile_root / super_tile.name / f"{super_tile.name}.vhdl")
             )
 
     # VHDL signal declarations
     writer.addComment("signal declarations", onNewLine=True, end="\n")
 
-    if not fabric.disableUserCLK:
+    if not fabric.disable_user_clk:
         for y, row in enumerate(fabric.tile):
             for x, _tile in enumerate(row):
                 writer.addConnectionScalar(f"Tile_X{x}Y{y}_UserCLKo")
 
     writer.addComment("configuration signal declarations", onNewLine=True, end="\n")
 
-    if fabric.configBitMode == ConfigBitMode.FLIPFLOP_CHAIN:
-        tileCounter = 0
+    if fabric.config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
+        tile_counter = 0
         for row in fabric.tile:
             for t in row:
                 if t is not None:
-                    tileCounter += 1
-        writer.addConnectionVector("conf_data", tileCounter)
+                    tile_counter += 1
+        writer.addConnectionVector("conf_data", tile_counter)
 
-    if fabric.configBitMode == ConfigBitMode.FRAME_BASED:
+    if fabric.config_bit_mode == ConfigBitMode.FRAME_BASED:
         # FrameData       =>     Tile_Y3_FrameData,
         # FrameStrobe      =>     Tile_X1_FrameStrobe
         # MaxFramesPerCol : integer := 20;
@@ -217,9 +217,9 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
     for y, row in enumerate(fabric.tile):
         for x, tile in enumerate(row):
             if tile is not None:
-                seenPorts = set()
+                seen_ports = set()
                 for p in tile.ports_info:
-                    wireLength = (abs(p.x_offset) + abs(p.y_offset)) * p.wire_count - 1
+                    wire_length = (abs(p.x_offset) + abs(p.y_offset)) * p.wire_count - 1
                     # JUMP/SJUMP ports stay inside the tile (SJUMP routes to the
                     # supertile wrapper), so they need no tile-to-tile fabric wire.
                     if p.source_name == "NULL" or p.wire_direction in (
@@ -227,17 +227,17 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         Direction.SJUMP,
                     ):
                         continue
-                    if p.source_name in seenPorts:
+                    if p.source_name in seen_ports:
                         continue
-                    seenPorts.add(p.source_name)
+                    seen_ports.add(p.source_name)
                     writer.addConnectionVector(
-                        f"Tile_X{x}Y{y}_{p.source_name}", wireLength
+                        f"Tile_X{x}Y{y}_{p.source_name}", wire_length
                     )
     writer.addNewLine()
     # VHDL architecture body
     writer.addLogicStart()
 
-    if fabric.configBitMode == ConfigBitMode.FRAME_BASED:
+    if fabric.config_bit_mode == ConfigBitMode.FRAME_BASED:
         for y in range(len(fabric.tile)):
             writer.add_assign_vector(
                 f"Row_Y{y}_FrameData",
@@ -253,18 +253,18 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                 f"MaxFramesPerCol*{x}",
             )
 
-    instantiatedPosition = []
+    instantiated_position = []
     chain_counter = 0
     # Tile instantiations
     for y, row in enumerate(fabric.tile):
         for x, tile in enumerate(row):
-            tileLocationOffset: list[tuple[int, int]] = []
-            superTileLoc = []
-            superTile = None
+            tile_location_offset: list[tuple[int, int]] = []
+            super_tile_loc = []
+            super_tile = None
             if tile is None:
                 continue
 
-            if (x, y) in instantiatedPosition:
+            if (x, y) in instantiated_position:
                 continue
 
             # instantiate super tile when encountered
@@ -274,31 +274,31 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
             if tile.partOfSuperTile:
                 for k, v in fabric.super_tile_dic.items():
                     if tile.name in [i.name for i in v.tiles]:
-                        superTile = fabric.super_tile_dic[k]
+                        super_tile = fabric.super_tile_dic[k]
                         break
 
             # The scan lands on the anchor, not the tileMap origin; subtract
             # it to recover the placement base.
             base_x, base_y = x, y
-            if superTile:
-                anchor_x, anchor_y = superTile.get_anchor_tile_coords()
+            if super_tile:
+                anchor_x, anchor_y = super_tile.get_anchor_tile_coords()
                 base_x, base_y = x - anchor_x, y - anchor_y
-                ports_around = superTile.get_ports_around_tile()
+                ports_around = super_tile.get_ports_around_tile()
                 cord = [
                     (i.split(",")[0], i.split(",")[1])
                     for i in list(ports_around.keys())
                 ]
                 for i, j in cord:
-                    tileLocationOffset.append((int(i), int(j)))
-                    instantiatedPosition.append((base_x + int(i), base_y + int(j)))
-                    superTileLoc.append((base_x + int(i), base_y + int(j)))
+                    tile_location_offset.append((int(i), int(j)))
+                    instantiated_position.append((base_x + int(i), base_y + int(j)))
+                    super_tile_loc.append((base_x + int(i), base_y + int(j)))
             else:
-                tileLocationOffset.append((0, 0))
+                tile_location_offset.append((0, 0))
 
-            portsPairs = []
+            ports_pairs = []
             # use the offset to find all the related tile input, output signal
             # if is a normal tile then the offset is (0, 0)
-            for i, j in tileLocationOffset:
+            for i, j in tile_location_offset:
                 here = fabric.tile[base_y + j][base_x + i]
                 if here is None:
                     raise InvalidFabricDefinition(
@@ -314,7 +314,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                 # (NORTH-direction wires entering this tile from south fabric neighbour)
                 for get_side_ports, dx, dy in _SIDE_INPUT_CONNECTIONS:
                     neighbor_x, neighbor_y = base_x + i + dx, base_y + j + dy
-                    if (neighbor_x, neighbor_y) in superTileLoc:
+                    if (neighbor_x, neighbor_y) in super_tile_loc:
                         continue
                     local_ports = get_side_ports(here, IO.INPUT)
                     neighbor = (
@@ -324,7 +324,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         else None
                     )
                     if neighbor is None:
-                        portsPairs += [
+                        ports_pairs += [
                             (f"{local_prefix}{p.name}", "") for p in local_ports
                         ]
                         continue
@@ -345,7 +345,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                                 f"tile {neighbor.name} at X{neighbor_x}Y{neighbor_y}, "
                                 "which has no such output."
                             )
-                        portsPairs.append(
+                        ports_pairs.append(
                             (
                                 f"{local_prefix}{p.name}",
                                 f"Tile_X{neighbor_x}Y{neighbor_y}_{source}",
@@ -353,14 +353,14 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         )
 
             # output signal name is same as the output port name
-            if superTile:
-                ports_around = superTile.get_ports_around_tile()
+            if super_tile:
+                ports_around = super_tile.get_ports_around_tile()
                 for key, around in ports_around.items():
                     i, j = key.split(",")
                     for ports in around:
                         for port in ports:
                             if port.is_output and port.name != "NULL":
-                                portsPairs.append(
+                                ports_pairs.append(
                                     (
                                         f"Tile_X{int(i)}Y{int(j)}_{port.name}",
                                         f"Tile_X{base_x + int(i)}Y"
@@ -368,8 +368,8 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                                     )
                                 )
             else:
-                for i in tile.getTileOutputNames():
-                    portsPairs.append((i, f"Tile_X{x}Y{y}_{i}"))
+                for i in tile.get_tile_output_names():
+                    ports_pairs.append((i, f"Tile_X{x}Y{y}_{i}"))
 
             writer.addNewLine()
             writer.addComment(
@@ -377,7 +377,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                 onNewLine=True,
                 indentLevel=0,
             )
-            for i, j in tileLocationOffset:
+            for i, j in tile_location_offset:
                 offset_tile = fabric.tile[base_y + j][base_x + i]
                 if offset_tile is None:
                     raise InvalidFabricDefinition(
@@ -387,38 +387,38 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                     )
                 for b in offset_tile.bels:
                     for p in b.external_input_ports + b.external_output_ports:
-                        portsPairs.append(
+                        ports_pairs.append(
                             (p.name, f"Tile_X{base_x + i}Y{base_y + j}_{p.name}")
                         )
 
-                    if not fabric.disableUserCLK:
+                    if not fabric.disable_user_clk:
                         for p in b.shared_port:
                             if "UserCLK" not in p[0]:
-                                portsPairs.append(("UserCLK", p[0]))
+                                ports_pairs.append(("UserCLK", p[0]))
 
             # supertile-level BEL external ports: connect the wrapper's external
             # ports to the top-level nets declared at the anchor coordinates.
-            if superTile:
-                for b in superTile.bels:
+            if super_tile:
+                for b in super_tile.bels:
                     for p in b.external_input_ports + b.external_output_ports:
-                        portsPairs.append((p.name, f"Tile_X{x}Y{y}_{p.name}"))
+                        ports_pairs.append((p.name, f"Tile_X{x}Y{y}_{p.name}"))
 
-            if not fabric.disableUserCLK:
+            if not fabric.disable_user_clk:
                 dx, dy = USER_CLK_PREDECESSOR[fabric.userCLKSide]
-                if not superTile:
+                if not super_tile:
                     # for userCLK: chain from the neighbour on the entry side,
                     # or the global clock when there is none
                     px = x + dx
                     py = y + dy
                     if grid_at(fabric.tile, px, py) is not None:
-                        portsPairs.append(("UserCLK", f"Tile_X{px}Y{py}_UserCLKo"))
+                        ports_pairs.append(("UserCLK", f"Tile_X{px}Y{py}_UserCLKo"))
                     else:
-                        portsPairs.append(("UserCLK", "UserCLK"))
+                        ports_pairs.append(("UserCLK", "UserCLK"))
 
                     # for userCLKo
-                    portsPairs.append(("UserCLKo", f"Tile_X{x}Y{y}_UserCLKo"))
+                    ports_pairs.append(("UserCLKo", f"Tile_X{x}Y{y}_UserCLKo"))
                 else:
-                    for i, j in tileLocationOffset:
+                    for i, j in tile_location_offset:
                         # prefix for super tile port
                         pre = f"Tile_X{i}Y{j}_"
 
@@ -426,10 +426,10 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         px = base_x + i + dx
                         py = base_y + j + dy
                         if grid_at(fabric.tile, px, py) is None:
-                            portsPairs.append((f"{pre}UserCLK", "UserCLK"))
+                            ports_pairs.append((f"{pre}UserCLK", "UserCLK"))
 
-                        elif (px, py) not in superTileLoc:
-                            portsPairs.append(
+                        elif (px, py) not in super_tile_loc:
+                            ports_pairs.append(
                                 (f"{pre}UserCLK", f"Tile_X{px}Y{py}_UserCLKo")
                             )
 
@@ -437,19 +437,19 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         # consumer is outside the supertile
                         sx = base_x + i - dx
                         sy = base_y + j - dy
-                        if (sx, sy) not in superTileLoc:
-                            portsPairs.append(
+                        if (sx, sy) not in super_tile_loc:
+                            ports_pairs.append(
                                 (
                                     f"{pre}UserCLKo",
                                     f"Tile_X{base_x + i}Y{base_y + j}_UserCLKo",
                                 )
                             )
 
-            if fabric.configBitMode == ConfigBitMode.FRAME_BASED:
-                for i, j in tileLocationOffset:
+            if fabric.config_bit_mode == ConfigBitMode.FRAME_BASED:
+                for i, j in tile_location_offset:
                     # prefix for super tile port
                     pre = ""
-                    if superTile:
+                    if super_tile:
                         pre = f"Tile_X{i}Y{j}_"
 
                     supertile_x = base_x + i
@@ -468,7 +468,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         # Previous tile is part of the same supertile.
                         # FrameData signals are connected internally.
                         # Stop the search and be done.
-                        if (search_x, supertile_y) in superTileLoc:
+                        if (search_x, supertile_y) in super_tile_loc:
                             done = True
                             break
 
@@ -477,7 +477,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                             continue
 
                         # Found a non-NULL tile, connect FrameData
-                        portsPairs.append(
+                        ports_pairs.append(
                             (
                                 f"{pre}FrameData",
                                 f"Tile_X{search_x}Y{supertile_y}_FrameData_O",
@@ -490,7 +490,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                     # No non-NULL tile was found, and tile is not part of a supertile.
                     # Connect to the fabrics Row_Y{y}_FrameData signals.
                     if not done:
-                        portsPairs.append(
+                        ports_pairs.append(
                             (f"{pre}FrameData", f"Row_Y{supertile_y}_FrameData")
                         )
 
@@ -499,8 +499,8 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                     # (to the east of it)
                     # in the row is part of the supertile
                     # (already connected internally).
-                    if (supertile_x + 1, supertile_y) not in superTileLoc:
-                        portsPairs.append(
+                    if (supertile_x + 1, supertile_y) not in super_tile_loc:
+                        ports_pairs.append(
                             (
                                 f"{pre}FrameData_O",
                                 f"Tile_X{supertile_x}Y{supertile_y}_FrameData_O",
@@ -522,7 +522,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         # Previous tile is part of the same supertile.
                         # FrameStrobe signals are connected internally.
                         # Stop the search and be done.
-                        if (supertile_x, search_y) in superTileLoc:
+                        if (supertile_x, search_y) in super_tile_loc:
                             done = True
                             break
 
@@ -531,7 +531,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                             continue
 
                         # Found a non-NULL tile, connect FrameStrobe
-                        portsPairs.append(
+                        ports_pairs.append(
                             (
                                 f"{pre}FrameStrobe",
                                 f"Tile_X{supertile_x}Y{search_y}_FrameStrobe_O",
@@ -544,7 +544,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                     # No non-NULL tile was found, and tile is not part of a supertile.
                     # Connect to the fabrics Column_X{x}_FrameStrobe signals.
                     if not done:
-                        portsPairs.append(
+                        ports_pairs.append(
                             (
                                 f"{pre}FrameStrobe",
                                 f"Column_X{supertile_x}_FrameStrobe",
@@ -556,28 +556,28 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                     # (to the north of it)
                     # in the column is part of the supertile
                     # (already connected internally).
-                    if (supertile_x, supertile_y - 1) not in superTileLoc:
-                        portsPairs.append(
+                    if (supertile_x, supertile_y - 1) not in super_tile_loc:
+                        ports_pairs.append(
                             (
                                 f"{pre}FrameStrobe_O",
                                 f"Tile_X{supertile_x}Y{supertile_y}_FrameStrobe_O",
                             )
                         )
 
-            elif fabric.configBitMode == ConfigBitMode.FLIPFLOP_CHAIN:
-                portsPairs.append(("CONFin", f"conf_data[{chain_counter}]"))
-                portsPairs.append(("CONFout", f"conf_data[{chain_counter + 1}]"))
-                portsPairs.append(("CONF_CLK", "CONF_CLK"))
+            elif fabric.config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
+                ports_pairs.append(("CONFin", f"conf_data[{chain_counter}]"))
+                ports_pairs.append(("CONFout", f"conf_data[{chain_counter + 1}]"))
+                ports_pairs.append(("CONF_CLK", "CONF_CLK"))
 
                 chain_counter += 1
 
             name = ""
-            emulateParamPairs = []
-            if superTile:
-                name = superTile.name
-                for i, j in tileLocationOffset:
+            emulate_param_pairs = []
+            if super_tile:
+                name = super_tile.name
+                for i, j in tile_location_offset:
                     if (base_y + j) not in (0, fabric.numberOfRows - 1):
-                        emulateParamPairs.append(
+                        emulate_param_pairs.append(
                             (
                                 f"Tile_X{i}Y{j}_Emulate_Bitstream",
                                 f"`Tile_X{base_x + i}Y{base_y + j}_Emulate_Bitstream",
@@ -586,18 +586,18 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
             else:
                 name = tile.name
                 if y not in (0, fabric.numberOfRows - 1):
-                    emulateParamPairs.append(
+                    emulate_param_pairs.append(
                         ("Emulate_Bitstream", f"`Tile_X{x}Y{y}_Emulate_Bitstream")
                     )
             writer.addInstantiation(
                 compName=name,
                 compInsName=f"Tile_X{x}Y{y}_{name}",
-                portsPairs=portsPairs,
-                emulate_param_pairs=emulateParamPairs,
+                portsPairs=ports_pairs,
+                emulate_param_pairs=emulate_param_pairs,
                 add_keep=True,
             )
 
-    if fabric.configBitMode == ConfigBitMode.FLIPFLOP_CHAIN:
+    if fabric.config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
         writer.addNewLine()
         writer.addComment("FlipFlop chain endpoint tie-offs", onNewLine=True)
         # Head of the chain: fabric-level CONFin drives conf_data[0].

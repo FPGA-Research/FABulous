@@ -142,7 +142,7 @@ def test_the_memory_the_tile_carries_is_the_one_generated_and_specified(
 def test_a_chain_fabric_is_specified_without_a_frame_map() -> None:
     """A chain fabric's specification has a tile map and no frame map."""
     fabric = _fabric_from_bits([[4, 4]])
-    fabric.configBitMode = ConfigBitMode.FLIPFLOP_CHAIN
+    fabric.config_bit_mode = ConfigBitMode.FLIPFLOP_CHAIN
     for tile in fabric.tileDic.values():
         tile.config_mem = empty_config_mem(tile.config_mem.source)
 

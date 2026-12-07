@@ -54,7 +54,7 @@ class VerilogCodeGenerator(CodeGenerator):
             indent_level: The indentation level (unused)
         """
 
-    def addParameterStart(self, indent_level: int = 0) -> None:
+    def add_parameter_start(self, indent_level: int = 0) -> None:
         """Start the parameter declaration section.
 
         Args:
@@ -62,7 +62,7 @@ class VerilogCodeGenerator(CodeGenerator):
         """
         self._add("#(", indent_level)
 
-    def addParameterEnd(self, indent_level: int = 0) -> None:
+    def add_parameter_end(self, indent_level: int = 0) -> None:
         """End the parameter declaration section.
 
         Args:
@@ -172,7 +172,7 @@ class VerilogCodeGenerator(CodeGenerator):
             f"{attribute}{io_string} {reg_string} [{msb_index}:0] {name},", indentLevel
         )
 
-    def addDesignDescriptionStart(self, name: str, indent_level: int = 0) -> None:
+    def add_design_description_start(self, name: str, indent_level: int = 0) -> None:
         """Start the design description (no-op for Verilog).
 
         Args:
@@ -188,7 +188,7 @@ class VerilogCodeGenerator(CodeGenerator):
         """
         self._add("endmodule", indent_level)
 
-    def addConstant(self, name: str, value: str, indent_level: int = 0) -> None:
+    def add_constant(self, name: str, value: str, indent_level: int = 0) -> None:
         """Add a parameter/constant declaration.
 
         Args:

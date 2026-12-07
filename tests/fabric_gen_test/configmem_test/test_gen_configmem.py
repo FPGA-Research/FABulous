@@ -282,7 +282,7 @@ class TestGeneratedConfigMemRTL:
                     writer,
                     tile_config.name,
                     memory,
-                    config_bit_mode=fabric_config.configBitMode,
+                    config_bit_mode=fabric_config.config_bit_mode,
                 )
             return
 
@@ -290,7 +290,7 @@ class TestGeneratedConfigMemRTL:
             writer,
             tile_config.name,
             memory,
-            config_bit_mode=fabric_config.configBitMode,
+            config_bit_mode=fabric_config.config_bit_mode,
         )
 
         output_file = writer.outFileName
@@ -299,7 +299,7 @@ class TestGeneratedConfigMemRTL:
         # Read and verify the generated content
         content = output_file.read_text()
 
-        match fabric_config.configBitMode:
+        match fabric_config.config_bit_mode:
             case ConfigBitMode.FRAME_BASED:
                 expected_prim, unwanted_prim = "config_latch", "config_dff"
             case ConfigBitMode.FLIPFLOP_CHAIN:
@@ -311,7 +311,7 @@ class TestGeneratedConfigMemRTL:
         )
         assert content.count(unwanted_prim) == 0, (
             f"{unwanted_prim} shouldn't be instantiated in "
-            f"{fabric_config.configBitMode.value} mode"
+            f"{fabric_config.config_bit_mode.value} mode"
         )
 
     @pytest.mark.parametrize(

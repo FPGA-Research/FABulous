@@ -1053,9 +1053,9 @@ def genIOBel(
         writer.add_bel_map_attribute(bel_map)
 
     writer.addHeader(f"{bel_name}")
-    writer.addParameterStart(indent_level=1)
+    writer.add_parameter_start(indent_level=1)
     writer.addParameter("NoConfigBits", "integer", config_bits, indentLevel=2)
-    writer.addParameterEnd(indent_level=1)
+    writer.add_parameter_end(indent_level=1)
     writer.addPortStart(indent_level=1)
 
     # Append generative IO ports as gel ports and also as external ports
@@ -1138,7 +1138,7 @@ def genIOBel(
     writer.addHeaderEnd(f"{bel_name}")
     writer.addNewLine()
     # declare architecture
-    writer.addDesignDescriptionStart(f"{bel_name}")
+    writer.add_design_description_start(f"{bel_name}")
     writer.addLogicStart()
 
     # gen_io config bit access

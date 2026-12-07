@@ -117,7 +117,7 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
                 tile_map[f"X{x}Y{y}"] = "NULL"
 
     spec_data["TileMap"] = tile_map
-    if fabric.configBitMode is not ConfigBitMode.FRAME_BASED:
+    if fabric.config_bit_mode is not ConfigBitMode.FRAME_BASED:
         logger.warning(
             f"{fabric.name} shifts its configuration through a daisy chain, "
             "so its bitstream specification carries no frame map"

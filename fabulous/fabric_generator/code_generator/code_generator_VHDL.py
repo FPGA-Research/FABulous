@@ -76,7 +76,7 @@ class VHDLCodeGenerator(CodeGenerator):
         """
         self._add(f"end entity {name};", indent_level)
 
-    def addParameterStart(self, indent_level: int = 0) -> None:
+    def add_parameter_start(self, indent_level: int = 0) -> None:
         """Start the generic parameter declaration section.
 
         Parameters
@@ -86,7 +86,7 @@ class VHDLCodeGenerator(CodeGenerator):
         """
         self._add("Generic(", indent_level)
 
-    def addParameterEnd(self, indent_level: int = 0) -> None:
+    def add_parameter_end(self, indent_level: int = 0) -> None:
         """End the generic parameter declaration section.
 
         Parameters
@@ -227,7 +227,7 @@ class VHDLCodeGenerator(CodeGenerator):
             indent_level=indentLevel,
         )
 
-    def addDesignDescriptionStart(self, name: str, indent_level: int = 0) -> None:
+    def add_design_description_start(self, name: str, indent_level: int = 0) -> None:
         """Start the architecture declaration.
 
         Parameters
@@ -249,7 +249,7 @@ class VHDLCodeGenerator(CodeGenerator):
         """
         self._add("end architecture Behavioral;", indent_level)
 
-    def addConstant(self, name: str, value: str, indent_level: int = 0) -> None:
+    def add_constant(self, name: str, value: str, indent_level: int = 0) -> None:
         """Add a constant declaration.
 
         Parameters

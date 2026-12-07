@@ -189,7 +189,7 @@ def test_configmem_chain_rtl_with_generated_configmem_simulation(
     cocotb_runner: Callable[..., Callable],
 ) -> None:
     """Generate ConfigMem RTL and verify its chain behavior using cocotb."""
-    if fabric_config.configBitMode != ConfigBitMode.FLIPFLOP_CHAIN:
+    if fabric_config.config_bit_mode != ConfigBitMode.FLIPFLOP_CHAIN:
         pytest.skip("FLIPFLOP_CHAIN only; frame-based covered by test_configmem_rtl.py")
 
     # Skip impossible configurations where fabric capacity < tile requirements
@@ -224,7 +224,7 @@ def test_configmem_chain_rtl_with_generated_configmem_simulation(
                 writer,
                 tile_config.name,
                 memory,
-                config_bit_mode=fabric_config.configBitMode,
+                config_bit_mode=fabric_config.config_bit_mode,
             )
         return
 
@@ -233,7 +233,7 @@ def test_configmem_chain_rtl_with_generated_configmem_simulation(
         writer,
         tile_config.name,
         memory,
-        config_bit_mode=fabric_config.configBitMode,
+        config_bit_mode=fabric_config.config_bit_mode,
     )
     assert writer.outFileName.exists(), (
         f"ConfigMem RTL file {writer.outFileName} was not generated."

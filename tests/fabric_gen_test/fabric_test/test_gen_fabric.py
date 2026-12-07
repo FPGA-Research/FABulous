@@ -47,7 +47,7 @@ def test_generate_fabric_uses_fabric_name(mocker: MockerFixture) -> None:
     fabric = mocker.create_autospec(Fabric)
     fabric.name = "test_fabric"
     fabric.tile = []
-    fabric.configBitMode = ConfigBitMode.FLIPFLOP_CHAIN
+    fabric.config_bit_mode = ConfigBitMode.FLIPFLOP_CHAIN
     fabric.maxFramesPerCol = 20
     fabric.frameBitsPerRow = 32
     fabric.numberOfRows = 0
@@ -242,7 +242,7 @@ def test_flipflop_chain_declares_chain_ports(
         tile=[[tile]],
         numberOfRows=1,
         numberOfColumns=1,
-        configBitMode=ConfigBitMode.FLIPFLOP_CHAIN,
+        config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN,
     )
     writer = code_generator_factory(".v", "eFPGA")
     generateFabric(writer, fabric)
@@ -275,7 +275,7 @@ def test_flipflop_chain_conf_data_width_matches_tile_count(
         tile=grid,
         numberOfRows=2,
         numberOfColumns=3,
-        configBitMode=ConfigBitMode.FLIPFLOP_CHAIN,
+        config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN,
     )
     writer = code_generator_factory(".v", "eFPGA")
     generateFabric(writer, fabric)
@@ -305,7 +305,7 @@ def test_flipflop_chain_links_consecutive_tiles(
         tile=[[t, t, t]],
         numberOfRows=1,
         numberOfColumns=3,
-        configBitMode=ConfigBitMode.FLIPFLOP_CHAIN,
+        config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN,
     )
     writer = code_generator_factory(".v", "eFPGA")
     generateFabric(writer, fabric)
@@ -403,7 +403,7 @@ def test_holed_supertile_wires_the_cells_it_occupies(
         numberOfRows=len(layout),
         numberOfColumns=len(layout[0]),
         super_tile_dic={"Holed": supertile},
-        configBitMode=ConfigBitMode.FRAME_BASED,
+        config_bit_mode=ConfigBitMode.FRAME_BASED,
     )
 
     writer = VerilogCodeGenerator()
