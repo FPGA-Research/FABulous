@@ -102,7 +102,7 @@ def generateTile(
     allJumpWireList = []
 
     writer.addHeader(f"{tile.name}")
-    writer.addParameterStart(indentLevel=1)
+    writer.addParameterStart(indent_level=1)
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
         maxBits = frame_bits_per_row * max_frame_per_col
         writer.addPreprocIfDef("EMULATION")
@@ -120,8 +120,8 @@ def generateTile(
             "NoConfigBits", "integer", tile.globalConfigBits, indentLevel=2
         )
 
-    writer.addParameterEnd(indentLevel=1)
-    writer.addPortStart(indentLevel=1)
+    writer.addParameterEnd(indent_level=1)
+    writer.addPortStart(indent_level=1)
 
     # holder for each direction of port string
     portList = (
@@ -410,7 +410,7 @@ def generateTile(
                 ("ConfigBits", "ConfigBits"),
                 ("ConfigBits_N", "ConfigBits_N"),
             ],
-            emulateParamPairs=[("Emulate_Bitstream", "Emulate_Bitstream")],
+            emulate_param_pairs=[("Emulate_Bitstream", "Emulate_Bitstream")],
         )
 
     elif config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN and tile.globalConfigBits > 0:
@@ -425,7 +425,7 @@ def generateTile(
                 ("ConfigBits", "ConfigBits"),
                 ("ConfigBits_N", "ConfigBits_N"),
             ],
-            emulateParamPairs=[("Emulate_Bitstream", "Emulate_Bitstream")],
+            emulate_param_pairs=[("Emulate_Bitstream", "Emulate_Bitstream")],
         )
 
     # BEL component instantiations
@@ -642,7 +642,7 @@ def generateSuperTile(
         neighbouring subtile.
     """
     writer.addHeader(f"{superTile.name}")
-    writer.addParameterStart(indentLevel=1)
+    writer.addParameterStart(indent_level=1)
     if isinstance(writer, VerilogCodeGenerator):
         writer.addPreprocIfDef("EMULATION")
         maxBits = frame_bits_per_row * max_frame_per_col
@@ -660,8 +660,8 @@ def generateSuperTile(
     writer.addParameter("MaxFramesPerCol", "integer", max_frame_per_col, indentLevel=2)
     writer.addParameter("FrameBitsPerRow", "integer", frame_bits_per_row, indentLevel=2)
 
-    writer.addParameterEnd(indentLevel=1)
-    writer.addPortStart(indentLevel=1)
+    writer.addParameterEnd(indent_level=1)
+    writer.addPortStart(indent_level=1)
 
     ports_around = superTile.get_ports_around_tile()
 
@@ -1032,7 +1032,7 @@ def generateSuperTile(
                 compName=tile.name,
                 compInsName=f"Tile_X{x}Y{y}_{tile.name}",
                 portsPairs=ports_pairs,
-                emulateParamPairs=emulateParamPairs,
+                emulate_param_pairs=emulateParamPairs,
             )
 
     # Instantiate supertile ConfigMem (shares free slots in master tile's frame space)
@@ -1065,7 +1065,7 @@ def generateSuperTile(
                 # The supertile config bits live in free slots of the master tile's
                 # frame space, so in emulation they are preloaded from the master
                 # tile's bitstream parameter (not its own frame shift register).
-                emulateParamPairs=[
+                emulate_param_pairs=[
                     ("Emulate_Bitstream", f"Tile_X{mx}Y{my}_Emulate_Bitstream")
                 ],
             )

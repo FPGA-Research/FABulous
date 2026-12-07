@@ -54,19 +54,19 @@ class VerilogCodeGenerator(CodeGenerator):
             indent_level: The indentation level (unused)
         """
 
-    def addParameterStart(self, indentLevel: int = 0) -> None:
+    def addParameterStart(self, indent_level: int = 0) -> None:
         """Start the parameter declaration section.
 
         Args:
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
-        self._add("#(", indentLevel)
+        self._add("#(", indent_level)
 
-    def addParameterEnd(self, indentLevel: int = 0) -> None:
+    def addParameterEnd(self, indent_level: int = 0) -> None:
         """End the parameter declaration section.
 
         Args:
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
         temp = self._content.pop()
         if "//" in temp:
@@ -75,7 +75,7 @@ class VerilogCodeGenerator(CodeGenerator):
             self._add(temp)
         else:
             self._add(temp[:-1])
-        self._add(")", indentLevel)
+        self._add(")", indent_level)
 
     def addParameter(
         self, name: str, storageType: str, value: int | str, indentLevel: int = 0
@@ -93,34 +93,34 @@ class VerilogCodeGenerator(CodeGenerator):
         else:
             self._add(f"parameter {name}={value},", indentLevel)
 
-    def addPortStart(self, indentLevel: int = 0) -> None:
+    def addPortStart(self, indent_level: int = 0) -> None:
         """Start the port declaration section.
 
         Args:
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
-        self._add("(", indentLevel)
+        self._add("(", indent_level)
 
-    def addPortEnd(self, indentLevel: int = 0) -> None:
+    def addPortEnd(self, indent_level: int = 0) -> None:
         """End the port declaration section.
 
         Args:
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
 
-        def deComma(x: str) -> str:
+        def de_comma(x: str) -> str:
             cpos = x.rfind(",")
             assert cpos != -1, x
             return x[:cpos] + x[cpos + 1 :]
 
         temp = self._content.pop()
         if "//" in temp and "," not in temp:
-            temp2 = deComma(self._content.pop())
+            temp2 = de_comma(self._content.pop())
             self._add(temp2)
             self._add(temp)
         else:
-            self._add(deComma(temp))
-        self._add(");", indentLevel)
+            self._add(de_comma(temp))
+        self._add(");", indent_level)
 
     def addPortScalar(
         self,
@@ -149,7 +149,7 @@ class VerilogCodeGenerator(CodeGenerator):
         self,
         name: str,
         io: IO,
-        msbIndex: int | str,
+        msb_index: int | str,
         reg: bool = False,
         attribute: str = "",
         indentLevel: int = 0,
@@ -159,7 +159,7 @@ class VerilogCodeGenerator(CodeGenerator):
         Args:
             name: Port name
             io: Input/output direction
-            msbIndex: Most significant bit index
+            msb_index: Most significant bit index
             reg: Whether port should be declared as `reg` type
             attribute: Additional attributes to add as Verilog attribute
             indentLevel: The indentation level
@@ -169,7 +169,7 @@ class VerilogCodeGenerator(CodeGenerator):
         if attribute:
             attribute = f"(* FABulous, {attribute} *) "
         self._add(
-            f"{attribute}{ioString} {regString} [{msbIndex}:0] {name},", indentLevel
+            f"{attribute}{ioString} {regString} [{msb_index}:0] {name},", indentLevel
         )
 
     def addDesignDescriptionStart(self, name: str, indent_level: int = 0) -> None:
@@ -253,9 +253,9 @@ class VerilogCodeGenerator(CodeGenerator):
         compInsName: str,
         portsPairs: list[tuple[str, str]],
         paramPairs: list[tuple[str, str]] | None = None,
-        emulateParamPairs: list[tuple[str, str]] | None = None,
+        emulate_param_pairs: list[tuple[str, str]] | None = None,
         add_keep: bool = False,
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a module instantiation.
 
@@ -264,51 +264,51 @@ class VerilogCodeGenerator(CodeGenerator):
             compInsName: Instance name
             portsPairs: List of (port, signal) pairs for port mapping
             paramPairs: List of (parameter, value) pairs for parameter mapping
-            emulateParamPairs: Parameters for emulation mode only
+            emulate_param_pairs: Parameters for emulation mode only
             add_keep: Whether to add a "keep" attribute to the instance
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
-        if emulateParamPairs is None:
-            emulateParamPairs = []
+        if emulate_param_pairs is None:
+            emulate_param_pairs = []
         if paramPairs is None:
             paramPairs = []
         if paramPairs:
             port = [f".{i[0]}({i[1]})" for i in paramPairs]
             if add_keep:
-                self._add(f"(* keep *) {compName}", indentLevel=indentLevel)
+                self._add(f"(* keep *) {compName}", indent_level=indent_level)
             else:
-                self._add(f"{compName}", indentLevel=indentLevel)
-            self._add("#(", indentLevel=indentLevel + 1)
+                self._add(f"{compName}", indent_level=indent_level)
+            self._add("#(", indent_level=indent_level + 1)
             self._add(
-                (f",\n{' ':<{4 * (indentLevel + 1)}}").join(port),
-                indentLevel=indentLevel + 1,
+                (f",\n{' ':<{4 * (indent_level + 1)}}").join(port),
+                indent_level=indent_level + 1,
             )
-            self._add(")", indentLevel=indentLevel + 1)
-            self._add(f"{compInsName}", indentLevel=indentLevel + 1)
-            self._add("(", indentLevel=indentLevel + 1)
-        elif emulateParamPairs:
-            port = [f".{i[0]}({i[1]})" for i in emulateParamPairs]
+            self._add(")", indent_level=indent_level + 1)
+            self._add(f"{compInsName}", indent_level=indent_level + 1)
+            self._add("(", indent_level=indent_level + 1)
+        elif emulate_param_pairs:
+            port = [f".{i[0]}({i[1]})" for i in emulate_param_pairs]
             if add_keep:
-                self._add(f"(* keep *) {compName}", indentLevel=indentLevel)
+                self._add(f"(* keep *) {compName}", indent_level=indent_level)
             else:
-                self._add(f"{compName}", indentLevel=indentLevel)
-            self._add("`ifdef EMULATION", indentLevel=0)
-            self._add("#(", indentLevel=indentLevel + 1)
+                self._add(f"{compName}", indent_level=indent_level)
+            self._add("`ifdef EMULATION", indent_level=0)
+            self._add("#(", indent_level=indent_level + 1)
             self._add(
-                (f",\n{' ':<{4 * (indentLevel + 1)}}").join(port),
-                indentLevel=indentLevel + 1,
+                (f",\n{' ':<{4 * (indent_level + 1)}}").join(port),
+                indent_level=indent_level + 1,
             )
-            self._add(")", indentLevel=indentLevel + 1)
-            self._add("`endif", indentLevel=0)
-            self._add(f"{compInsName}", indentLevel=indentLevel + 1)
-            self._add("(", indentLevel=indentLevel + 1)
+            self._add(")", indent_level=indent_level + 1)
+            self._add("`endif", indent_level=0)
+            self._add(f"{compInsName}", indent_level=indent_level + 1)
+            self._add("(", indent_level=indent_level + 1)
         else:
             if add_keep:
                 self._add(
-                    f"(* keep *) {compName} {compInsName} (", indentLevel=indentLevel
+                    f"(* keep *) {compName} {compInsName} (", indent_level=indent_level
                 )
             else:
-                self._add(f"{compName} {compInsName} (", indentLevel=indentLevel)
+                self._add(f"{compName} {compInsName} (", indent_level=indent_level)
 
         connectPair = []
         for i in portsPairs:
@@ -316,18 +316,18 @@ class VerilogCodeGenerator(CodeGenerator):
             connectPair.append(f".{i[0]}({tmp})")
 
         self._add(
-            (f",\n{' ':<{4 * (indentLevel + 1)}}").join(connectPair),
-            indentLevel=indentLevel + 1,
+            (f",\n{' ':<{4 * (indent_level + 1)}}").join(connectPair),
+            indent_level=indent_level + 1,
         )
-        self._add(");", indentLevel=indentLevel)
+        self._add(");", indent_level=indent_level)
         self.addNewLine()
 
-    def addComponentDeclarationForFile(self, fileName: Path | str) -> int:
+    def addComponentDeclarationForFile(self, file_name: Path | str) -> int:
         """Check if a Verilog file uses configuration bits.
 
         Parameters
         ----------
-        fileName : Path | str
+        file_name : Path | str
             Path to the Verilog file to analyze
 
         Returns
@@ -336,7 +336,7 @@ class VerilogCodeGenerator(CodeGenerator):
             1 if file uses configuration bits, 0 otherwise
         """
         configPortUsed = 0  # 1 means is used
-        with Path(fileName).open() as f:
+        with Path(file_name).open() as f:
             data = f.read()
 
         if result := re.search(
@@ -351,28 +351,28 @@ class VerilogCodeGenerator(CodeGenerator):
     def addRegister(
         self,
         reg: str,
-        regIn: str,
+        reg_in: str,
         clk: str = "UserCLK",
         inverted: bool = False,
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a clocked register always block.
 
         Args:
             reg: Register output signal name
-            regIn: Register input signal name
+            reg_in: Register input signal name
             clk: Clock signal name
             inverted: Whether to invert the input
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
         inv = "~" if inverted else ""
         template = f"""
 always @ (posedge {clk})
 begin
-    {reg} <= {inv}{regIn};
+    {reg} <= {inv}{reg_in};
 end
 """
-        self._add(template, indentLevel)
+        self._add(template, indent_level)
 
     def addAssignScalar(
         self,
@@ -482,17 +482,17 @@ end
         self._add("`endif", indentLevel)
 
     def add_bel_map_attribute(
-        self, configBitValues: list[tuple[str, int]], indentLevel: int = 0
+        self, config_bit_values: list[tuple[str, int]], indent_level: int = 0
     ) -> None:
         """Add the BEL mapping attribute as a Verilog attribute.
 
         Args:
-            configBitValues: List of (name, count) pairs for configuration bits
-            indentLevel: The indentation level
+            config_bit_values: List of (name, count) pairs for configuration bits
+            indent_level: The indentation level
         """
         template = "(* FABulous, BelMap"
         bit_count = 0
-        for value, count in configBitValues:
+        for value, count in config_bit_values:
             for i in range(count):
                 if i == 0:
                     template += f", {value}={bit_count}"
@@ -502,4 +502,4 @@ end
 
         template += " *)\n"
 
-        self._add(template, indentLevel)
+        self._add(template, indent_level)

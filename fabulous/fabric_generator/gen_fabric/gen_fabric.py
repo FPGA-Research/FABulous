@@ -79,15 +79,15 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
     # header
     fabricName = fabric.name
     writer.addHeader(fabricName)
-    writer.addParameterStart(indentLevel=1)
+    writer.addParameterStart(indent_level=1)
     writer.addParameter(
         "MaxFramesPerCol", "integer", fabric.maxFramesPerCol, indentLevel=2
     )
     writer.addParameter(
         "FrameBitsPerRow", "integer", fabric.frameBitsPerRow, indentLevel=2
     )
-    writer.addParameterEnd(indentLevel=1)
-    writer.addPortStart(indentLevel=1)
+    writer.addParameterEnd(indent_level=1)
+    writer.addPortStart(indent_level=1)
     for y, row in enumerate(fabric.tile):
         for x, tile in enumerate(row):
             if tile is not None:
@@ -593,7 +593,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                 compName=name,
                 compInsName=f"Tile_X{x}Y{y}_{name}",
                 portsPairs=portsPairs,
-                emulateParamPairs=emulateParamPairs,
+                emulate_param_pairs=emulateParamPairs,
                 add_keep=True,
             )
 
