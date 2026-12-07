@@ -78,18 +78,18 @@ class VerilogCodeGenerator(CodeGenerator):
         self._add(")", indent_level)
 
     def addParameter(
-        self, name: str, storageType: str, value: int | str, indentLevel: int = 0
+        self, name: str, storage_type: str, value: int | str, indentLevel: int = 0
     ) -> None:
         """Add a parameter declaration.
 
         Args:
             name: Parameter name
-            storageType: Parameter type or width specification
+            storage_type: Parameter type or width specification
             value: Default value, a bare integer or a sized literal
             indentLevel: The indentation level
         """
-        if storageType.startswith("["):
-            self._add(f"parameter {storageType} {name}={value},", indentLevel)
+        if storage_type.startswith("["):
+            self._add(f"parameter {storage_type} {name}={value},", indentLevel)
         else:
             self._add(f"parameter {name}={value},", indentLevel)
 
@@ -139,11 +139,11 @@ class VerilogCodeGenerator(CodeGenerator):
             attribute: Additional attributes to add as Verilog attribute
             indentLevel: The indentation level
         """
-        ioString = io.value.lower()
+        io_string = io.value.lower()
         if attribute:
             attribute = f"(* FABulous, {attribute} *) "
-        regString = "reg" if reg else ""
-        self._add(f"{attribute}{ioString} {regString} {name},", indentLevel)
+        reg_string = "reg" if reg else ""
+        self._add(f"{attribute}{io_string} {reg_string} {name},", indentLevel)
 
     def addPortVector(
         self,
@@ -164,12 +164,12 @@ class VerilogCodeGenerator(CodeGenerator):
             attribute: Additional attributes to add as Verilog attribute
             indentLevel: The indentation level
         """
-        ioString = io.value.lower()
-        regString = "reg" if reg else ""
+        io_string = io.value.lower()
+        reg_string = "reg" if reg else ""
         if attribute:
             attribute = f"(* FABulous, {attribute} *) "
         self._add(
-            f"{attribute}{ioString} {regString} [{msb_index}:0] {name},", indentLevel
+            f"{attribute}{io_string} {reg_string} [{msb_index}:0] {name},", indentLevel
         )
 
     def addDesignDescriptionStart(self, name: str, indent_level: int = 0) -> None:
@@ -216,7 +216,7 @@ class VerilogCodeGenerator(CodeGenerator):
     def addConnectionVector(
         self,
         name: str,
-        startIndex: str | int,
+        start_index: str | int,
         end_index: str | int = 0,
         reg: bool = False,
         indentLevel: int = 0,
@@ -225,13 +225,13 @@ class VerilogCodeGenerator(CodeGenerator):
 
         Args:
             name: Signal name
-            startIndex: Start index (MSB)
+            start_index: Start index (MSB)
             end_index: End index (LSB)
             reg: Whether to declare as `reg` type
             indentLevel: The indentation level
         """
         con_type = "reg" if reg else "wire"
-        self._add(f"{con_type}[{startIndex}:{end_index}] {name};", indentLevel)
+        self._add(f"{con_type}[{start_index}:{end_index}] {name};", indentLevel)
 
     def addLogicStart(self, indent_level: int = 0) -> None:
         """Start the logic section (no-op for Verilog).
@@ -252,7 +252,7 @@ class VerilogCodeGenerator(CodeGenerator):
         compName: str,
         compInsName: str,
         portsPairs: list[tuple[str, str]],
-        paramPairs: list[tuple[str, str]] | None = None,
+        param_pairs: list[tuple[str, str]] | None = None,
         emulate_param_pairs: list[tuple[str, str]] | None = None,
         add_keep: bool = False,
         indent_level: int = 0,
@@ -263,17 +263,17 @@ class VerilogCodeGenerator(CodeGenerator):
             compName: Module name
             compInsName: Instance name
             portsPairs: List of (port, signal) pairs for port mapping
-            paramPairs: List of (parameter, value) pairs for parameter mapping
+            param_pairs: List of (parameter, value) pairs for parameter mapping
             emulate_param_pairs: Parameters for emulation mode only
             add_keep: Whether to add a "keep" attribute to the instance
             indent_level: The indentation level
         """
         if emulate_param_pairs is None:
             emulate_param_pairs = []
-        if paramPairs is None:
-            paramPairs = []
-        if paramPairs:
-            port = [f".{i[0]}({i[1]})" for i in paramPairs]
+        if param_pairs is None:
+            param_pairs = []
+        if param_pairs:
+            port = [f".{i[0]}({i[1]})" for i in param_pairs]
             if add_keep:
                 self._add(f"(* keep *) {compName}", indent_level=indent_level)
             else:
@@ -310,13 +310,13 @@ class VerilogCodeGenerator(CodeGenerator):
             else:
                 self._add(f"{compName} {compInsName} (", indent_level=indent_level)
 
-        connectPair = []
+        connect_pair = []
         for i in portsPairs:
             tmp = i[1].replace("(", "[").replace(")", "]")
-            connectPair.append(f".{i[0]}({tmp})")
+            connect_pair.append(f".{i[0]}({tmp})")
 
         self._add(
-            (f",\n{' ':<{4 * (indent_level + 1)}}").join(connectPair),
+            (f",\n{' ':<{4 * (indent_level + 1)}}").join(connect_pair),
             indent_level=indent_level + 1,
         )
         self._add(");", indent_level=indent_level)
@@ -335,18 +335,18 @@ class VerilogCodeGenerator(CodeGenerator):
         int
             1 if file uses configuration bits, 0 otherwise
         """
-        configPortUsed = 0  # 1 means is used
+        config_port_used = 0  # 1 means is used
         with Path(file_name).open() as f:
             data = f.read()
 
         if result := re.search(
             r"NumberOfConfigBits.*?(\d+)", data, flags=re.IGNORECASE
         ):
-            configPortUsed = 1
+            config_port_used = 1
             if result.group(1) == "0":
-                configPortUsed = 0
+                config_port_used = 0
 
-        return configPortUsed
+        return config_port_used
 
     def addRegister(
         self,
@@ -401,8 +401,8 @@ end
         self,
         left: str,
         right: str,
-        widthL: int | str,
-        widthR: int | str,
+        width_l: int | str,
+        width_r: int | str,
         indent_level: int = 0,
         inverted: bool = False,
     ) -> None:
@@ -411,21 +411,21 @@ end
         Args:
             left: Left-hand side signal
             right: Right-hand side signal
-            widthL: Upper bound of slice
-            widthR: Lower bound of slice
+            width_l: Upper bound of slice
+            width_r: Lower bound of slice
             inverted: Whether to invert the right-hand side of the expression
             inverted: Whether to invert the right-hand side
         """
         inv = "~" if inverted else ""
-        self._add(f"assign {left} = {inv}{right}[{widthL}:{widthR}];", indent_level)
+        self._add(f"assign {left} = {inv}{right}[{width_l}:{width_r}];", indent_level)
 
     def add_mux_assign(
         self,
         output: str,
-        inputVector: str,
-        selectVector: str,
-        selectLow: int,
-        selectWidth: int,
+        input_vector: str,
+        select_vector: str,
+        select_low: int,
+        select_width: int,
         delay: int = 0,
         indent_level: int = 0,
     ) -> None:
@@ -433,53 +433,55 @@ end
 
         Args:
             output: Signal driven with the selected input
-            inputVector: Concatenated mux inputs being indexed
-            selectVector: Vector holding the select bits
-            selectLow: Index of the lowest select bit
-            selectWidth: Number of select bits
+            input_vector: Concatenated mux inputs being indexed
+            select_vector: Vector holding the select bits
+            select_low: Index of the lowest select bit
+            select_width: Number of select bits
             delay: Assignment delay
             indent_level: The indentation level
         """
-        if selectWidth == 1:
-            index = f"{selectVector}[{selectLow}]"
+        if select_width == 1:
+            index = f"{select_vector}[{select_low}]"
         else:
-            index = f"{selectVector}[{selectLow + selectWidth - 1}:{selectLow}]"
-        delayStr = f"#{delay} " if delay else ""
-        self._add(f"assign {delayStr}{output} = {inputVector}[{index}];", indent_level)
+            index = f"{select_vector}[{select_low + select_width - 1}:{select_low}]"
+        delay_str = f"#{delay} " if delay else ""
+        self._add(
+            f"assign {delay_str}{output} = {input_vector}[{index}];", indent_level
+        )
 
-    def addPreprocIfDef(self, macro: str, indentLevel: int = 0) -> None:
+    def addPreprocIfDef(self, macro: str, indent_level: int = 0) -> None:
         """Add an `ifdef` preprocessor directive.
 
         Args:
             macro: Macro name to check
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
-        self._add(f"`ifdef {macro}", indentLevel)
+        self._add(f"`ifdef {macro}", indent_level)
 
-    def add_preproc_if_not_def(self, macro: str, indentLevel: int = 0) -> None:
+    def add_preproc_if_not_def(self, macro: str, indent_level: int = 0) -> None:
         """Add an `ifndef` preprocessor directive.
 
         Args:
             macro: Macro name to check
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
-        self._add(f"`ifndef {macro}", indentLevel)
+        self._add(f"`ifndef {macro}", indent_level)
 
-    def add_preproc_else(self, indentLevel: int = 0) -> None:
+    def add_preproc_else(self, indent_level: int = 0) -> None:
         """Add an `else` preprocessor directive.
 
         Args:
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
-        self._add("`else", indentLevel)
+        self._add("`else", indent_level)
 
-    def addPreprocEndif(self, indentLevel: int = 0) -> None:
+    def addPreprocEndif(self, indent_level: int = 0) -> None:
         """Add an `endif` preprocessor directive.
 
         Args:
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
-        self._add("`endif", indentLevel)
+        self._add("`endif", indent_level)
 
     def add_bel_map_attribute(
         self, config_bit_values: list[tuple[str, int]], indent_level: int = 0

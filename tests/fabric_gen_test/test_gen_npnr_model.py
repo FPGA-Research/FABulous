@@ -67,7 +67,7 @@ def lut_fabric() -> Fabric:
         carry={},
         localShared={},
     )
-    tile = make_empty_tile("LUT4AB", pinOrderConfig={})
+    tile = make_empty_tile("LUT4AB", pin_order_config={})
     tile.bels = [bel]
     tile.withUserCLK = True
     tile.switch_matrix = SwitchMatrix(

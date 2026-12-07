@@ -217,14 +217,14 @@ def make_empty_tile(
     *,
     tileDir: Path = Path(),
     matrixDir: Path = Path(),
-    pinOrderConfig: dict | None = None,
+    pin_order_config: dict | None = None,
     config_bits: int = 0,
     frame_bits_per_row: int = FRAME_BITS_PER_ROW,
     max_frames_per_col: int = MAX_FRAMES_PER_COL,
 ) -> Tile:
     """Build a minimal Tile usable inside a SuperTile.tileMap.
 
-    Passing `pinOrderConfig={}` skips the GDS pin-order import; the `None`
+    Passing `pin_order_config={}` skips the GDS pin-order import; the `None`
     default preserves the original behaviour for callers that don't care.
     `config_bits` sets the switch matrix's declared config-bit count and gives
     the tile the default mapping of those bits.
@@ -239,7 +239,7 @@ def make_empty_tile(
         ),
         gen_ios=[],
         userCLK=False,
-        pinOrderConfig=pinOrderConfig,
+        pin_order_config=pin_order_config,
         config_mem=ConfigMem.default(
             config_bits,
             frame_bits_per_row=frame_bits_per_row,

@@ -104,7 +104,7 @@ class VHDLCodeGenerator(CodeGenerator):
         self._add(");", indent_level)
 
     def addParameter(
-        self, name: str, storageType: str, value: int | str, indentLevel: int = 0
+        self, name: str, storage_type: str, value: int | str, indentLevel: int = 0
     ) -> None:
         """Add a generic parameter declaration.
 
@@ -112,14 +112,14 @@ class VHDLCodeGenerator(CodeGenerator):
         ----------
         name : str
             Parameter name
-        storageType : str
+        storage_type : str
             Parameter type
         value : int | str
             Default value
         indentLevel : int
             The indentation level
         """
-        self._add(f"{name} : {storageType} := {value};", indentLevel)
+        self._add(f"{name} : {storage_type} := {value};", indentLevel)
 
     def addPortStart(self, indent_level: int = 0) -> None:
         """Start the port declaration section.
@@ -285,7 +285,7 @@ class VHDLCodeGenerator(CodeGenerator):
     def addConnectionVector(
         self,
         name: str,
-        startIndex: str | int,
+        start_index: str | int,
         end_index: str | int = 0,
         reg: bool = False,  # noqa: ARG002
         indentLevel: int = 0,
@@ -296,7 +296,7 @@ class VHDLCodeGenerator(CodeGenerator):
         ----------
         name : str
             Signal name
-        startIndex : str | int
+        start_index : str | int
             Start index (MSB)
         end_index : str | int
             End index (LSB)
@@ -306,7 +306,7 @@ class VHDLCodeGenerator(CodeGenerator):
             The indentation level
         """
         self._add(
-            f"signal {name} : STD_LOGIC_VECTOR( {startIndex} downto {end_index} );",
+            f"signal {name} : STD_LOGIC_VECTOR( {start_index} downto {end_index} );",
             indentLevel,
         )
 
@@ -405,8 +405,8 @@ end process;
         self,
         left: str,
         right: str,
-        widthL: str | int,
-        widthR: str | int,
+        width_l: str | int,
+        width_r: str | int,
         indent_level: int = 0,
         inverted: bool = False,
     ) -> None:
@@ -418,9 +418,9 @@ end process;
             Left-hand side signal
         right : str
             Right-hand side signal
-        widthL : str | int
+        width_l : str | int
             Upper bound of slice
-        widthR : str | int
+        width_r : str | int
             Lower bound of slice
         indent_level : int
             The indentation level
@@ -428,15 +428,17 @@ end process;
             Whether to invert the right-hand side
         """
         inv = "not " if inverted else ""
-        self._add(f"{left} <= {inv}{right}( {widthL} downto {widthR} );", indent_level)
+        self._add(
+            f"{left} <= {inv}{right}( {width_l} downto {width_r} );", indent_level
+        )
 
     def add_mux_assign(
         self,
         output: str,
-        inputVector: str,
-        selectVector: str,
-        selectLow: int,
-        selectWidth: int,
+        input_vector: str,
+        select_vector: str,
+        select_low: int,
+        select_width: int,
         delay: int = 0,
         indent_level: int = 0,
     ) -> None:
@@ -449,32 +451,32 @@ end process;
         ----------
         output : str
             Signal driven with the selected input.
-        inputVector : str
+        input_vector : str
             Concatenated mux inputs being indexed.
-        selectVector : str
+        select_vector : str
             Vector holding the select bits.
-        selectLow : int
+        select_low : int
             Index of the lowest select bit.
-        selectWidth : int
+        select_width : int
             Number of select bits.
         delay : int
             Delay in picoseconds.
         indent_level : int
             The indentation level.
         """
-        select_high = selectLow + selectWidth - 1
+        select_high = select_low + select_width - 1
         index = (
-            f"to_integer(unsigned({selectVector}({select_high} downto {selectLow})))"
+            f"to_integer(unsigned({select_vector}({select_high} downto {select_low})))"
         )
         delay_str = f" after {delay} ps" if delay else ""
-        self._add(f"{output} <= {inputVector}({index}){delay_str};", indent_level)
+        self._add(f"{output} <= {input_vector}({index}){delay_str};", indent_level)
 
     def addInstantiation(
         self,
         compName: str,
         compInsName: str,
         portsPairs: list[tuple[str, str]],
-        paramPairs: list[tuple[str, str]] | None = None,
+        param_pairs: list[tuple[str, str]] | None = None,
         emulate_param_pairs: list[tuple[str, str]] | None = None,
         add_keep: bool = False,  # noqa: ARG002 — accepted for API parity; VHDL has no keep attr
         indent_level: int = 0,
@@ -489,7 +491,7 @@ end process;
             Instance name
         portsPairs : list[tuple[str, str]]
             List of (port, signal) pairs for port mapping
-        paramPairs : list[tuple[str, str]] | None
+        param_pairs : list[tuple[str, str]] | None
             List of (parameter, value) pairs for generic mapping
         emulate_param_pairs : list[tuple[str, str]] | None
             Additional parameters (unused)
@@ -500,13 +502,13 @@ end process;
         """
         if emulate_param_pairs is None:
             emulate_param_pairs = []
-        if paramPairs is None:
-            paramPairs = []
+        if param_pairs is None:
+            param_pairs = []
         self._add(f"{compInsName} : {compName}", indent_level=indent_level)
-        if paramPairs:
+        if param_pairs:
             connect_pair = []
             self._add("generic map (", indent_level=indent_level + 1)
-            for i in paramPairs:
+            for i in param_pairs:
                 connect_pair.append(f"{i[0]} => {i[1]}")
             self._add(
                 (f",\n{' ':<{4 * (indent_level + 2)}}").join(connect_pair),
@@ -592,7 +594,7 @@ end process;
     def addPreprocIfDef(
         self,
         macro: str,  # noqa: ARG002
-        indentLevel: int = 0,  # noqa: ARG002
+        indent_level: int = 0,  # noqa: ARG002
     ) -> Never:
         """Define to keep parity with Verilog.
 
@@ -602,7 +604,7 @@ end process;
         ----------
         macro : str
             Macro name (unused).
-        indentLevel : int
+        indent_level : int
             Indentation level (unused).
 
         Returns
@@ -620,7 +622,7 @@ end process;
     def add_preproc_if_not_def(
         self,
         macro: str,  # noqa: ARG002
-        indentLevel: int = 0,  # noqa: ARG002
+        indent_level: int = 0,  # noqa: ARG002
     ) -> Never:
         """Define to keep parity with Verilog.
 
@@ -630,7 +632,7 @@ end process;
         ----------
         macro : str
             Macro name (unused).
-        indentLevel : int
+        indent_level : int
             Indentation level (unused).
 
         Returns
@@ -645,14 +647,14 @@ end process;
         """
         raise AssertionError("preprocessor not supported in VHDL")
 
-    def add_preproc_else(self, indentLevel: int = 0) -> Never:  # noqa: ARG002
+    def add_preproc_else(self, indent_level: int = 0) -> Never:  # noqa: ARG002
         """Define to keep parity with Verilog.
 
         VHDL does not support preprocessor directives.
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             Indentation level (unused).
 
         Returns
@@ -667,14 +669,14 @@ end process;
         """
         raise AssertionError("preprocessor not supported in VHDL")
 
-    def addPreprocEndif(self, indentLevel: int = 0) -> Never:  # noqa: ARG002
+    def addPreprocEndif(self, indent_level: int = 0) -> Never:  # noqa: ARG002
         """Define to keep parity with Verilog.
 
         VHDL does not support preprocessor directives.
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             Indentation level (unused).
 
         Returns
