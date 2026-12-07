@@ -127,6 +127,23 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 # declares, and usually ignores most of them. Renaming them to `_x` would break
 # the override.
 "tests/*" = ["D", "ARG002"]
+"fabulous/fabric_generator/gds_generator/script/tile_io_place.py" = ["TID251"]
+"tests/fabric_definition/test_fabric.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/flow_test/conftest.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/flow_test/test_fabric_macro_flow.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/flow_test/test_fabric_optimisation_flow.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/flow_test/test_gen_io_pin_config_yaml.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/flow_test/test_plugin_tile_flow.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/flow_test/test_tile_macro_flow.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/script_test/conftest.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/script_test/test_odb_power.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/test_gds_generator_helper.py" = ["D", "ARG002", "TID251"]
+"tests/repl_test/test_arguments.py" = ["D", "ARG002", "TID251"]
+"tests/repl_test/test_cli.py" = ["D", "ARG002", "TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"unittest.mock".msg = "Use the pytest-mock `mocker` fixture."
+"logging".msg = "Log with `from loguru import logger`."
 
 [lint.pydocstyle]
 convention = "numpy"
