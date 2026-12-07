@@ -397,7 +397,7 @@ class UserDesignCommandSet(ReplCommandSet):
             raise CommandError("Place and route failed")
 
     @with_annotated
-    def do_gen_bitStream_binary(
+    def do_gen_bitStream_binary(  # noqa: N802
         self,
         file: Annotated[Path, Argument(help_text="Path to the target file")],
     ) -> None:
@@ -421,7 +421,7 @@ class UserDesignCommandSet(ReplCommandSet):
             raise CommandError("Bitstream generation failed")
 
     @with_annotated
-    def do_run_FABulous_bitstream(
+    def do_run_FABulous_bitstream(  # noqa: N802
         self,
         file: Annotated[Path, Argument(help_text="Path to the target file")],
     ) -> None:

@@ -47,16 +47,16 @@ class FakeGeometry:
         self._ymax = ymax
         self._techLayer = techLayer
 
-    def xMin(self) -> int:  # noqa: N802
+    def xMin(self) -> int:
         return self._xmin
 
-    def yMin(self) -> int:  # noqa: N802
+    def yMin(self) -> int:
         return self._ymin
 
-    def xMax(self) -> int:  # noqa: N802
+    def xMax(self) -> int:
         return self._xmax
 
-    def yMax(self) -> int:  # noqa: N802
+    def yMax(self) -> int:
         return self._ymax
 
     def getTechLayer(self) -> FakeMetalLayersEnum:

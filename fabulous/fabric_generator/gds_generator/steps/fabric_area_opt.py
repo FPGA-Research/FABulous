@@ -5,7 +5,7 @@ from collections import defaultdict
 from concurrent.futures import Future
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, override
 
 import numpy as np
 from librelane.config.config import Config
@@ -760,6 +760,7 @@ class FabricAreaOptimisation(Step):
         n_row_vars = len(set(problem.row_groups.values()))
 
         class RoundRepair(Repair):
+            @override
             def _do(
                 self,
                 problem: Any,  # noqa: ANN401, ARG002

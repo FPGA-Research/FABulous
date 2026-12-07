@@ -61,7 +61,7 @@ class MockBPinPower:
     def __init__(self, rec: Recorder) -> None:
         self._rec = rec
 
-    def setPlacementStatus(self, status: str) -> None:  # noqa: N802
+    def setPlacementStatus(self, status: str) -> None:
         self._rec.placement_status.append(status)
 
 
@@ -90,7 +90,7 @@ class MockBPin:
         self._bterm = bterm
         self._status: str | None = None
 
-    def setPlacementStatus(self, status: str) -> None:  # noqa: N802
+    def setPlacementStatus(self, status: str) -> None:
         self._status = status
 
 
@@ -205,16 +205,16 @@ class MockGeometry:
         self._xmax = xmax
         self._ymax = ymax
 
-    def xMin(self) -> int:  # noqa: N802
+    def xMin(self) -> int:
         return self._xmin
 
-    def yMin(self) -> int:  # noqa: N802
+    def yMin(self) -> int:
         return self._ymin
 
-    def xMax(self) -> int:  # noqa: N802
+    def xMax(self) -> int:
         return self._xmax
 
-    def yMax(self) -> int:  # noqa: N802
+    def yMax(self) -> int:
         return self._ymax
 
 
@@ -504,7 +504,7 @@ class MockRect:
         self._x = _x0
         self._y = _y0
 
-    def moveTo(self, x: int, y: int) -> None:  # noqa: N802 (ODB-like API)
+    def moveTo(self, x: int, y: int) -> None:
         self._x = x
         self._y = y
 
@@ -547,7 +547,7 @@ class MockBPinIoPlace:
         self.status: str | None = None
         self.bterm_name = bterm_name
 
-    def setPlacementStatus(self, status: str) -> None:  # noqa: N802
+    def setPlacementStatus(self, status: str) -> None:
         self.status = status
 
 
@@ -618,19 +618,19 @@ class MockGeom:
     def __init__(self, layer: object, x1: int, y1: int, x2: int, y2: int) -> None:
         self._layer, self._x1, self._y1, self._x2, self._y2 = layer, x1, y1, x2, y2
 
-    def getTechLayer(self) -> object:  # noqa: D401, N802
+    def getTechLayer(self) -> object:  # noqa: D401
         return self._layer
 
-    def xMin(self) -> int:  # noqa: D401, N802
+    def xMin(self) -> int:  # noqa: D401
         return self._x1
 
-    def yMin(self) -> int:  # noqa: D401, N802
+    def yMin(self) -> int:  # noqa: D401
         return self._y1
 
-    def xMax(self) -> int:  # noqa: D401, N802
+    def xMax(self) -> int:  # noqa: D401
         return self._x2
 
-    def yMax(self) -> int:  # noqa: D401, N802
+    def yMax(self) -> int:  # noqa: D401
         return self._y2
 
 
@@ -640,7 +640,7 @@ class MockMPin:
     def __init__(self, geometry: list[MockGeom]) -> None:
         self._g = geometry
 
-    def getGeometry(self) -> list[MockGeom]:  # noqa: D401, N802
+    def getGeometry(self) -> list[MockGeom]:  # noqa: D401
         return self._g
 
 
@@ -650,7 +650,7 @@ class MockInst:
     def __init__(self, x: int = 0, y: int = 0) -> None:
         self._x, self._y = x, y
 
-    def getLocation(self) -> tuple[int, int]:  # noqa: D401, N802
+    def getLocation(self) -> tuple[int, int]:  # noqa: D401
         return (self._x, self._y)
 
 
@@ -673,7 +673,7 @@ class MockMTerm:
     def getMaster(self) -> MockMaster:  # noqa: D401
         return self._master
 
-    def getMPins(self) -> list[MockMPin]:  # noqa: D401, N802
+    def getMPins(self) -> list[MockMPin]:  # noqa: D401
         return self._mpins
 
 
@@ -696,7 +696,7 @@ class MockITerm:
     def getMTerm(self) -> MockMTerm:  # noqa: D401
         return self._mterm
 
-    def getInst(self) -> MockInst:  # noqa: D401, N802
+    def getInst(self) -> MockInst:  # noqa: D401
         return self._inst
 
 
@@ -714,7 +714,7 @@ class MockNetIoPlace:
     def getITerms(self) -> list[MockITerm]:  # noqa: D401
         return self._iterms
 
-    def getBTerms(self) -> list["MockBTermIoPlace"]:  # noqa: D401, N802
+    def getBTerms(self) -> list["MockBTermIoPlace"]:  # noqa: D401
         return self._bterms
 
 

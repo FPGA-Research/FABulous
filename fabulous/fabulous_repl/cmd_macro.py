@@ -512,7 +512,7 @@ class MacroFlowCommandSet(ReplCommandSet):
         """Run `gen_macro stitch`; this name is deprecated."""
         self._forward_deprecated("gen_fabric_macro", "gen_macro stitch", statement)
 
-    def do_run_FABulous_eFPGA_macro(self, statement: Statement | str) -> None:
+    def do_run_FABulous_eFPGA_macro(self, statement: Statement | str) -> None:  # noqa: N802
         """Run `gen_macro full`; this name is deprecated."""
         self._forward_deprecated(
             "run_FABulous_eFPGA_macro", "gen_macro full", statement

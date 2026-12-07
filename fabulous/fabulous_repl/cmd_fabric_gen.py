@@ -362,7 +362,7 @@ class FabricGenCommandSet(ReplCommandSet):
         if success:
             logger.info("FABulous fabric flow complete")
 
-    def do_run_FABulous_fabric(self, *_ignored: str) -> None:
+    def do_run_FABulous_fabric(self, *_ignored: str) -> None:  # noqa: N802
         """Generate the fabric based on the CSV file.
 
         deprecated: Use ``run_fab`` instead.
