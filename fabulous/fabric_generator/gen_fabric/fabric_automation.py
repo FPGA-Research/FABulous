@@ -1047,12 +1047,12 @@ def genIOBel(
 
     writer.add_comment(f"Generative IO BEL for {bel_name}", onNewLine=True)
     writer.add_comment("This is a generated file, please don't edit!", onNewLine=True)
-    writer.addNewLine()
+    writer.add_new_line()
 
     if config_bits > 0:
         writer.add_bel_map_attribute(bel_map)
 
-    writer.addHeader(f"{bel_name}")
+    writer.add_header(f"{bel_name}")
     writer.add_parameter_start(indent_level=1)
     writer.addParameter("NoConfigBits", "integer", config_bits, indentLevel=2)
     writer.add_parameter_end(indent_level=1)
@@ -1134,16 +1134,16 @@ def genIOBel(
                 indentLevel=2,
             )
 
-    writer.addPortEnd(indent_level=1)
-    writer.addHeaderEnd(f"{bel_name}")
-    writer.addNewLine()
+    writer.add_port_end(indent_level=1)
+    writer.add_header_end(f"{bel_name}")
+    writer.add_new_line()
     # declare architecture
     writer.add_design_description_start(f"{bel_name}")
-    writer.addLogicStart()
+    writer.add_logic_start()
 
     # gen_io config bit access
     if any(gio.config_access for gio in gen_ios):
-        writer.addNewLine()
+        writer.add_new_line()
         writer.add_comment("gen_io config access", onNewLine=True)
         if len(config_access_ports) != config_bits:
             raise SpecMissMatch(
@@ -1159,7 +1159,7 @@ def genIOBel(
             )
 
     # gen_io assignments
-    writer.addNewLine()
+    writer.add_new_line()
     # Each CLOCKED_MUX declaration uses the config bits after the previous ones.
     config_bit_offset = 0
     for gio in gen_ios:
@@ -1246,7 +1246,7 @@ def genIOBel(
                             ("S", select),
                             ("X", sink),
                         ]
-                        writer.addInstantiation(
+                        writer.add_instantiation(
                             compName="cus_mux21",
                             compInsName=f"inst_cus_mux21_{gio.prefix}{j}",
                             portsPairs=ports_pairs,
@@ -1281,9 +1281,9 @@ def genIOBel(
                             inverted=gio.inverted,
                         )
 
-    writer.addNewLine()
-    writer.addDesignDescriptionEnd()
-    writer.addNewLine()
+    writer.add_new_line()
+    writer.add_design_description_end()
+    writer.add_new_line()
     writer.writeToFile()
 
     bel: Bel = parse_bel_file(writer.outFileName, "")

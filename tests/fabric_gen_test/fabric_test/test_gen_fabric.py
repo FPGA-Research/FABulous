@@ -57,7 +57,7 @@ def test_generate_fabric_uses_fabric_name(mocker: MockerFixture) -> None:
 
     generateFabric(writer, fabric)
 
-    writer.addHeader.assert_called_once_with("test_fabric")
+    writer.add_header.assert_called_once_with("test_fabric")
 
 
 def _supertile(tmp_path: Path) -> SuperTile:

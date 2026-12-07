@@ -40,7 +40,7 @@ class VHDLCodeGenerator(CodeGenerator):
         else:
             self._add(f"{' ':<{indentLevel * 4}}" + f"-- {comment}{end}")
 
-    def addHeader(self, name: str, package: str = "", indent_level: int = 0) -> None:
+    def add_header(self, name: str, package: str = "", indent_level: int = 0) -> None:
         """Add VHDL entity header with standard libraries.
 
         Parameters
@@ -64,7 +64,7 @@ class VHDLCodeGenerator(CodeGenerator):
             self._add(package, indent_level)
         self._add(f"entity {name} is", indent_level)
 
-    def addHeaderEnd(self, name: str, indent_level: int = 0) -> None:
+    def add_header_end(self, name: str, indent_level: int = 0) -> None:
         """Add the entity end statement.
 
         Parameters
@@ -131,7 +131,7 @@ class VHDLCodeGenerator(CodeGenerator):
         """
         self._add("Port (", indent_level)
 
-    def addPortEnd(self, indent_level: int = 0) -> None:
+    def add_port_end(self, indent_level: int = 0) -> None:
         """End the port declaration section.
 
         Parameters
@@ -239,7 +239,7 @@ class VHDLCodeGenerator(CodeGenerator):
         """
         self._add(f"architecture Behavioral of {name} is", indent_level)
 
-    def addDesignDescriptionEnd(self, indent_level: int = 0) -> None:
+    def add_design_description_end(self, indent_level: int = 0) -> None:
         """End the architecture declaration.
 
         Parameters
@@ -282,7 +282,7 @@ class VHDLCodeGenerator(CodeGenerator):
         """
         self._add(f"signal {name} : STD_LOGIC;", indentLevel)
 
-    def addConnectionVector(
+    def add_connection_vector(
         self,
         name: str,
         start_index: str | int,
@@ -310,7 +310,7 @@ class VHDLCodeGenerator(CodeGenerator):
             indentLevel,
         )
 
-    def addLogicStart(self, indent_level: int = 0) -> None:
+    def add_logic_start(self, indent_level: int = 0) -> None:
         """Start the logic section (begin statement).
 
         Parameters
@@ -471,7 +471,7 @@ end process;
         delay_str = f" after {delay} ps" if delay else ""
         self._add(f"{output} <= {input_vector}({index}){delay_str};", indent_level)
 
-    def addInstantiation(
+    def add_instantiation(
         self,
         compName: str,
         compInsName: str,
@@ -545,7 +545,7 @@ end process;
             indent_level=indent_level + 2,
         )
         self._add(");", indent_level=indent_level + 1)
-        self.addNewLine()
+        self.add_new_line()
 
     def add_component_declaration_for_file(self, file_name: str | Path) -> int:
         """Add a component declaration extracted from a VHDL file.
@@ -588,7 +588,7 @@ end process;
                 result_list.append(i)
 
         self._add("\n".join(result_list))
-        self.addNewLine()
+        self.add_new_line()
         return config_port_used
 
     def addPreprocIfDef(

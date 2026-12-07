@@ -130,7 +130,7 @@ def genTileSwitchMatrix(
 
     # Generate header
     writer.add_comment(f"NumberOfConfigBits: {no_config_bits}")
-    writer.addHeader(f"{tile.name}_switch_matrix")
+    writer.add_header(f"{tile.name}_switch_matrix")
     if no_config_bits > 0:
         writer.add_parameter_start(indent_level=1)
         writer.addParameter("NoConfigBits", "integer", no_config_bits, indentLevel=2)
@@ -187,8 +187,8 @@ def genTileSwitchMatrix(
     if no_config_bits > 0:
         writer.addPortVector("ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2)
         writer.addPortVector("ConfigBits_N", IO.INPUT, "NoConfigBits-1", indentLevel=2)
-    writer.addPortEnd()
-    writer.addHeaderEnd(f"{tile.name}_switch_matrix")
+    writer.add_port_end()
+    writer.add_header_end(f"{tile.name}_switch_matrix")
     writer.add_design_description_start(f"{tile.name}_switch_matrix")
     _gen_switch_matrix_body(
         writer,
@@ -212,7 +212,7 @@ def _gen_switch_matrix_body(
 
     Called after the port list has been written. Handles constant declarations,
     signal declarations, mux instantiation, optional debug signals, and the
-    closing `addDesignDescriptionEnd` / `writeToFile` calls.
+    closing `add_design_description_end` / `writeToFile` calls.
 
     Parameters
     ----------
@@ -242,23 +242,23 @@ def _gen_switch_matrix_body(
             writer.add_constant(const, "0" if vhdl else "1'b0")
         else:
             writer.add_constant(const, "1" if vhdl else "1'b1")
-    writer.addNewLine()
+    writer.add_new_line()
 
     # signal declaration - one input-concat vector per multi-input mux
     for port_name in connections:
         if len(connections[port_name]) > 1:
-            writer.addConnectionVector(
+            writer.add_connection_vector(
                 f"{port_name}_input", f"{len(connections[port_name])}-1"
             )
 
     ### SwitchMatrixDebugSignals ### SwitchMatrixDebugSignals ###
     if switch_matrix_debug_signal:
-        writer.addNewLine()
+        writer.add_new_line()
         for port_name in connections:
             mux_size = len(connections[port_name])
             if mux_size >= 2:
                 padded_mux_size = 2 ** (mux_size - 1).bit_length() - 1
-                writer.addConnectionVector(
+                writer.add_connection_vector(
                     f"DEBUG_select_{port_name}",
                     f"{padded_mux_size.bit_length() - 1}",
                 )
@@ -271,7 +271,7 @@ def _gen_switch_matrix_body(
         onNewLine=True,
     )
 
-    writer.addLogicStart()
+    writer.add_logic_start()
 
     # the switch matrix implementation
     # we use the following variable to count the configuration bits of a
@@ -305,7 +305,7 @@ def _gen_switch_matrix_body(
                     connections[port_name][0],
                     delay=default_pip_delay,
                 )
-            writer.addNewLine()
+            writer.add_new_line()
         elif mux_size >= 2:
             padded_mux_size = 2 ** (mux_size - 1).bit_length()
             mux_component_name = f"cus_mux{padded_mux_size}1"
@@ -341,7 +341,7 @@ def _gen_switch_matrix_body(
             )
 
             if multiplexer_style == MultiplexerStyle.CUSTOM:
-                writer.addInstantiation(
+                writer.add_instantiation(
                     compName=mux_component_name,
                     compInsName=f"inst_{mux_component_name}_{port_name}",
                     portsPairs=ports_pairs,
@@ -369,7 +369,7 @@ def _gen_switch_matrix_body(
 
     if switch_matrix_debug_signal:
         logger.info(f"Generate debug signals for switch matrix in {name}")
-        writer.addNewLine()
+        writer.add_new_line()
         config_bitstream_position = 0
         old_config_bitstream_position = 0
         for port_name in connections:
@@ -386,7 +386,7 @@ def _gen_switch_matrix_body(
                 old_config_bitstream_position = config_bitstream_position
     ### SwitchMatrixDebugSignals ### SwitchMatrixDebugSignals ###
 
-    writer.addDesignDescriptionEnd()
+    writer.add_design_description_end()
     writer.writeToFile()
 
 
@@ -424,7 +424,7 @@ def gen_super_tile_switch_matrix(
     connections = super_tile.switch_matrix.connections
 
     writer.add_comment(f"NumberOfConfigBits: {no_config_bits}")
-    writer.addHeader(module_name)
+    writer.add_header(module_name)
     if no_config_bits > 0:
         writer.add_parameter_start(indent_level=1)
         writer.addParameter("NoConfigBits", "integer", no_config_bits, indentLevel=2)
@@ -471,8 +471,8 @@ def gen_super_tile_switch_matrix(
     if no_config_bits > 0:
         writer.addPortVector("ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2)
         writer.addPortVector("ConfigBits_N", IO.INPUT, "NoConfigBits-1", indentLevel=2)
-    writer.addPortEnd()
-    writer.addHeaderEnd(module_name)
+    writer.add_port_end()
+    writer.add_header_end(module_name)
     writer.add_design_description_start(module_name)
     _gen_switch_matrix_body(
         writer,

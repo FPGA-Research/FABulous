@@ -31,7 +31,7 @@ class VerilogCodeGenerator(CodeGenerator):
         else:
             self._add(f"{' ':<{indentLevel * 4}}" + f"// {comment}{end}")
 
-    def addHeader(
+    def add_header(
         self,
         name: str,
         package: str = "",  # noqa: ARG002
@@ -46,7 +46,7 @@ class VerilogCodeGenerator(CodeGenerator):
         """
         self._add(f"module {name}", indent_level)
 
-    def addHeaderEnd(self, name: str, indent_level: int = 0) -> None:
+    def add_header_end(self, name: str, indent_level: int = 0) -> None:
         """Add the module end statement (no-op for Verilog).
 
         Args:
@@ -101,7 +101,7 @@ class VerilogCodeGenerator(CodeGenerator):
         """
         self._add("(", indent_level)
 
-    def addPortEnd(self, indent_level: int = 0) -> None:
+    def add_port_end(self, indent_level: int = 0) -> None:
         """End the port declaration section.
 
         Args:
@@ -180,7 +180,7 @@ class VerilogCodeGenerator(CodeGenerator):
             indent_level: The indentation level (unused)
         """
 
-    def addDesignDescriptionEnd(self, indent_level: int = 0) -> None:
+    def add_design_description_end(self, indent_level: int = 0) -> None:
         """End the design description with endmodule.
 
         Args:
@@ -213,7 +213,7 @@ class VerilogCodeGenerator(CodeGenerator):
         con_type = "reg" if reg else "wire"
         self._add(f"{con_type} {name};", indentLevel)
 
-    def addConnectionVector(
+    def add_connection_vector(
         self,
         name: str,
         start_index: str | int,
@@ -233,7 +233,7 @@ class VerilogCodeGenerator(CodeGenerator):
         con_type = "reg" if reg else "wire"
         self._add(f"{con_type}[{start_index}:{end_index}] {name};", indentLevel)
 
-    def addLogicStart(self, indent_level: int = 0) -> None:
+    def add_logic_start(self, indent_level: int = 0) -> None:
         """Start the logic section (no-op for Verilog).
 
         Args:
@@ -247,7 +247,7 @@ class VerilogCodeGenerator(CodeGenerator):
             indent_level: The indentation level (unused)
         """
 
-    def addInstantiation(
+    def add_instantiation(
         self,
         compName: str,
         compInsName: str,
@@ -320,7 +320,7 @@ class VerilogCodeGenerator(CodeGenerator):
             indent_level=indent_level + 1,
         )
         self._add(");", indent_level=indent_level)
-        self.addNewLine()
+        self.add_new_line()
 
     def add_component_declaration_for_file(self, file_name: Path | str) -> int:
         """Check if a Verilog file uses configuration bits.
