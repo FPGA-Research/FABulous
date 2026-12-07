@@ -69,7 +69,7 @@ def gen_io_text(
     """Generate the GEN_IO BEL and return its HDL text."""
     style, suffix = request.param
     # Only the generated text is checked, so skip reading it back with Yosys.
-    mocker.patch.object(fabric_automation, "parseBelFile")
+    mocker.patch.object(fabric_automation, "parse_bel_file")
     mocker.patch.object(fabric_automation, "addBelsToPrim")
     context = mocker.patch.object(fabric_automation, "get_context").return_value
     context.proj_dir = tmp_path

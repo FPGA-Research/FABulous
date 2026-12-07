@@ -65,12 +65,12 @@ def generate_config_mem(
     writer.addHeader(f"{name}_ConfigMem")
     writer.addParameterStart(indent_level=1)
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
-        maxBits = memory.frame_bits_per_row * memory.max_frames_per_col
+        max_bits = memory.frame_bits_per_row * memory.max_frames_per_col
         writer.addPreprocIfDef("EMULATION")
         writer.addParameter(
             "Emulate_Bitstream",
-            f"[{maxBits - 1}:0]",
-            f"{maxBits}'b0",
+            f"[{max_bits - 1}:0]",
+            f"{max_bits}'b0",
             indentLevel=2,
         )
         writer.addPreprocEndif()
@@ -110,7 +110,9 @@ def generate_config_mem(
         writer.addPreprocIfDef("EMULATION")
         for crosspoint, bit in memory.bit_at.items():
             index = crosspoint.frame * memory.frame_bits_per_row + crosspoint.data_bit
-            writer.addAssignScalar(f"ConfigBits[{bit}]", f"Emulate_Bitstream[{index}]")
+            writer.add_assign_scalar(
+                f"ConfigBits[{bit}]", f"Emulate_Bitstream[{index}]"
+            )
         writer.add_preproc_else()
     writer.addNewLine()
     writer.addNewLine()
@@ -146,7 +148,7 @@ def generate_config_mem(
                     ],
                 )
                 d_source = f"ConfigBits[{bit}]"
-            writer.addAssignScalar("CONFout", f"ConfigBits[{chain[-1]}]")
+            writer.add_assign_scalar("CONFout", f"ConfigBits[{chain[-1]}]")
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
         writer.addPreprocEndif()
     writer.addDesignDescriptionEnd()

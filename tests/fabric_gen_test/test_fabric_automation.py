@@ -52,7 +52,7 @@ MULADD_VHDL_SRC = (
     / "fabulous/fabric_files/FABulous_project_template_vhdl"
     / "Tile/DSP/DSP_bot/MULADD.vhdl"
 )
-PARSE = "fabulous.fabric_generator.gen_fabric.fabric_automation.parseBelFile"
+PARSE = "fabulous.fabric_generator.gen_fabric.fabric_automation.parse_bel_file"
 
 
 def make_bel(
@@ -556,7 +556,7 @@ def test_regeneration_refreshes_prim_stub(
     parse.return_value = _wide_bel(tile_dir / "WIDE.v", outputs=outputs)
     # The single tile's list generation parses the BEL again, through parse_csv.
     mocker.patch(
-        "fabulous.fabric_generator.parser.parse_csv.parseBelFile",
+        "fabulous.fabric_generator.parser.parse_csv.parse_bel_file",
         return_value=parse.return_value,
     )
     generateCustomTileConfig(tile_dir, overwrite=True)

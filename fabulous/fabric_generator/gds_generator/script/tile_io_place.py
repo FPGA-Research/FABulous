@@ -1029,16 +1029,16 @@ def io_place(
     )
 
     # generate slots
-    DIE_AREA = reader.block.getDieArea()
-    BLOCK_LL_X = DIE_AREA.xMin()
-    BLOCK_LL_Y = DIE_AREA.yMin()
-    BLOCK_UR_X = DIE_AREA.xMax()
-    BLOCK_UR_Y = DIE_AREA.yMax()
+    die_area = reader.block.getDieArea()
+    block_ll_x = die_area.xMin()
+    block_ll_y = die_area.yMin()
+    block_ur_x = die_area.xMax()
+    block_ur_y = die_area.yMax()
 
     # Physical dimensions for proportional track allocation
-    die_width = BLOCK_UR_X - BLOCK_LL_X
+    die_width = block_ur_x - block_ll_x
 
-    die_height = BLOCK_UR_Y - BLOCK_LL_Y
+    die_height = block_ur_y - block_ll_y
 
     plan = PinPlacementPlan(config_data, bterms, unmatched_error)
     debug("Segment plan: %s", plan.segments_by_side)
@@ -1148,17 +1148,17 @@ def io_place(
                 if side in {Side.NORTH, Side.SOUTH}:
                     rect = odb.Rect(0, 0, v_width, v_length + v_extension)
                     if side is Side.NORTH:
-                        y = BLOCK_UR_Y - v_length
+                        y = block_ur_y - v_length
                     else:
-                        y = BLOCK_LL_Y - v_extension
+                        y = block_ll_y - v_extension
                     rect.moveTo(slot - v_width // 2, y)
                     odb.dbBox_create(pin_bpin, v_layer, *rect.ll(), *rect.ur())
                 else:
                     rect = odb.Rect(0, 0, h_length + h_extension, h_width)
                     if side is Side.EAST:
-                        x = BLOCK_UR_X - h_length
+                        x = block_ur_x - h_length
                     else:
-                        x = BLOCK_LL_X - h_extension
+                        x = block_ll_x - h_extension
                     rect.moveTo(x, slot - h_width // 2)
                     odb.dbBox_create(pin_bpin, h_layer, *rect.ll(), *rect.ur())
 

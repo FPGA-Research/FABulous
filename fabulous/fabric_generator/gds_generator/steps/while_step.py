@@ -45,14 +45,14 @@ class WhileStep(Step):
 
     _current_iter_dir: Path | None = None
 
-    def __init_subclass__(Self):  # noqa: ANN204, D105
+    def __init_subclass__(cls):  # noqa: ANN204, D105
         super().__init_subclass__()
         available_inputs = set()
 
         input_set: set[DesignFormat] = set()
         output_set: set[DesignFormat] = set()
         config_var_dict: dict[str, Variable] = {}
-        for step in Self.Steps:
+        for step in cls.Steps:
             for input in step.inputs:  # noqa: A001
                 if input not in available_inputs:
                     input_set.add(input)
@@ -70,13 +70,13 @@ class WhileStep(Step):
                         )
                 else:
                     config_var_dict[cvar.name] = cvar
-        Self.inputs = list(input_set)
-        if Self.outputs == NotImplemented:  # Allow for setting explicit outputs
-            Self.outputs = list(output_set)
-        if Self.config_vars:
-            config_var_dict.update({v.name: v for v in Self.config_vars})
+        cls.inputs = list(input_set)
+        if cls.outputs == NotImplemented:  # Allow for setting explicit outputs
+            cls.outputs = list(output_set)
+        if cls.config_vars:
+            config_var_dict.update({v.name: v for v in cls.config_vars})
         config_var_dict.setdefault(_SUBSTITUTE_STEPS_VAR.name, _SUBSTITUTE_STEPS_VAR)
-        Self.config_vars = list(config_var_dict.values())
+        cls.config_vars = list(config_var_dict.values())
 
     def condition(self, _state: State, /) -> bool:
         """Return true if the condition is met and keep the loop going."""
@@ -135,8 +135,8 @@ class WhileStep(Step):
             current_state = self.pre_iteration_callback(current_state)
             full_iter_completed = False
             # loop body
-            for si, cStep in enumerate(loop_steps):
-                step = cStep(self.config, current_state)
+            for si, c_step in enumerate(loop_steps):
+                step = c_step(self.config, current_state)
                 try:
                     self._current_iter_dir = Path(self.step_dir) / f"iter_{i}"
                     current_state = step.start(

@@ -27,7 +27,7 @@ class Gen_IO:
         This means a fabric INPUT is an OUTPUT globally and vice versa.
     configBit : int
         The number of accessible config bits for config access GEN_IO.
-    configAccess : bool
+    config_access : bool
         Whether the GEN_IO is config access.
         Routes access to config bits, directly to TOP.
         This GEN_IOs are not connected to the switchmatrix,
@@ -57,7 +57,7 @@ class Gen_IO:
     configBit: int = 0
 
     # Parameters for GEN_IO:
-    configAccess: bool = False
+    config_access: bool = False
     inverted: bool = False
     clocked: bool = False
     clockedComb: bool = False

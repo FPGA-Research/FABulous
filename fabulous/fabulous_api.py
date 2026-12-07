@@ -639,8 +639,8 @@ class FABulous_API:
 
         suffix = self.writer.file_extension.removeprefix(".")
 
-        gios = [gio for gio in tile.gen_ios if not gio.configAccess]
-        gio_config_access = [gio for gio in tile.gen_ios if gio.configAccess]
+        gios = [gio for gio in tile.gen_ios if not gio.config_access]
+        gio_config_access = [gio for gio in tile.gen_ios if gio.config_access]
 
         if gios:
             bel_path = tile.tileDir.parent / f"{tile.name}_GenIO.{suffix}"

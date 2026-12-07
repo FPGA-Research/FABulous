@@ -348,7 +348,7 @@ class VerilogCodeGenerator(CodeGenerator):
 
         return config_port_used
 
-    def addRegister(
+    def add_register(
         self,
         reg: str,
         reg_in: str,
@@ -374,7 +374,7 @@ end
 """
         self._add(template, indent_level)
 
-    def addAssignScalar(
+    def add_assign_scalar(
         self,
         left: str,
         right: str | list[str],
@@ -397,7 +397,7 @@ end
         else:
             self._add(f"assign {left} = {inv}{right};")
 
-    def addAssignVector(
+    def add_assign_vector(
         self,
         left: str,
         right: str,

@@ -568,7 +568,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addRegister(
+    def add_register(
         self,
         reg: str,
         reg_in: str,
@@ -613,7 +613,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addAssignScalar(
+    def add_assign_scalar(
         self,
         left: str,
         right: str | list[str],
@@ -649,7 +649,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addAssignVector(
+    def add_assign_vector(
         self,
         left: str,
         right: str,

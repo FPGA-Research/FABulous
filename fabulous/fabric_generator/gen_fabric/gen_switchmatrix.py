@@ -294,11 +294,11 @@ def _gen_switch_matrix_body(
         )
         if muxSize == 1:
             if connections[portName][0] == "0":
-                writer.addAssignScalar(portName, "0")
+                writer.add_assign_scalar(portName, "0")
             elif connections[portName][0] == "1":
-                writer.addAssignScalar(portName, "1")
+                writer.add_assign_scalar(portName, "1")
             else:
-                writer.addAssignScalar(
+                writer.add_assign_scalar(
                     portName,
                     connections[portName][0],
                     delay=default_pip_delay,
@@ -330,7 +330,7 @@ def _gen_switch_matrix_body(
             portsPairs.append(("X", f"{portName}"))
 
             # Drive the mux input vector for both mux styles.
-            writer.addAssignScalar(
+            writer.add_assign_scalar(
                 f"{portName}_input",
                 connections[portName][::-1],
                 delay=default_pip_delay,
@@ -373,7 +373,7 @@ def _gen_switch_matrix_body(
             if muxSize >= 2:
                 paddedMuxSize = 2 ** (muxSize - 1).bit_length()
                 configBitstreamPosition += paddedMuxSize.bit_length() - 1
-                writer.addAssignVector(
+                writer.add_assign_vector(
                     f"DEBUG_select_{portName:<15}",
                     "ConfigBits",
                     f"{configBitstreamPosition - 1}",

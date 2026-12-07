@@ -239,14 +239,14 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
 
     if fabric.configBitMode == ConfigBitMode.FRAME_BASED:
         for y in range(len(fabric.tile)):
-            writer.addAssignVector(
+            writer.add_assign_vector(
                 f"Row_Y{y}_FrameData",
                 "FrameData",
                 f"FrameBitsPerRow*({y}+1)-1",
                 f"FrameBitsPerRow*{y}",
             )
         for x in range(len(fabric.tile[0])):
-            writer.addAssignVector(
+            writer.add_assign_vector(
                 f"Column_X{x}_FrameStrobe",
                 "FrameStrobe",
                 f"MaxFramesPerCol*({x}+1)-1",
@@ -601,9 +601,9 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         writer.addNewLine()
         writer.addComment("FlipFlop chain endpoint tie-offs", onNewLine=True)
         # Head of the chain: fabric-level CONFin drives conf_data[0].
-        writer.addAssignScalar("conf_data[0]", "CONFin")
+        writer.add_assign_scalar("conf_data[0]", "CONFin")
         # Tail of the chain: last tile's CONFout drives fabric-level CONFout.
-        writer.addAssignScalar("CONFout", f"conf_data[{chain_counter}]")
+        writer.add_assign_scalar("CONFout", f"conf_data[{chain_counter}]")
 
     writer.addDesignDescriptionEnd()
     writer.writeToFile()
