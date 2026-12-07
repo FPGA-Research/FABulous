@@ -222,7 +222,7 @@ def test_iter_supertile_anchors_yields_top_left_anchor(tmp_path: Path) -> None:
         tile=[[top], [bot]],
         numberOfRows=2,
         numberOfColumns=1,
-        superTileDic={"DSP": supertile},
+        super_tile_dic={"DSP": supertile},
     )
 
     anchors = list(iter_super_tile_anchors(fabric))
@@ -402,7 +402,7 @@ def test_holed_supertile_wires_the_cells_it_occupies(
         tile=tileMap,
         numberOfRows=len(layout),
         numberOfColumns=len(layout[0]),
-        superTileDic={"Holed": supertile},
+        super_tile_dic={"Holed": supertile},
         configBitMode=ConfigBitMode.FRAME_BASED,
     )
 

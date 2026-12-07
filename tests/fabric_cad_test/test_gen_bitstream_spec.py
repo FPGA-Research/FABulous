@@ -169,7 +169,7 @@ def test_spec_is_internally_consistent(generated_fabric: Fabric) -> None:
     arch = spec["ArchSpecs"]
     assert arch["FrameBitsPerRow"] == fabric.frameBitsPerRow
     assert arch["MaxFramesPerCol"] == fabric.maxFramesPerCol
-    assert arch["FrameSelectWidth"] == fabric.frameSelectWidth
+    assert arch["FrameSelectWidth"] == fabric.frame_select_width
     assert arch["DesyncBit"] == fabric.desync_flag
     # the flag must mirror the detector on the actual fabric
     assert arch["IncludeBorderRows"] == border_rows_have_config_bits(fabric)
@@ -371,7 +371,7 @@ def _build_fabric(
         gen_ios=[],
         userCLK=False,
     )
-    tile.wireList = wires
+    tile.wire_list = wires
 
     fabric = Fabric(fabric_dir=root)
     fabric.tile = [[tile]]

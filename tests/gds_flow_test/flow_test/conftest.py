@@ -217,7 +217,7 @@ def mock_fabric(mocker: MockerFixture) -> MagicMock:
     fabric.name = "TestFabric"
     fabric.numberOfRows = 2
     fabric.numberOfColumns = 2
-    fabric.superTileDic = {}
+    fabric.super_tile_dic = {}
     return fabric
 
 

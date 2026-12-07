@@ -91,7 +91,7 @@ class Tile:
         The list of GEN_IOs of the tile
     withUserCLK : bool
         Whether the tile has a userCLK port. Default is False.
-    wireList : list[Wire]
+    wire_list : list[Wire]
         The list of wires of the tile
     tileDir : Path
         The path to the tile folder
@@ -108,7 +108,7 @@ class Tile:
     config_mem: ConfigMem
     gen_ios: list[Gen_IO]
     withUserCLK: bool = False
-    wireList: list[Wire] = field(default_factory=list)
+    wire_list: list[Wire] = field(default_factory=list)
     tileDir: Path = Path()
     partOfSuperTile: bool = False
     pinOrderConfig: dict = field(default_factory=dict)
@@ -131,7 +131,7 @@ class Tile:
         self.gen_ios = gen_ios
         self.switch_matrix = switch_matrix
         self.withUserCLK = userCLK
-        self.wireList = []
+        self.wire_list = []
         self.tileDir = tileDir
         self.config_mem = config_mem
 

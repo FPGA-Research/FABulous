@@ -125,7 +125,7 @@ class SetupCommandSet(ReplCommandSet):
             f.stem for f in (repl.projectDir / "Tile/").iterdir() if f.is_dir()
         ]
         tile_by_fabric = list(repl.fabulousAPI.fabric.tileDic.keys())
-        super_tile_by_fabric = list(repl.fabulousAPI.fabric.superTileDic.keys())
+        super_tile_by_fabric = list(repl.fabulousAPI.fabric.super_tile_dic.keys())
         repl.all_tile = list(
             set(tile_by_path) & set(tile_by_fabric + super_tile_by_fabric)
         )

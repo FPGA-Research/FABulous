@@ -46,7 +46,7 @@ def mock_fabric(mocker: MockerFixture) -> MagicMock:
     """Create a mock fabric for testing."""
     fabric: MagicMock = mocker.MagicMock()
     fabric.tileDic = {"tile1": mocker.MagicMock(), "tile2": mocker.MagicMock()}
-    fabric.superTileDic = {}
+    fabric.super_tile_dic = {}
     return fabric
 
 
@@ -138,7 +138,7 @@ class TestValidateProjectDir:
         supertile: MagicMock = mocker.MagicMock()
         supertile.tiles = [mocker.MagicMock(name="subtile1")]
         supertile.tiles[0].name = "subtile1"
-        fabric.superTileDic = {"SuperTile1": supertile}
+        fabric.super_tile_dic = {"SuperTile1": supertile}
 
         tile_dir: Path = tmp_path / "Tile"
         tile_dir.mkdir()
@@ -160,7 +160,7 @@ class TestValidateProjectDir:
 
         supertile: MagicMock = mocker.MagicMock()
         supertile.tiles = []
-        fabric.superTileDic = {"SuperTile1": supertile}
+        fabric.super_tile_dic = {"SuperTile1": supertile}
 
         tile_dir: Path = tmp_path / "Tile"
         tile_dir.mkdir()

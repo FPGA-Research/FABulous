@@ -173,7 +173,7 @@ class SuperTile:
             A list of tuples which contains the internal connected port
             and the x and y coordinate of the tile.
         """
-        internalConnections = []
+        internal_connections = []
         for y, row in enumerate(self.tileMap):
             for x, tile in enumerate(row):
                 if tile is None:
@@ -182,23 +182,23 @@ class SuperTile:
                     0 <= y - 1 < len(self.tileMap)
                     and self.tileMap[y - 1][x] is not None
                 ):
-                    internalConnections.append((tile.getNorthSidePorts(), x, y))
+                    internal_connections.append((tile.getNorthSidePorts(), x, y))
                 if (
                     0 <= x + 1 < len(self.tileMap[0])
                     and self.tileMap[y][x + 1] is not None
                 ):
-                    internalConnections.append((tile.getEastSidePorts(), x, y))
+                    internal_connections.append((tile.getEastSidePorts(), x, y))
                 if (
                     0 <= y + 1 < len(self.tileMap)
                     and self.tileMap[y + 1][x] is not None
                 ):
-                    internalConnections.append((tile.getSouthSidePorts(), x, y))
+                    internal_connections.append((tile.getSouthSidePorts(), x, y))
                 if (
                     0 <= x - 1 < len(self.tileMap[0])
                     and self.tileMap[y][x - 1] is not None
                 ):
-                    internalConnections.append((tile.getWestSidePorts(), x, y))
-        return internalConnections
+                    internal_connections.append((tile.getWestSidePorts(), x, y))
+        return internal_connections
 
     def get_anchor_tile_coords(self) -> tuple[int, int]:
         """Return the local (x, y) of the first non-None tile in row-major order.

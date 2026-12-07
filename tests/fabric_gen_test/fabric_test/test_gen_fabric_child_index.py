@@ -59,7 +59,7 @@ def test_supertile_bottom_child_usrclk_connects_to_global(
         tile=[[top], [bot]],
         numberOfRows=2,
         numberOfColumns=1,
-        superTileDic={"ST": supertile},
+        super_tile_dic={"ST": supertile},
     )
 
     writer = code_generator_factory(".v", "eFPGA")

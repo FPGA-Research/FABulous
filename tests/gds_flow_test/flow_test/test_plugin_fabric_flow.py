@@ -394,7 +394,7 @@ class TestAutoDiscoveryIncludesSuperTiles:
         mock_fabric = mocker.MagicMock()
         mock_fabric.name = "MyFab"
         mock_fabric.tileDic = {"LUT4AB": regular, "DSP_top": subtile}
-        mock_fabric.superTileDic = {"DSP": mocker.MagicMock()}
+        mock_fabric.super_tile_dic = {"DSP": mocker.MagicMock()}
 
         mocker.patch.object(
             plugin_fabric_flow, "parseFabricCSV", return_value=mock_fabric

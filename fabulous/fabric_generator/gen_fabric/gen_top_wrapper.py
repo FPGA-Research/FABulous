@@ -145,10 +145,10 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     )
     writer.addParameter("desync_flag", "integer", fabric.desync_flag, indentLevel=2)
     writer.addParameter(
-        "FrameSelectWidth", "integer", fabric.frameSelectWidth, indentLevel=2
+        "FrameSelectWidth", "integer", fabric.frame_select_width, indentLevel=2
     )
     writer.addParameter(
-        "RowSelectWidth", "integer", fabric.rowSelectWidth, indentLevel=2
+        "RowSelectWidth", "integer", fabric.row_select_width, indentLevel=2
     )
     writer.addParameterEnd(indentLevel=1)
     writer.addPortStart(indentLevel=1)

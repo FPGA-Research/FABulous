@@ -232,7 +232,7 @@ def chain_cli(cli: FABulousREPL) -> FABulousREPL:
     cli.fabulousAPI.fabric.configBitMode = ConfigBitMode.FLIPFLOP_CHAIN
     for tile in cli.fabulousAPI.fabric.tileDic.values():
         tile.config_mem = empty_config_mem(tile.config_mem.source)
-    for super_tile in cli.fabulousAPI.fabric.superTileDic.values():
+    for super_tile in cli.fabulousAPI.fabric.super_tile_dic.values():
         super_tile.config_mem = empty_config_mem(super_tile.config_mem.source)
     return cli
 
@@ -267,7 +267,7 @@ def test_a_supertile_with_no_bits_of_its_own_needs_no_master_mapping(
     chain_cli: FABulousREPL,
 ) -> None:
     """A supertile with no bits of its own does not read its master's mapping."""
-    super_tile = chain_cli.fabulousAPI.fabric.superTileDic["DSP"]
+    super_tile = chain_cli.fabulousAPI.fabric.super_tile_dic["DSP"]
     memory = super_tile.config_mem
 
     chain_cli.fabulousAPI.gen_super_tile_config_mem("DSP")
@@ -278,7 +278,7 @@ def test_a_supertile_with_no_bits_of_its_own_needs_no_master_mapping(
 def test_an_unused_supertile_still_finds_its_master(cli: FABulousREPL) -> None:
     """An unused supertile's master is found among the unused tiles."""
     fabric = cli.fabulousAPI.fabric
-    super_tile = fabric.superTileDic.pop("DSP")
+    super_tile = fabric.super_tile_dic.pop("DSP")
     fabric.unusedSuperTileDic["DSP"] = super_tile
     for child in super_tile.tiles:
         fabric.unusedTileDic[child.name] = fabric.tileDic.pop(child.name)
@@ -297,7 +297,7 @@ def test_a_supertile_will_not_borrow_from_an_ungenerated_master(
     cli: FABulousREPL,
 ) -> None:
     """A supertile mapping is refused until its master's mapping exists."""
-    super_tile = cli.fabulousAPI.fabric.superTileDic["DSP"]
+    super_tile = cli.fabulousAPI.fabric.super_tile_dic["DSP"]
     # The demo supertile has no bits of its own.
     super_tile.switch_matrix = SwitchMatrix(
         matrix_file=super_tile.directory / "DSP_switch_matrix.list",

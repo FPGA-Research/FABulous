@@ -355,7 +355,7 @@ class TestValidateTileSizes:
     ) -> None:
         """Test validation also checks supertiles."""
         # Modify mock_fabric to include a supertile
-        mock_fabric.superTileDic = {"super1": mocker.MagicMock()}
+        mock_fabric.super_tile_dic = {"super1": mocker.MagicMock()}
 
         tile_sizes: dict[str, tuple[Decimal, Decimal]] = {
             "tile1": (Decimal(100), Decimal(200)),
