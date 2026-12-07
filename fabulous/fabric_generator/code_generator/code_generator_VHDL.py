@@ -18,7 +18,11 @@ class VHDLCodeGenerator(CodeGenerator):
     file_extension = ".vhdl"
 
     def add_comment(
-        self, comment: str, onNewLine: bool = False, end: str = "", indentLevel: int = 0
+        self,
+        comment: str,
+        onNewLine: bool = False,
+        end: str = "",
+        indent_level: int = 0,
     ) -> None:
         """Add a VHDL comment to the generated code.
 
@@ -30,15 +34,15 @@ class VHDLCodeGenerator(CodeGenerator):
             Whether to add the comment on a new line
         end : str
             Additional text to append at the end
-        indentLevel : int
+        indent_level : int
             The indentation level for the comment
         """
         if onNewLine:
             self._add("")
         if self._content:
-            self._content[-1] += f"{' ':<{indentLevel * 4}}" + f"-- {comment}{end}"
+            self._content[-1] += f"{' ':<{indent_level * 4}}" + f"-- {comment}{end}"
         else:
-            self._add(f"{' ':<{indentLevel * 4}}" + f"-- {comment}{end}")
+            self._add(f"{' ':<{indent_level * 4}}" + f"-- {comment}{end}")
 
     def add_header(self, name: str, package: str = "", indent_level: int = 0) -> None:
         """Add VHDL entity header with standard libraries.
@@ -160,7 +164,7 @@ class VHDLCodeGenerator(CodeGenerator):
         io: IO,
         reg: bool = False,  # noqa: ARG002
         attribute: str = "",
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a scalar port declaration.
 
@@ -174,7 +178,7 @@ class VHDLCodeGenerator(CodeGenerator):
             Register flag (unused in VHDL)
         attribute : str
             Additional attributes to add as a comment
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
         io_vhdl = ""
@@ -185,7 +189,7 @@ class VHDLCodeGenerator(CodeGenerator):
         if attribute:
             attribute = f" -- {attribute}"
         self._add(
-            f"{name:<10} : {io_vhdl} STD_LOGIC;{attribute}", indent_level=indentLevel
+            f"{name:<10} : {io_vhdl} STD_LOGIC;{attribute}", indent_level=indent_level
         )
 
     def add_port_vector(
@@ -267,7 +271,7 @@ class VHDLCodeGenerator(CodeGenerator):
         self,
         name: str,
         reg: bool = False,  # noqa: ARG002
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a scalar signal declaration.
 
@@ -277,10 +281,10 @@ class VHDLCodeGenerator(CodeGenerator):
             Signal name
         reg : bool
             Register flag (unused in VHDL)
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        self._add(f"signal {name} : STD_LOGIC;", indentLevel)
+        self._add(f"signal {name} : STD_LOGIC;", indent_level)
 
     def add_connection_vector(
         self,
@@ -288,7 +292,7 @@ class VHDLCodeGenerator(CodeGenerator):
         start_index: str | int,
         end_index: str | int = 0,
         reg: bool = False,  # noqa: ARG002
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a vector signal declaration.
 
@@ -302,12 +306,12 @@ class VHDLCodeGenerator(CodeGenerator):
             End index (LSB)
         reg : bool
             Register flag (unused in VHDL)
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
         self._add(
             f"signal {name} : STD_LOGIC_VECTOR( {start_index} downto {end_index} );",
-            indentLevel,
+            indent_level,
         )
 
     def add_logic_start(self, indent_level: int = 0) -> None:
@@ -473,8 +477,8 @@ end process;
 
     def add_instantiation(
         self,
-        compName: str,
-        compInsName: str,
+        comp_name: str,
+        comp_ins_name: str,
         portsPairs: list[tuple[str, str]],
         param_pairs: list[tuple[str, str]] | None = None,
         emulate_param_pairs: list[tuple[str, str]] | None = None,
@@ -485,9 +489,9 @@ end process;
 
         Parameters
         ----------
-        compName : str
+        comp_name : str
             Component name
-        compInsName : str
+        comp_ins_name : str
             Instance name
         portsPairs : list[tuple[str, str]]
             List of (port, signal) pairs for port mapping
@@ -504,7 +508,7 @@ end process;
             emulate_param_pairs = []
         if param_pairs is None:
             param_pairs = []
-        self._add(f"{compInsName} : {compName}", indent_level=indent_level)
+        self._add(f"{comp_ins_name} : {comp_name}", indent_level=indent_level)
         if param_pairs:
             connect_pair = []
             self._add("generic map (", indent_level=indent_level + 1)

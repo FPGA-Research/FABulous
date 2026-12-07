@@ -153,23 +153,23 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_parameter_end(indent_level=1)
     writer.add_port_start(indent_level=1)
 
-    writer.add_comment("External IO port", onNewLine=True, indentLevel=2)
+    writer.add_comment("External IO port", onNewLine=True, indent_level=2)
     for name, group in sorted(portGroups.items(), key=lambda x: x[0]):
         if fabric.numberOfBRAMs > 0 and ("RAM2FAB" in name or "FAB2RAM" in name):
             continue
         writer.add_port_vector(name, group[0], len(group[1]) - 1, indentLevel=2)
-    writer.add_comment("Config related ports", onNewLine=True, indentLevel=2)
-    writer.add_port_scalar("CLK", IO.INPUT, indentLevel=2)
-    writer.add_port_scalar("resetn", IO.INPUT, indentLevel=2)
-    writer.add_port_scalar("SelfWriteStrobe", IO.INPUT, indentLevel=2)
+    writer.add_comment("Config related ports", onNewLine=True, indent_level=2)
+    writer.add_port_scalar("CLK", IO.INPUT, indent_level=2)
+    writer.add_port_scalar("resetn", IO.INPUT, indent_level=2)
+    writer.add_port_scalar("SelfWriteStrobe", IO.INPUT, indent_level=2)
     writer.add_port_vector(
         "SelfWriteData", IO.INPUT, fabric.frameBitsPerRow - 1, indentLevel=2
     )
-    writer.add_port_scalar("Rx", IO.INPUT, indentLevel=2)
-    writer.add_port_scalar("ComActive", IO.OUTPUT, indentLevel=2)
-    writer.add_port_scalar("ReceiveLED", IO.OUTPUT, indentLevel=2)
-    writer.add_port_scalar("s_clk", IO.INPUT, indentLevel=2)
-    writer.add_port_scalar("s_data", IO.INPUT, indentLevel=2)
+    writer.add_port_scalar("Rx", IO.INPUT, indent_level=2)
+    writer.add_port_scalar("ComActive", IO.OUTPUT, indent_level=2)
+    writer.add_port_scalar("ReceiveLED", IO.OUTPUT, indent_level=2)
+    writer.add_port_scalar("s_clk", IO.INPUT, indent_level=2)
+    writer.add_port_scalar("s_data", IO.INPUT, indent_level=2)
     writer.add_port_end()
     writer.add_header_end(f"{fabric.name}_top")
     writer.add_design_description_start(f"{fabric.name}_top")
@@ -229,8 +229,8 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     # the config module
     writer.add_new_line()
     writer.add_instantiation(
-        compName="eFPGA_Config",
-        compInsName="eFPGA_Config_inst",
+        comp_name="eFPGA_Config",
+        comp_ins_name="eFPGA_Config_inst",
         portsPairs=[
             ("CLK", "CLK"),
             ("resetn", "resetn"),
@@ -259,8 +259,8 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     # the frame data reg module
     for row in range(numberOfRows):
         writer.add_instantiation(
-            compName="Frame_Data_Reg",
-            compInsName=f"inst_Frame_Data_Reg_{row}",
+            comp_name="Frame_Data_Reg",
+            comp_ins_name=f"inst_Frame_Data_Reg_{row}",
             portsPairs=[
                 ("FrameData_I", "LocalWriteData"),
                 (
@@ -281,8 +281,8 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     # the frame select module
     for col in range(numberOfColumns):
         writer.add_instantiation(
-            compName="Frame_Select",
-            compInsName=f"inst_Frame_Select_{col}",
+            comp_name="Frame_Select",
+            comp_ins_name=f"inst_Frame_Select_{col}",
             portsPairs=[
                 ("FrameStrobe_I", "FrameAddressRegister[MaxFramesPerCol-1:0]"),
                 (
@@ -327,8 +327,8 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
 
     assert len(portList) == len(signal)
     writer.add_instantiation(
-        compName=fabric.name,
-        compInsName=f"{fabric.name}_inst",
+        comp_name=fabric.name,
+        comp_ins_name=f"{fabric.name}_inst",
         portsPairs=list(zip(portList, signal, strict=True)),
     )
 
@@ -357,8 +357,8 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
                 ("C5", f"FAB2RAM_C_O[{config_cap * i + 5}]"),
             ]
             writer.add_instantiation(
-                compName="BlockRAM_1KB",
-                compInsName=f"Inst_BlockRAM_{i}",
+                comp_name="BlockRAM_1KB",
+                comp_ins_name=f"Inst_BlockRAM_{i}",
                 portsPairs=portsPairs,
             )
     if isinstance(writer, VHDLCodeGenerator):

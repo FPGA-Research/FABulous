@@ -1109,19 +1109,19 @@ def genIOBel(
                 raise InvalidPortType("Invalid IO type for generative IO")
 
     for port, direction, reg in internal_ports:
-        writer.add_port_scalar(port, direction, reg, indentLevel=2)
+        writer.add_port_scalar(port, direction, reg, indent_level=2)
 
     for port, direction, reg in external_ports:
-        writer.add_port_scalar(port, direction, reg, "EXTERNAL", indentLevel=2)
+        writer.add_port_scalar(port, direction, reg, "EXTERNAL", indent_level=2)
 
     if clocked:
         writer.add_port_scalar(
-            "UserCLK", IO.INPUT, False, "EXTERNAL, SHARED_PORT", indentLevel=2
+            "UserCLK", IO.INPUT, False, "EXTERNAL, SHARED_PORT", indent_level=2
         )
 
     if config_bits > 0:
         if language == "vhdl":
-            writer.add_comment("GLOBAL", True, indentLevel=2)
+            writer.add_comment("GLOBAL", True, indent_level=2)
             writer.add_port_vector(
                 "ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2
             )
@@ -1247,8 +1247,8 @@ def genIOBel(
                             ("X", sink),
                         ]
                         writer.add_instantiation(
-                            compName="cus_mux21",
-                            compInsName=f"inst_cus_mux21_{gio.prefix}{j}",
+                            comp_name="cus_mux21",
+                            comp_ins_name=f"inst_cus_mux21_{gio.prefix}{j}",
                             portsPairs=ports_pairs,
                         )
                     else:

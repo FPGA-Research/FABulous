@@ -94,12 +94,12 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                 for bel in tile.bels:
                     for p in bel.external_input_ports:
                         writer.add_port_scalar(
-                            f"Tile_X{x}Y{y}_{p.name}", IO.INPUT, indentLevel=2
+                            f"Tile_X{x}Y{y}_{p.name}", IO.INPUT, indent_level=2
                         )
                         writer.add_comment("EXTERNAL", onNewLine=False)
                     for p in bel.external_output_ports:
                         writer.add_port_scalar(
-                            f"Tile_X{x}Y{y}_{p.name}", IO.OUTPUT, indentLevel=2
+                            f"Tile_X{x}Y{y}_{p.name}", IO.OUTPUT, indent_level=2
                         )
                         writer.add_comment("EXTERNAL", onNewLine=False)
 
@@ -109,12 +109,12 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         for bel in super_tile.bels:
             for p in bel.external_input_ports:
                 writer.add_port_scalar(
-                    f"Tile_X{ax}Y{ay}_{p.name}", IO.INPUT, indentLevel=2
+                    f"Tile_X{ax}Y{ay}_{p.name}", IO.INPUT, indent_level=2
                 )
                 writer.add_comment("EXTERNAL", onNewLine=False)
             for p in bel.external_output_ports:
                 writer.add_port_scalar(
-                    f"Tile_X{ax}Y{ay}_{p.name}", IO.OUTPUT, indentLevel=2
+                    f"Tile_X{ax}Y{ay}_{p.name}", IO.OUTPUT, indent_level=2
                 )
                 writer.add_comment("EXTERNAL", onNewLine=False)
 
@@ -135,15 +135,15 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         writer.add_comment("CONFIG_PORT", onNewLine=False)
 
     elif fabric.config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
-        writer.add_port_scalar("CONFin", IO.INPUT, indentLevel=2)
+        writer.add_port_scalar("CONFin", IO.INPUT, indent_level=2)
         writer.add_comment("CONFIG_PORT", onNewLine=False)
-        writer.add_port_scalar("CONFout", IO.OUTPUT, indentLevel=2)
+        writer.add_port_scalar("CONFout", IO.OUTPUT, indent_level=2)
         writer.add_comment("CONFIG_PORT", onNewLine=False)
-        writer.add_port_scalar("CONF_CLK", IO.INPUT, indentLevel=2)
+        writer.add_port_scalar("CONF_CLK", IO.INPUT, indent_level=2)
         writer.add_comment("CONFIG_CLK", onNewLine=False)
 
     if not fabric.disable_user_clk:
-        writer.add_port_scalar("UserCLK", IO.INPUT, indentLevel=2)
+        writer.add_port_scalar("UserCLK", IO.INPUT, indent_level=2)
 
     writer.add_port_end()
     writer.add_header_end(fabric_name)
@@ -375,7 +375,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
             writer.add_comment(
                 "tile IO port will get directly connected to top-level tile module",
                 onNewLine=True,
-                indentLevel=0,
+                indent_level=0,
             )
             for i, j in tile_location_offset:
                 offset_tile = fabric.tile[base_y + j][base_x + i]
@@ -590,8 +590,8 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         ("Emulate_Bitstream", f"`Tile_X{x}Y{y}_Emulate_Bitstream")
                     )
             writer.add_instantiation(
-                compName=name,
-                compInsName=f"Tile_X{x}Y{y}_{name}",
+                comp_name=name,
+                comp_ins_name=f"Tile_X{x}Y{y}_{name}",
                 portsPairs=ports_pairs,
                 emulate_param_pairs=emulate_param_pairs,
                 add_keep=True,
