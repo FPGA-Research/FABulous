@@ -324,24 +324,22 @@ class MacroFlowCommandSet(ReplCommandSet):
         io_pin_config : Path | None
             Pin order file to use as-is. Defaults to None, which generates the
             tile's pin order from the fabric structure.
+
+        Raises
+        ------
+        FileNotFoundError
+            If the tile directory does not exist.
         """
         repl = self._cmd
         tile_dir = repl.projectDir / "Tile" / tile
         pin_order_file = tile_dir / "io_pin_order.yaml"
 
-        if not tile_dir.exists():
-            logger.error(f"Tile directory {tile_dir} does not exist")
-            return
+        if not tile_dir.is_dir():
+            raise FileNotFoundError(f"Tile directory {tile_dir} does not exist")
 
         if not io_pin_config:
-            if tile_obj := repl.fabulousAPI.getTile(tile):
-                repl.fabulousAPI.gen_io_pin_order_config(tile_obj, pin_order_file)
-            else:
-                super_tile = repl.fabulousAPI.getSuperTile(tile)
-                if super_tile is None:
-                    logger.error(f"Tile {tile} not found in fabric definition")
-                    return
-                repl.fabulousAPI.gen_io_pin_order_config(super_tile, pin_order_file)
+            tile_obj = repl.fabulousAPI.getTile(tile, raises_on_miss=True)
+            repl.fabulousAPI.gen_io_pin_order_config(tile_obj, pin_order_file)
         else:
             pin_order_file = io_pin_config.resolve()
 
@@ -352,7 +350,7 @@ class MacroFlowCommandSet(ReplCommandSet):
             optimisation=opt_mode,
             base_config_path=repl.projectDir / "Tile" / "include" / "gds_config.yaml",
             config_override_path=tile_dir / "gds_config.yaml",
-            custom_config_overrides=custom_overrides or None,
+            custom_config_overrides=custom_overrides,
             frm=resume.frm,
             run_tag=resume.run_tag,
             last_run=resume.last_run,

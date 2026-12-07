@@ -79,10 +79,7 @@ class GuiCommandSet(ReplCommandSet):
             int, Option("--head", help_text="number of item to select from")
         ] = 10,
     ) -> None:
-        """Start OpenROAD GUI if an installation can be found.
-
-        If no installation can be found, a warning is produced.
-        """
+        """Start OpenROAD GUI if an installation can be found."""
         repl = self._cmd
         logger.info("Checking for OpenROAD installation")
         openroad = get_context().openroad_path
@@ -114,7 +111,8 @@ class GuiCommandSet(ReplCommandSet):
                     str(openroad),
                     "-gui",
                     str(file_name),
-                ]
+                ],
+                check=True,
             )
         finally:
             Path(file_name).unlink(missing_ok=True)
@@ -146,10 +144,7 @@ class GuiCommandSet(ReplCommandSet):
             int, Option("--head", help_text="number of item to select from")
         ] = 10,
     ) -> None:
-        """Start KLayout GUI if an installation can be found.
-
-        If no installation can be found, a warning is produced.
-        """
+        """Start KLayout GUI if an installation can be found."""
         repl = self._cmd
         logger.info("Checking for klayout installation")
         klayout = get_context().klayout_path
@@ -181,5 +176,6 @@ class GuiCommandSet(ReplCommandSet):
                 "-l",
                 str(layer_file),
                 gds_file,
-            ]
+            ],
+            check=True,
         )

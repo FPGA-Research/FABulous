@@ -295,10 +295,18 @@ class FABulous_API:
         generateTile(
             self.writer,
             tile,
-            frame_bit_per_row or self.fabric.frameBitsPerRow,
-            max_frame_per_col or self.fabric.maxFramesPerCol,
-            disable_user_clk or self.fabric.disableUserCLK,
-            config_bit_mode or self.fabric.configBitMode,
+            frame_bit_per_row
+            if frame_bit_per_row is not None
+            else self.fabric.frameBitsPerRow,
+            max_frame_per_col
+            if max_frame_per_col is not None
+            else self.fabric.maxFramesPerCol,
+            disable_user_clk
+            if disable_user_clk is not None
+            else self.fabric.disableUserCLK,
+            config_bit_mode
+            if config_bit_mode is not None
+            else self.fabric.configBitMode,
         )
 
     def genSuperTile(
@@ -329,24 +337,25 @@ class FABulous_API:
         config_bit_mode : ConfigBitMode | None
             Override for the fabric's ``configBitMode``. If ``None``, the value
             from ``self.fabric`` is used.
-
-        Raises
-        ------
-        ValueError
-            If super tile is not found in fabric.
         """
-        if tile := self.fabric.getSuperTileByName(tileName):
-            generateSuperTile(
-                self.writer,
-                tile,
-                frame_bit_per_row or self.fabric.frameBitsPerRow,
-                max_frame_per_col or self.fabric.maxFramesPerCol,
-                disable_user_clk or self.fabric.disableUserCLK,
-                config_bit_mode or self.fabric.configBitMode,
-                user_clk_side=self.fabric.userCLKSide,
-            )
-        else:
-            raise ValueError(f"SuperTile {tileName} not found")
+        tile = self.fabric.getSuperTileByName(tileName)
+        generateSuperTile(
+            self.writer,
+            tile,
+            frame_bit_per_row
+            if frame_bit_per_row is not None
+            else self.fabric.frameBitsPerRow,
+            max_frame_per_col
+            if max_frame_per_col is not None
+            else self.fabric.maxFramesPerCol,
+            disable_user_clk
+            if disable_user_clk is not None
+            else self.fabric.disableUserCLK,
+            config_bit_mode
+            if config_bit_mode is not None
+            else self.fabric.configBitMode,
+            user_clk_side=self.fabric.userCLKSide,
+        )
 
     def gen_super_tile_switch_matrix(self, tileName: str) -> None:
         """Generate the switch matrix RTL for a supertile.
@@ -359,21 +368,14 @@ class FABulous_API:
         ----------
         tileName : str
             Name of the super tile.
-
-        Raises
-        ------
-        ValueError
-            If the super tile is not found in the fabric.
         """
-        if tile := self.fabric.getSuperTileByName(tileName):
-            gen_super_tile_switch_matrix(
-                self.writer,
-                tile,
-                multiplexer_style=self.fabric.multiplexerStyle,
-                default_pip_delay=self.fabric.generateDelayInSwitchMatrix,
-            )
-        else:
-            raise ValueError(f"SuperTile {tileName} not found")
+        tile = self.fabric.getSuperTileByName(tileName)
+        gen_super_tile_switch_matrix(
+            self.writer,
+            tile,
+            multiplexer_style=self.fabric.multiplexerStyle,
+            default_pip_delay=self.fabric.generateDelayInSwitchMatrix,
+        )
 
     def gen_super_tile_config_mem(self, tileName: str) -> None:
         """Generate the ConfigMem RTL for a supertile.
@@ -390,39 +392,37 @@ class FABulous_API:
         Raises
         ------
         ValueError
-            If the super tile is not found in the fabric, if its master is not
-            a tile, or if the master's mapping is not generated yet.
+            If its master is not a tile, or if the master's mapping is not
+            generated yet.
         """
-        if tile := self.fabric.getSuperTileByName(tileName):
-            if tile.total_config_bits <= 0:
-                logger.info(f"{tileName} has no configuration bits of its own")
-                return
-            mx, my = tile.get_master_tile_coords()
-            master_tile = tile.tile_at(mx, my)
-            # tileMap holds a copy; the memory lives on the tile type.
-            master_type = self.fabric.getTileByName(master_tile.name)
-            if not isinstance(master_type, Tile):
-                raise ValueError(
-                    f"{master_tile.name}, the master tile of {tileName}, is a "
-                    "supertile; a supertile cannot be the master of another."
-                )
-            master = master_type.config_mem
-            if master.config_bits != master_type.globalConfigBits:
-                # An ungenerated master reads as all free crosspoints.
-                raise ValueError(
-                    f"{master_tile.name}, the master tile of {tileName}, maps "
-                    f"{master.config_bits} of its {master_type.globalConfigBits} "
-                    "configuration bits. Generate its mapping before the "
-                    "supertile takes the crosspoints it leaves free."
-                )
-            generate_super_tile_config_mem(
-                self.writer,
-                tile,
-                master,
-                config_bit_mode=self.fabric.configBitMode,
+        tile = self.fabric.getSuperTileByName(tileName)
+        if tile.total_config_bits <= 0:
+            logger.info(f"{tileName} has no configuration bits of its own")
+            return
+        mx, my = tile.get_master_tile_coords()
+        master_tile = tile.tile_at(mx, my)
+        # tileMap holds a copy; the memory lives on the tile type.
+        master_type = self.fabric.getTileByName(master_tile.name)
+        if not isinstance(master_type, Tile):
+            raise ValueError(  # noqa: TRY004 - a fabric definition error, not a caller type error
+                f"{master_tile.name}, the master tile of {tileName}, is a "
+                "supertile; a supertile cannot be the master of another."
             )
-        else:
-            raise ValueError(f"SuperTile {tileName} not found")
+        master = master_type.config_mem
+        if master.config_bits != master_type.globalConfigBits:
+            # An ungenerated master reads as all free crosspoints.
+            raise ValueError(
+                f"{master_tile.name}, the master tile of {tileName}, maps "
+                f"{master.config_bits} of its {master_type.globalConfigBits} "
+                "configuration bits. Generate its mapping before the "
+                "supertile takes the crosspoints it leaves free."
+            )
+        generate_super_tile_config_mem(
+            self.writer,
+            tile,
+            master,
+            config_bit_mode=self.fabric.configBitMode,
+        )
 
     def genFabric(self) -> None:
         """Generate the entire fabric layout.

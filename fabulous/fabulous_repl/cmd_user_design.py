@@ -26,30 +26,6 @@ from fabulous.fabulous_repl.helper import make_hex, run_task
 from fabulous.fabulous_settings import get_context
 
 
-def _print_tool_help(tool_path: Path | str, args: list[str], tool_name: str) -> None:
-    """Run a tool with the given arguments to print its help output.
-
-    Parameters
-    ----------
-    tool_path : Path | str
-        Path to the tool binary.
-    args : list[str]
-        Arguments to pass to the tool (e.g. ["-p", "help synth_fabulous"]).
-    tool_name : str
-        Human-readable tool name for error messages.
-    """
-    try:
-        sp.run(
-            [str(tool_path), *args],
-            check=False,
-        )
-    except FileNotFoundError:
-        logger.error(
-            f"{tool_name} not found at '{tool_path}'. "
-            "Ensure it is installed and on PATH."
-        )
-
-
 def pre_rework_synth_compat_args(
     project_dir: Path, yosys_path: Path | str, synth_extra_args: str
 ) -> str:
@@ -393,6 +369,8 @@ class UserDesignCommandSet(ReplCommandSet):
             cmd += f' --synth-extra-args "{" ".join(extra)}"'
 
         repl.onecmd_plus_hooks(cmd)
+        if repl.exit_code != 0:
+            raise CommandError("Synthesis failed")
 
     @with_annotated
     def do_place_and_route(
@@ -415,6 +393,8 @@ class UserDesignCommandSet(ReplCommandSet):
             )
 
         repl.onecmd_plus_hooks(f"compile_design {file} --pnr-only")
+        if repl.exit_code != 0:
+            raise CommandError("Place and route failed")
 
     @with_annotated
     def do_gen_bitStream_binary(
@@ -437,6 +417,8 @@ class UserDesignCommandSet(ReplCommandSet):
             )
 
         repl.onecmd_plus_hooks(f"compile_design {file} --bitgen-only")
+        if repl.exit_code != 0:
+            raise CommandError("Bitstream generation failed")
 
     @with_annotated
     def do_run_FABulous_bitstream(
@@ -460,6 +442,8 @@ class UserDesignCommandSet(ReplCommandSet):
             )
 
         repl.onecmd_plus_hooks(f"compile_design {file}")
+        if repl.exit_code != 0:
+            raise CommandError("Compilation failed")
 
     # Overrides cmd2's built-in run_script (which cmd2 also invokes internally for
     # the `@` relative-script shortcut). Because it shadows a built-in, it cannot
@@ -583,11 +567,11 @@ class UserDesignCommandSet(ReplCommandSet):
         repl = self._cmd
         if yosys_synth_help:
             ctx = get_context()
-            _print_tool_help(ctx.yosys_path, ["-p", "help synth_fabulous"], "Yosys")
+            sp.run([str(ctx.yosys_path), "-p", "help synth_fabulous"], check=True)
             return
         if nextpnr_help:
             ctx = get_context()
-            _print_tool_help(ctx.nextpnr_path, ["--help"], "nextpnr")
+            sp.run([str(ctx.nextpnr_path), "--help"], check=True)
             return
 
         logger.info(f"Compiling design with files {[str(i) for i in files]}")
@@ -598,11 +582,9 @@ class UserDesignCommandSet(ReplCommandSet):
             if not p.is_absolute():
                 p = repl.projectDir / p
             resolvePath: Path = p.absolute()
-            if resolvePath.exists():
-                paths.append(resolvePath)
-            else:
-                logger.error(f"{resolvePath} does not exist")
-                return
+            if not resolvePath.exists():
+                raise FileNotFoundError(f"{resolvePath} does not exist")
+            paths.append(resolvePath)
 
         # Output paths must be absolute: the task runs with cwd=.FABulous/.
         json_file = json or paths[0].with_suffix(".json")
