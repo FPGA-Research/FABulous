@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Callable, Generator
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -250,6 +251,13 @@ class TestFABulousSettings:
 class TestFieldValidators:
     """Test cases for field validators in FABulousSettings."""
 
+    def test_parse_oss_cad_suite_path_rejects_a_missing_directory(
+        self, tmp_path: Path
+    ) -> None:
+        """Test parse_oss_cad_suite_path raises for a path that is not a directory."""
+        with pytest.raises(ValueError, match="is not a directory"):
+            FABulousSettings.parse_oss_cad_suite_path(tmp_path / "missing")
+
     def test_parse_version_str_with_string(self) -> None:
         """Test parse_version validator with string input."""
         result = FABulousSettings.parse_version_str("3.4.5")
@@ -298,11 +306,6 @@ class TestFieldValidators:
         with pytest.raises(ValueError, match="is not a FABulous project"):
             FABulousSettings.is_valid_project_dir(project_dir)
 
-    def test_is_valid_project_dir_with_none(self) -> None:
-        """Test is_valid_project_dir validator with None value."""
-        with pytest.raises(ValueError, match="Project directory is not set"):
-            FABulousSettings.is_valid_project_dir(None)
-
 
 class TestToolPathResolution:
     """Test cases for tool path resolution validator."""
@@ -327,7 +330,7 @@ class TestToolPathResolution:
             "fabulous.fabulous_settings.which", return_value="/usr/bin/yosys"
         )
 
-        result = FABulousSettings.resolve_tool_paths(None, mock_info)
+        result = FABulousSettings.resolve_tool_paths("", mock_info)
 
         assert result == Path("/usr/bin/yosys").resolve()
         mock_which.assert_called_once_with("yosys")
@@ -339,7 +342,7 @@ class TestToolPathResolution:
 
         mock_which = mocker.patch("fabulous.fabulous_settings.which", return_value=None)
 
-        result = FABulousSettings.resolve_tool_paths(None, mock_info)
+        result = FABulousSettings.resolve_tool_paths("", mock_info)
 
         assert result == "yosys"
         mock_which.assert_called_once_with("yosys")
@@ -635,17 +638,21 @@ class TestContextMethods:
         # .env file should be loaded
         assert settings.proj_lang == "system_verilog"  # From fabulous .env
 
-    def test_init_context_missing_env_file_warning(
-        self, project: Path, tmp_path: Path
+    @pytest.mark.parametrize("api_mode", [False, True])
+    @pytest.mark.parametrize("env_kind", ["global_dot_env", "project_dot_env"])
+    def test_init_context_missing_env_file_raises(
+        self, project: Path, tmp_path: Path, env_kind: str, api_mode: bool
     ) -> None:
-        """Test that missing global .env file produces warning but doesn't fail."""
+        """Test that an explicit .env file that does not exist raises in any mode."""
         nonexistent_env = tmp_path / "nonexistent.env"
+        init = (
+            partial(init_context, global_dot_env=nonexistent_env)
+            if env_kind == "global_dot_env"
+            else partial(init_context, project_dot_env=nonexistent_env)
+        )
 
-        # This should work without raising an exception
-        settings = init_context(project_dir=project, global_dot_env=nonexistent_env)
-
-        assert isinstance(settings, FABulousSettings)
-        assert settings.proj_dir == project
+        with pytest.raises(FileNotFoundError, match="does not exist"):
+            init(project_dir=project, api_mode=api_mode)
 
     def test_init_context_overwrites_existing(
         self, project: Path, tmp_path: Path
@@ -845,6 +852,8 @@ class TestContextMethods:
         global_env.touch()
         set_key(global_env, "FAB_YOSYS_PATH", str(tmp_path / "yosys"))
         set_key(global_env, "FAB_OSS_CAD_SUITE", str(tmp_path / "oss-cad-suite"))
+        (tmp_path / "oss-cad-suite").mkdir()
+        monkeypatch.setenv("PATH", os.environ["PATH"])
         (tmp_path / "yosys").touch()
 
         project_env = project / ".FABulous" / ".env"
