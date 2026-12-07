@@ -1117,7 +1117,7 @@ class SDFTimingGraph(SDFTimingGraphBase):
         ValueError
             If `targets` is empty.
         """
-        G = self.reverse_graph if reverse else self.graph
+        g = self.reverse_graph if reverse else self.graph
         targets: set[str] = set(targets)
         if not targets:
             raise ValueError("targets must be a non-empty iterable of nodes")
@@ -1125,28 +1125,28 @@ class SDFTimingGraph(SDFTimingGraphBase):
         # Pick a sentinel name that doesn't collide with existing nodes
         sentinel: str = f"{sentinel_prefix}_i89f9j9g58f7g6e5d4c3b2a1"
 
-        G.add_node(sentinel)
+        g.add_node(sentinel)
 
         # Add zero-cost edges from each target to the sentinel
         if weight is None:
             for t in targets:
-                G.add_edge(t, sentinel)
+                g.add_edge(t, sentinel)
         else:
             for t in targets:
-                G.add_edge(t, sentinel, weight=0)
+                g.add_edge(t, sentinel, weight=0)
         try:
             # Shortest path (directed) source -> sentinel
             path: list[str] = nx.shortest_path(
-                G, source=source, target=sentinel, weight=weight
+                g, source=source, target=sentinel, weight=weight
             )
         except nx.NetworkXNoPath:
             # Clean up and signal no reachable target
-            G.remove_node(sentinel)
+            g.remove_node(sentinel)
             return None, None
         finally:
             # If shortest_path raised, sentinel is still removed here.
-            if sentinel in G:
-                G.remove_node(sentinel)
+            if sentinel in g:
+                g.remove_node(sentinel)
 
         # Remove sentinel from the path
         # The real closest target is the node before the sentinel

@@ -309,7 +309,7 @@ class FABulous_API:
             else self.fabric.configBitMode,
         )
 
-    def genSuperTile(
+    def gen_super_tile(
         self,
         tileName: str,
         frame_bit_per_row: int | None = None,

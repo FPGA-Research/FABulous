@@ -29,7 +29,7 @@ class Wire:
         The destination name of the wire
     sourceTile : str
         The source tile name of the wire
-    destinationTile : str
+    destination_tile : str
         The destination tile name of the wire
     """
 
@@ -39,7 +39,7 @@ class Wire:
     y_offset: int
     destination: str
     sourceTile: str
-    destinationTile: str
+    destination_tile: str
 
     def __repr__(self) -> str:
         """Return string representation of the wire.
@@ -98,9 +98,9 @@ class Wire:
                 "your source is located out side of the fabric, please check the "
                 "source and destination port offset."
             )
-        if not validSourceDestination(self.destinationTile):
+        if not validSourceDestination(self.destination_tile):
             raise ValueError(
-                f"Invalid destination tile name: {self.destinationTile} for wire "
+                f"Invalid destination tile name: {self.destination_tile} for wire "
                 f"{self}, "
                 "your destination is located out side of the fabric, please check "
                 "the source and destination port offset."

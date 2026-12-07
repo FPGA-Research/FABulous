@@ -167,7 +167,7 @@ def generateTile(
     # if we found BELs with top-level IO ports, we just pass them through
     sharedExternalPorts = set()
     for i in tile.bels:
-        sharedExternalPorts.update(i.sharedPort)
+        sharedExternalPorts.update(i.shared_port)
 
     writer.addComment("Tile IO ports from BELs", onNewLine=True, indentLevel=1)
 
@@ -457,7 +457,7 @@ def generateTile(
                         ]
 
         # Shared ports
-        for port in bel.sharedPort:
+        for port in bel.shared_port:
             if port[0] == "UserCLK":
                 if not disable_user_clk:
                     userclk_pair = (port[0], port[0])
@@ -694,7 +694,7 @@ def generateSuperTile(
                 writer.addPortScalar(p.name, IO.INPUT, indentLevel=2)
             for p in b.external_output_ports:
                 writer.addPortScalar(p.name, IO.OUTPUT, indentLevel=2)
-            for p in b.sharedPort:
+            for p in b.shared_port:
                 if p[0] == "UserCLK":
                     continue
                 writer.addPortScalar(p[0], p[1], indentLevel=2)
@@ -974,7 +974,7 @@ def generateSuperTile(
                     ports_pairs.append((p.name, p.name))
 
                 if not disable_user_clk:
-                    for p in b.sharedPort:
+                    for p in b.shared_port:
                         if "UserCLK" not in p[0]:
                             ports_pairs.append(("UserCLK", p[0]))
 

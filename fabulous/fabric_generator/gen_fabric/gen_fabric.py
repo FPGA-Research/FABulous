@@ -336,7 +336,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                     }
                     for p in local_ports:
                         source, _ = resolve_wire_pair(
-                            fabric.commonWirePair, p.source_name, p.destination_name
+                            fabric.common_wire_pair, p.source_name, p.destination_name
                         )
                         if source not in neighbor_outputs:
                             raise InvalidFabricDefinition(
@@ -392,7 +392,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         )
 
                     if not fabric.disableUserCLK:
-                        for p in b.sharedPort:
+                        for p in b.shared_port:
                             if "UserCLK" not in p[0]:
                                 portsPairs.append(("UserCLK", p[0]))
 

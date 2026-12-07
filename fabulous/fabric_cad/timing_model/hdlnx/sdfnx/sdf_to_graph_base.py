@@ -92,7 +92,7 @@ class SDFTimingGraphBase:
         return self.input_ports + self.output_ports
 
     @property
-    def get_SDF_header_info(self) -> tuple[dict, str]:
+    def get_sdf_header_info(self) -> tuple[dict, str]:
         """Get the SDF header information as a dictionary and formatted string.
 
         Returns
