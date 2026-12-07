@@ -221,6 +221,7 @@ def resolve_sim_libs(project: Path, overrides: list[str]) -> list[Path]:
             "project .env, install the PDK via ciel, or pass --gl-sim-libs."
         )
 
+    ctx.check_pdk()
     verilog_root = ctx.pdk_root / pdk / "libs.ref" / scl / "verilog"
     primary = verilog_root / f"{scl}.v"
     if not primary.exists():

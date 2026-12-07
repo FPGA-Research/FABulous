@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, cast
+from typing import TYPE_CHECKING, Annotated
 
 import yaml
 from cmd2 import Choices, CompletionItem, Statement, with_annotated
@@ -34,7 +34,7 @@ from fabulous.fabulous_repl.command_set_base import (
     CMD_FABRIC_FLOW,
     ReplCommandSet,
 )
-from fabulous.fabulous_settings import get_context, is_pdk_config_set
+from fabulous.fabulous_settings import get_context
 
 if TYPE_CHECKING:
     from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
@@ -296,13 +296,6 @@ class MacroFlowCommandSet(ReplCommandSet):
         physical representation of the tile to be created.
         """
         opt_mode, custom_overrides = options.resolve()
-        if not is_pdk_config_set():
-            logger.error(
-                "PDK configuration is not set. Please set the PDK configuration to "
-                "generate tile macros."
-            )
-            return
-
         self._harden_tile(
             tile, opt_mode, custom_overrides, options, io_pin_config=io_pin_config
         )
@@ -356,8 +349,6 @@ class MacroFlowCommandSet(ReplCommandSet):
             tile_dir,
             pin_order_file,
             tile_dir / "macro",
-            cast("str", get_context().pdk),
-            cast("Path", get_context().pdk_root),
             optimisation=opt_mode,
             base_config_path=repl.projectDir / "Tile" / "include" / "gds_config.yaml",
             config_override_path=tile_dir / "gds_config.yaml",
@@ -378,13 +369,6 @@ class MacroFlowCommandSet(ReplCommandSet):
     ) -> None:
         """Generate GDSII files for all tiles in the fabric."""
         opt_mode, custom_overrides = options.resolve()
-        if not is_pdk_config_set():
-            logger.error(
-                "PDK configuration is not set. Please set the PDK configuration to "
-                "generate tile macros."
-            )
-            return
-
         repl = self._cmd
         tiles = sorted(repl.all_tile)
         if not parallel:
@@ -392,6 +376,9 @@ class MacroFlowCommandSet(ReplCommandSet):
                 self._harden_tile(tile, opt_mode, custom_overrides, options)
             return
 
+        # Install once up front: a failure then surfaces immediately instead of
+        # being retried, and reported generically, by every tile job.
+        get_context().check_pdk()
         with ThreadPoolExecutor(max_workers=repl.max_job) as executor:
             running = {
                 executor.submit(
@@ -412,13 +399,6 @@ class MacroFlowCommandSet(ReplCommandSet):
     def gen_macro_stitch(self, resume: FlowResumeOptions) -> None:
         """Generate GDSII files for the entire fabric."""
         repl = self._cmd
-        if not is_pdk_config_set():
-            logger.error(
-                "PDK configuration is not set. Please set the PDK configuration to "
-                "generate fabric macros."
-            )
-            return
-
         # Stitch only the tiles the fabric places. `Tile/` can still hold macros
         # hardened for tiles since dropped from the fabric.
         tile_macro_paths: dict[str, Path] = {
@@ -442,8 +422,6 @@ class MacroFlowCommandSet(ReplCommandSet):
             / "Fabric"
             / f"{repl.fabulousAPI.fabric.name}.{repl.extension}",
             repl.projectDir / "Fabric" / "macro",
-            cast("str", get_context().pdk),
-            cast("Path", get_context().pdk_root),
             base_config_path=repl.projectDir / "Fabric" / "gds_config.yaml",
             frm=resume.frm,
             run_tag=resume.run_tag,
@@ -480,20 +458,11 @@ class MacroFlowCommandSet(ReplCommandSet):
     ) -> None:
         """Run the full FABulous eFPGA macro generation flow."""
         repl = self._cmd
-        if not is_pdk_config_set():
-            logger.error(
-                "PDK configuration is not set. Please set the PDK configuration to "
-                "run the full FABulous eFPGA macro generation flow."
-            )
-            return
-
         (repl.projectDir / "Fabric" / "macro").mkdir(exist_ok=True)
         tile_opt_config = Path(tile_opt_info) if tile_opt_info else None
         repl.fabulousAPI.full_fabric_automation(
             repl.projectDir,
             repl.projectDir / "Fabric" / "macro",
-            cast("str", get_context().pdk),
-            cast("Path", get_context().pdk_root),
             base_config_path=repl.projectDir / "Fabric" / "gds_config.yaml",
             tile_opt_config=tile_opt_config,
             nlp_only=nlp_only,
