@@ -113,7 +113,7 @@ def test_supertile_configmem_preloaded_from_master_bitstream(
 
 
 def _stub_entity(path: Path, name: str) -> None:
-    """Write a minimal VHDL entity so `addComponentDeclarationForFile` can read it."""
+    """Write a minimal VHDL entity for `add_component_declaration_for_file`."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"entity {name} is\nend entity {name};\n")
 

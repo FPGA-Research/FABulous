@@ -56,8 +56,10 @@ def _unconnected_port_diagnostic(ports: list[TilePort], port_name: str) -> str:
         if port_name not in expanded:
             continue
         distance = abs(port.x_offset) + abs(port.y_offset)
-        isNullTerminated = port.source_name == "NULL" or port.destination_name == "NULL"
-        if not (isNullTerminated and distance > 1):
+        is_null_terminated = (
+            port.source_name == "NULL" or port.destination_name == "NULL"
+        )
+        if not (is_null_terminated and distance > 1):
             return ""
         return (
             f"\n  '{port_name}' is one of {len(expanded)} nested wires expanded "
@@ -120,18 +122,18 @@ def genTileSwitchMatrix(
         if not connections[port_name]:
             hint = _unconnected_port_diagnostic(tile.ports_info, port_name)
             raise ValueError(f"{port_name} not connected to anything!{hint}")
-    noConfigBits = tile.switch_matrix.no_config_bits
+    no_config_bits = tile.switch_matrix.no_config_bits
 
     # we pass the NumberOfConfigBits as a comment in the beginning of the file.
     # This simplifies it to generate the configuration port only if needed later when
     # building the fabric where we are only working with the VHDL files
 
     # Generate header
-    writer.addComment(f"NumberOfConfigBits: {noConfigBits}")
+    writer.add_comment(f"NumberOfConfigBits: {no_config_bits}")
     writer.addHeader(f"{tile.name}_switch_matrix")
-    if noConfigBits > 0:
+    if no_config_bits > 0:
         writer.add_parameter_start(indent_level=1)
-        writer.addParameter("NoConfigBits", "integer", noConfigBits, indentLevel=2)
+        writer.addParameter("NoConfigBits", "integer", no_config_bits, indentLevel=2)
         writer.add_parameter_end(indent_level=1)
     writer.addPortStart(indent_level=1)
 
@@ -181,8 +183,8 @@ def genTileSwitchMatrix(
             for p in i.expand_port_info_by_name():
                 writer.addPortScalar(p, IO.INPUT, indentLevel=2)
 
-    writer.addComment("global", onNewLine=True)
-    if noConfigBits > 0:
+    writer.add_comment("global", onNewLine=True)
+    if no_config_bits > 0:
         writer.addPortVector("ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2)
         writer.addPortVector("ConfigBits_N", IO.INPUT, "NoConfigBits-1", indentLevel=2)
     writer.addPortEnd()
@@ -243,28 +245,28 @@ def _gen_switch_matrix_body(
     writer.addNewLine()
 
     # signal declaration - one input-concat vector per multi-input mux
-    for portName in connections:
-        if len(connections[portName]) > 1:
+    for port_name in connections:
+        if len(connections[port_name]) > 1:
             writer.addConnectionVector(
-                f"{portName}_input", f"{len(connections[portName])}-1"
+                f"{port_name}_input", f"{len(connections[port_name])}-1"
             )
 
     ### SwitchMatrixDebugSignals ### SwitchMatrixDebugSignals ###
     if switch_matrix_debug_signal:
         writer.addNewLine()
-        for portName in connections:
-            muxSize = len(connections[portName])
-            if muxSize >= 2:
-                paddedMuxSize = 2 ** (muxSize - 1).bit_length() - 1
+        for port_name in connections:
+            mux_size = len(connections[port_name])
+            if mux_size >= 2:
+                padded_mux_size = 2 ** (mux_size - 1).bit_length() - 1
                 writer.addConnectionVector(
-                    f"DEBUG_select_{portName}",
-                    f"{paddedMuxSize.bit_length() - 1}",
+                    f"DEBUG_select_{port_name}",
+                    f"{padded_mux_size.bit_length() - 1}",
                 )
-    writer.addComment(
+    writer.add_comment(
         "The configuration bits (if any) are just a long shift register",
         onNewLine=True,
     )
-    writer.addComment(
+    writer.add_comment(
         "This shift register is padded to an even number of flops/latches",
         onNewLine=True,
     )
@@ -274,112 +276,114 @@ def _gen_switch_matrix_body(
     # the switch matrix implementation
     # we use the following variable to count the configuration bits of a
     # long shift register which actually holds the switch matrix configuration
-    configBitstreamPosition = 0
-    for portName in connections:
-        muxSize = len(connections[portName])
-        if muxSize == 0:
+    config_bitstream_position = 0
+    for port_name in connections:
+        mux_size = len(connections[port_name])
+        if mux_size == 0:
             raise ValueError(
-                f"Switch matrix output {portName} in {name} has no sources. "
+                f"Switch matrix output {port_name} in {name} has no sources. "
                 "Connect it to GND0 or VCC0."
             )
-        if muxSize & (muxSize - 1):
-            padded = 2 ** (muxSize - 1).bit_length()
+        if mux_size & (mux_size - 1):
+            padded = 2 ** (mux_size - 1).bit_length()
             raise ValueError(
-                f"Switch matrix output {portName} in {name} has {muxSize} sources, "
-                f"so a MUX-{padded} would leave {padded - muxSize} inputs unused. "
+                f"Switch matrix output {port_name} in {name} has {mux_size} sources, "
+                f"so a MUX-{padded} would leave {padded - mux_size} inputs unused. "
                 f"Pad its sources in the .list file with GND0 or VCC0 to {padded}."
             )
-        writer.addComment(
-            f"switch matrix multiplexer {portName} MUX-{muxSize}", onNewLine=True
+        writer.add_comment(
+            f"switch matrix multiplexer {port_name} MUX-{mux_size}", onNewLine=True
         )
-        if muxSize == 1:
-            if connections[portName][0] == "0":
-                writer.add_assign_scalar(portName, "0")
-            elif connections[portName][0] == "1":
-                writer.add_assign_scalar(portName, "1")
+        if mux_size == 1:
+            if connections[port_name][0] == "0":
+                writer.add_assign_scalar(port_name, "0")
+            elif connections[port_name][0] == "1":
+                writer.add_assign_scalar(port_name, "1")
             else:
                 writer.add_assign_scalar(
-                    portName,
-                    connections[portName][0],
+                    port_name,
+                    connections[port_name][0],
                     delay=default_pip_delay,
                 )
             writer.addNewLine()
-        elif muxSize >= 2:
-            paddedMuxSize = 2 ** (muxSize - 1).bit_length()
-            muxComponentName = f"cus_mux{paddedMuxSize}1"
+        elif mux_size >= 2:
+            padded_mux_size = 2 ** (mux_size - 1).bit_length()
+            mux_component_name = f"cus_mux{padded_mux_size}1"
 
-            portsPairs = []
-            for start in range(muxSize):
-                portsPairs.append((f"A{start}", f"{portName}_input[{start}]"))
+            ports_pairs = []
+            for start in range(mux_size):
+                ports_pairs.append((f"A{start}", f"{port_name}_input[{start}]"))
 
             if multiplexer_style == MultiplexerStyle.CUSTOM:
-                if paddedMuxSize == 2:
-                    portsPairs.append(("S", f"ConfigBits[{configBitstreamPosition}+0]"))
+                if padded_mux_size == 2:
+                    ports_pairs.append(
+                        ("S", f"ConfigBits[{config_bitstream_position}+0]")
+                    )
                 else:
-                    for i in range(paddedMuxSize.bit_length() - 1):
-                        portsPairs.append(
-                            (f"S{i}", f"ConfigBits[{configBitstreamPosition}+{i}]")
+                    for i in range(padded_mux_size.bit_length() - 1):
+                        ports_pairs.append(
+                            (f"S{i}", f"ConfigBits[{config_bitstream_position}+{i}]")
                         )
-                        portsPairs.append(
+                        ports_pairs.append(
                             (
                                 f"S{i}N",
-                                f"ConfigBits_N[{configBitstreamPosition}+{i}]",
+                                f"ConfigBits_N[{config_bitstream_position}+{i}]",
                             )
                         )
 
-            portsPairs.append(("X", f"{portName}"))
+            ports_pairs.append(("X", f"{port_name}"))
 
             # Drive the mux input vector for both mux styles.
             writer.add_assign_scalar(
-                f"{portName}_input",
-                connections[portName][::-1],
+                f"{port_name}_input",
+                connections[port_name][::-1],
                 delay=default_pip_delay,
             )
 
             if multiplexer_style == MultiplexerStyle.CUSTOM:
                 writer.addInstantiation(
-                    compName=muxComponentName,
-                    compInsName=f"inst_{muxComponentName}_{portName}",
-                    portsPairs=portsPairs,
+                    compName=mux_component_name,
+                    compInsName=f"inst_{mux_component_name}_{port_name}",
+                    portsPairs=ports_pairs,
                 )
-                if muxSize not in (2, 4, 8, 16):
+                if mux_size not in (2, 4, 8, 16):
                     logger.warning(
-                        f"creating a MUX-{muxSize} for port {portName} using "
-                        f"MUX-{muxSize} in switch matrix for {name}"
+                        f"creating a MUX-{mux_size} for port {port_name} using "
+                        f"MUX-{mux_size} in switch matrix for {name}"
                     )
             else:
                 # generic multiplexer: select the input behaviorally so it
                 # synthesises to standard cells. The writer emits the indexing
                 # in language-correct syntax for Verilog and VHDL.
-                select_width = paddedMuxSize.bit_length() - 1
+                select_width = padded_mux_size.bit_length() - 1
                 writer.add_mux_assign(
-                    portName,
-                    f"{portName}_input",
+                    port_name,
+                    f"{port_name}_input",
                     "ConfigBits",
-                    configBitstreamPosition,
+                    config_bitstream_position,
                     select_width,
                     delay=default_pip_delay,
                 )
 
-            configBitstreamPosition += paddedMuxSize.bit_length() - 1
+            config_bitstream_position += padded_mux_size.bit_length() - 1
 
     if switch_matrix_debug_signal:
         logger.info(f"Generate debug signals for switch matrix in {name}")
         writer.addNewLine()
-        configBitstreamPosition = 0
-        old_ConfigBitstreamPosition = 0
-        for portName in connections:
-            muxSize = len(connections[portName])
-            if muxSize >= 2:
-                paddedMuxSize = 2 ** (muxSize - 1).bit_length()
-                configBitstreamPosition += paddedMuxSize.bit_length() - 1
+        config_bitstream_position = 0
+        old_config_bitstream_position = 0
+        for port_name in connections:
+            mux_size = len(connections[port_name])
+            if mux_size >= 2:
+                padded_mux_size = 2 ** (mux_size - 1).bit_length()
+                config_bitstream_position += padded_mux_size.bit_length() - 1
                 writer.add_assign_vector(
-                    f"DEBUG_select_{portName:<15}",
+                    f"DEBUG_select_{port_name:<15}",
                     "ConfigBits",
-                    f"{configBitstreamPosition - 1}",
-                    old_ConfigBitstreamPosition,
+                    f"{config_bitstream_position - 1}",
+                    old_config_bitstream_position,
                 )
-                old_ConfigBitstreamPosition = configBitstreamPosition
+                old_config_bitstream_position = config_bitstream_position
     ### SwitchMatrixDebugSignals ### SwitchMatrixDebugSignals ###
 
     writer.addDesignDescriptionEnd()
@@ -388,7 +392,7 @@ def _gen_switch_matrix_body(
 
 def gen_super_tile_switch_matrix(
     writer: CodeGenerator,
-    superTile: SuperTile,
+    super_tile: SuperTile,
     multiplexer_style: MultiplexerStyle = MultiplexerStyle.CUSTOM,
     default_pip_delay: int = 80,
 ) -> None:
@@ -396,73 +400,75 @@ def gen_super_tile_switch_matrix(
 
     The supertile switch matrix routes SJUMP output signals from child tiles to
     the input ports of supertile-level BELs. Its connectivity is described by
-    `superTile.supertile_matrix_dir` (a `.list` or `.csv` file using the same
+    `super_tile.supertile_matrix_dir` (a `.list` or `.csv` file using the same
     format as tile switch matrices).
 
     Parameters
     ----------
     writer : CodeGenerator
         Code generator instance for RTL output.
-    superTile : SuperTile
+    super_tile : SuperTile
         The supertile whose BELs and SJUMP ports drive this matrix.
     multiplexer_style : MultiplexerStyle
         Custom or generic multiplexer implementation.
     default_pip_delay : int
         Default PIP delay value for timing annotation.
     """
-    if superTile.switch_matrix is None:
+    if super_tile.switch_matrix is None:
         return
 
-    noConfigBits = superTile.switch_matrix.no_config_bits
-    module_name = f"{superTile.name}_switch_matrix"
+    no_config_bits = super_tile.switch_matrix.no_config_bits
+    module_name = f"{super_tile.name}_switch_matrix"
 
     # Connectivity (destination -> [sources]) held on the supertile.
-    connections = superTile.switch_matrix.connections
+    connections = super_tile.switch_matrix.connections
 
-    writer.addComment(f"NumberOfConfigBits: {noConfigBits}")
+    writer.add_comment(f"NumberOfConfigBits: {no_config_bits}")
     writer.addHeader(module_name)
-    if noConfigBits > 0:
+    if no_config_bits > 0:
         writer.add_parameter_start(indent_level=1)
-        writer.addParameter("NoConfigBits", "integer", noConfigBits, indentLevel=2)
+        writer.addParameter("NoConfigBits", "integer", no_config_bits, indentLevel=2)
         writer.add_parameter_end(indent_level=1)
     writer.addPortStart(indent_level=1)
 
     # Inputs: SJUMP OUTPUT signals from each child tile ({tileName}_{portName}{i})
-    all_sjump_ports = superTile.get_all_sjump_ports()
+    all_sjump_ports = super_tile.get_all_sjump_ports()
     if all_sjump_ports:
-        writer.addComment("SJUMP inputs from child tiles", onNewLine=True)
+        writer.add_comment("SJUMP inputs from child tiles", onNewLine=True)
         for lx, ly, p in all_sjump_ports:
-            tileName = superTile.tile_at(lx, ly).name
+            tile_name = super_tile.tile_at(lx, ly).name
             for k in range(p.wire_count):
-                writer.addPortScalar(f"{tileName}_{p.name}{k}", IO.INPUT, indentLevel=2)
+                writer.addPortScalar(
+                    f"{tile_name}_{p.name}{k}", IO.INPUT, indentLevel=2
+                )
 
     # Outputs: input ports of supertile BELs (SM drives BEL inputs)
-    if superTile.bels:
-        writer.addComment("BEL input ports (SM outputs)", onNewLine=True)
-    for bel in superTile.bels:
+    if super_tile.bels:
+        writer.add_comment("BEL input ports (SM outputs)", onNewLine=True)
+    for bel in super_tile.bels:
         for p in bel.input_ports:
             writer.addPortScalar(p.name, IO.OUTPUT, indentLevel=2)
 
     # Inputs: output ports of supertile BELs (SM routes them back to child tiles)
-    if any(bel.output_ports for bel in superTile.bels):
-        writer.addComment("BEL output ports (SM inputs)", onNewLine=True)
-    for bel in superTile.bels:
+    if any(bel.output_ports for bel in super_tile.bels):
+        writer.add_comment("BEL output ports (SM inputs)", onNewLine=True)
+    for bel in super_tile.bels:
         for p in bel.output_ports:
             writer.addPortScalar(p.name, IO.INPUT, indentLevel=2)
 
     # Outputs: reverse SJUMP signals driven back into child tiles
-    all_input_sjump = superTile.get_all_input_sjump_ports()
+    all_input_sjump = super_tile.get_all_input_sjump_ports()
     if all_input_sjump:
-        writer.addComment("Reverse SJUMP outputs (SM -> child tile)", onNewLine=True)
+        writer.add_comment("Reverse SJUMP outputs (SM -> child tile)", onNewLine=True)
         for lx, ly, p in all_input_sjump:
-            tileName = superTile.tile_at(lx, ly).name
+            tile_name = super_tile.tile_at(lx, ly).name
             for k in range(p.wire_count):
                 writer.addPortScalar(
-                    f"{tileName}_{p.name}{k}", IO.OUTPUT, indentLevel=2
+                    f"{tile_name}_{p.name}{k}", IO.OUTPUT, indentLevel=2
                 )
 
-    writer.addComment("global", onNewLine=True)
-    if noConfigBits > 0:
+    writer.add_comment("global", onNewLine=True)
+    if no_config_bits > 0:
         writer.addPortVector("ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2)
         writer.addPortVector("ConfigBits_N", IO.INPUT, "NoConfigBits-1", indentLevel=2)
     writer.addPortEnd()
@@ -470,7 +476,7 @@ def gen_super_tile_switch_matrix(
     writer.add_design_description_start(module_name)
     _gen_switch_matrix_body(
         writer,
-        superTile.name,
+        super_tile.name,
         connections,
         multiplexer_style,
         default_pip_delay,

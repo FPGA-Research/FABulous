@@ -119,7 +119,7 @@ def generate_config_mem(
     writer.addLogicStart()
     match config_bit_mode:
         case ConfigBitMode.FRAME_BASED:
-            writer.addComment("instantiate frame latches", end="")
+            writer.add_comment("instantiate frame latches", end="")
             for crosspoint, bit in memory.bit_at.items():
                 frame_name = memory.frame_names[crosspoint.frame]
                 writer.addInstantiation(
@@ -133,7 +133,7 @@ def generate_config_mem(
                     ],
                 )
         case ConfigBitMode.FLIPFLOP_CHAIN:
-            writer.addComment("instantiate shift registers", end="")
+            writer.add_comment("instantiate shift registers", end="")
             chain = list(memory.bit_at.values())
             d_source = "CONFin"
             for bit in chain:

@@ -1045,8 +1045,8 @@ def genIOBel(
 
     bel_map: list[tuple[str, int]] = [("INIT", config_bits)]
 
-    writer.addComment(f"Generative IO BEL for {bel_name}", onNewLine=True)
-    writer.addComment("This is a generated file, please don't edit!", onNewLine=True)
+    writer.add_comment(f"Generative IO BEL for {bel_name}", onNewLine=True)
+    writer.add_comment("This is a generated file, please don't edit!", onNewLine=True)
     writer.addNewLine()
 
     if config_bits > 0:
@@ -1121,7 +1121,7 @@ def genIOBel(
 
     if config_bits > 0:
         if language == "vhdl":
-            writer.addComment("GLOBAL", True, indentLevel=2)
+            writer.add_comment("GLOBAL", True, indentLevel=2)
             writer.addPortVector(
                 "ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2
             )
@@ -1144,7 +1144,7 @@ def genIOBel(
     # gen_io config bit access
     if any(gio.config_access for gio in gen_ios):
         writer.addNewLine()
-        writer.addComment("gen_io config access", onNewLine=True)
+        writer.add_comment("gen_io config access", onNewLine=True)
         if len(config_access_ports) != config_bits:
             raise SpecMissMatch(
                 f"Config access ports ({len(config_access_ports)}) do not match the "
@@ -1232,7 +1232,7 @@ def genIOBel(
                         inv = "not " if language == "vhdl" else "~"
                         bypass = f"{inv}{source}"
 
-                    writer.addConnectionScalar(reg, True)
+                    writer.add_connection_scalar(reg, True)
                     writer.add_register(
                         reg,
                         source,

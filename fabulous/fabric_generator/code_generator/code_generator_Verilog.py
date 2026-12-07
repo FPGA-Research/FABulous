@@ -13,7 +13,7 @@ class VerilogCodeGenerator(CodeGenerator):
     hdl_type = HDLType.VERILOG
     file_extension = ".v"
 
-    def addComment(
+    def add_comment(
         self, comment: str, onNewLine: bool = False, end: str = "", indentLevel: int = 0
     ) -> None:
         """Add a Verilog comment to the generated code.
@@ -198,7 +198,7 @@ class VerilogCodeGenerator(CodeGenerator):
         """
         self._add(f"parameter {name} = {value};", indent_level)
 
-    def addConnectionScalar(
+    def add_connection_scalar(
         self, name: str, reg: bool = False, indentLevel: int = 0
     ) -> None:
         """Add a scalar `wire` or `reg` declaration.
@@ -322,7 +322,7 @@ class VerilogCodeGenerator(CodeGenerator):
         self._add(");", indent_level=indent_level)
         self.addNewLine()
 
-    def addComponentDeclarationForFile(self, file_name: Path | str) -> int:
+    def add_component_declaration_for_file(self, file_name: Path | str) -> int:
         """Check if a Verilog file uses configuration bits.
 
         Parameters

@@ -98,7 +98,7 @@ class CodeGenerator(abc.ABC):
         self._add("")
 
     @abc.abstractmethod
-    def addComment(
+    def add_comment(
         self, comment: str, onNewLine: bool = False, end: str = "", indentLevel: int = 0
     ) -> None:
         """Add a comment to the code.
@@ -394,7 +394,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addConnectionScalar(
+    def add_connection_scalar(
         self, name: str, reg: bool = False, indentLevel: int = 0
     ) -> None:
         """Add a scalar connection.
@@ -549,7 +549,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addComponentDeclarationForFile(self, file_name: str) -> int:
+    def add_component_declaration_for_file(self, file_name: str) -> int:
         """Add a component declaration for a file.
 
         Only usefull for VHDL. It copies the entity declaration

@@ -96,12 +96,12 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         writer.addPortScalar(
                             f"Tile_X{x}Y{y}_{p.name}", IO.INPUT, indentLevel=2
                         )
-                        writer.addComment("EXTERNAL", onNewLine=False)
+                        writer.add_comment("EXTERNAL", onNewLine=False)
                     for p in bel.external_output_ports:
                         writer.addPortScalar(
                             f"Tile_X{x}Y{y}_{p.name}", IO.OUTPUT, indentLevel=2
                         )
-                        writer.addComment("EXTERNAL", onNewLine=False)
+                        writer.add_comment("EXTERNAL", onNewLine=False)
 
     # supertile-level BEL external ports (the BEL lives in the wrapper, not a
     # child tile); declare them at the wrapper's anchor coordinates.
@@ -111,12 +111,12 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                 writer.addPortScalar(
                     f"Tile_X{ax}Y{ay}_{p.name}", IO.INPUT, indentLevel=2
                 )
-                writer.addComment("EXTERNAL", onNewLine=False)
+                writer.add_comment("EXTERNAL", onNewLine=False)
             for p in bel.external_output_ports:
                 writer.addPortScalar(
                     f"Tile_X{ax}Y{ay}_{p.name}", IO.OUTPUT, indentLevel=2
                 )
-                writer.addComment("EXTERNAL", onNewLine=False)
+                writer.add_comment("EXTERNAL", onNewLine=False)
 
     if fabric.config_bit_mode == ConfigBitMode.FRAME_BASED:
         writer.addPortVector(
@@ -125,22 +125,22 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
             f"(FrameBitsPerRow*{fabric.numberOfRows})-1",
             indentLevel=2,
         )
-        writer.addComment("CONFIG_PORT", onNewLine=False)
+        writer.add_comment("CONFIG_PORT", onNewLine=False)
         writer.addPortVector(
             "FrameStrobe",
             IO.INPUT,
             f"(MaxFramesPerCol*{fabric.numberOfColumns})-1",
             indentLevel=2,
         )
-        writer.addComment("CONFIG_PORT", onNewLine=False)
+        writer.add_comment("CONFIG_PORT", onNewLine=False)
 
     elif fabric.config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
         writer.addPortScalar("CONFin", IO.INPUT, indentLevel=2)
-        writer.addComment("CONFIG_PORT", onNewLine=False)
+        writer.add_comment("CONFIG_PORT", onNewLine=False)
         writer.addPortScalar("CONFout", IO.OUTPUT, indentLevel=2)
-        writer.addComment("CONFIG_PORT", onNewLine=False)
+        writer.add_comment("CONFIG_PORT", onNewLine=False)
         writer.addPortScalar("CONF_CLK", IO.INPUT, indentLevel=2)
-        writer.addComment("CONFIG_CLK", onNewLine=False)
+        writer.add_comment("CONFIG_CLK", onNewLine=False)
 
     if not fabric.disable_user_clk:
         writer.addPortScalar("UserCLK", IO.INPUT, indentLevel=2)
@@ -162,23 +162,23 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         for tile in fabric.tileDic.values():
             if tile.partOfSuperTile:
                 continue
-            writer.addComponentDeclarationForFile(
+            writer.add_component_declaration_for_file(
                 str(tile_root / tile.name / f"{tile.name}.vhdl")
             )
         for super_tile in fabric.super_tile_dic.values():
-            writer.addComponentDeclarationForFile(
+            writer.add_component_declaration_for_file(
                 str(tile_root / super_tile.name / f"{super_tile.name}.vhdl")
             )
 
     # VHDL signal declarations
-    writer.addComment("signal declarations", onNewLine=True, end="\n")
+    writer.add_comment("signal declarations", onNewLine=True, end="\n")
 
     if not fabric.disable_user_clk:
         for y, row in enumerate(fabric.tile):
             for x, _tile in enumerate(row):
-                writer.addConnectionScalar(f"Tile_X{x}Y{y}_UserCLKo")
+                writer.add_connection_scalar(f"Tile_X{x}Y{y}_UserCLKo")
 
-    writer.addComment("configuration signal declarations", onNewLine=True, end="\n")
+    writer.add_comment("configuration signal declarations", onNewLine=True, end="\n")
 
     if fabric.config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
         tile_counter = 0
@@ -213,7 +213,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                     f"Tile_X{x}Y{y}_FrameStrobe_O", "MaxFramesPerCol - 1"
                 )
 
-    writer.addComment("tile-to-tile signal declarations", onNewLine=True)
+    writer.add_comment("tile-to-tile signal declarations", onNewLine=True)
     for y, row in enumerate(fabric.tile):
         for x, tile in enumerate(row):
             if tile is not None:
@@ -372,7 +372,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                     ports_pairs.append((i, f"Tile_X{x}Y{y}_{i}"))
 
             writer.addNewLine()
-            writer.addComment(
+            writer.add_comment(
                 "tile IO port will get directly connected to top-level tile module",
                 onNewLine=True,
                 indentLevel=0,
@@ -599,7 +599,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
 
     if fabric.config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
         writer.addNewLine()
-        writer.addComment("FlipFlop chain endpoint tie-offs", onNewLine=True)
+        writer.add_comment("FlipFlop chain endpoint tie-offs", onNewLine=True)
         # Head of the chain: fabric-level CONFin drives conf_data[0].
         writer.add_assign_scalar("conf_data[0]", "CONFin")
         # Tail of the chain: last tile's CONFout drives fabric-level CONFout.
