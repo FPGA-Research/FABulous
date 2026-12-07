@@ -999,7 +999,7 @@ class TestGenMacroAllTile:
             assert call.kwargs["optimisation"] == expected_mode
             overrides = call.kwargs["custom_config_overrides"]
             if expected_die_area is None:
-                assert overrides is None
+                assert overrides == {}
             else:
                 assert overrides["DIE_AREA"] == expected_die_area
 
