@@ -26,10 +26,18 @@ exception handling, exit, and script execution -- stays on this class.
 
 import os
 import sys
-import tkinter as tk
 import traceback
 from pathlib import Path
 from typing import Annotated
+
+try:
+    import tkinter as tk
+except ModuleNotFoundError as e:
+    raise ModuleNotFoundError(
+        f"FABulous needs a Python with tkinter, and {sys.executable} has none. "
+        "Install your distribution's tkinter package (e.g. `python3-tk`), or "
+        "reinstall FABulous on a Python that includes it."
+    ) from e
 
 from cmd2 import (
     Cmd,
