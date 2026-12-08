@@ -7,7 +7,7 @@ from pytest_mock import MockerFixture
 
 from fabulous.fabric_cad.gen_npnr_model import (
     PLACEMENT_ESTIMATE_TEXT,
-    belLines,
+    bel_lines,
     generate_nextpnr_model,
     genNextpnrModel,
 )
@@ -58,11 +58,11 @@ def lut_fabric() -> Fabric:
             ("LA_Co", IO.OUTPUT),
         ],
         external=[],
-        configPort=[],
-        sharedPort=[("UserCLK", IO.INPUT)],
+        config_port=[],
+        shared_port=[("UserCLK", IO.INPUT)],
         configBit=0,
-        belMap={},
-        userCLK=True,
+        bel_map={},
+        user_clk=True,
         ports_vectors={},
         carry={},
         localShared={},
@@ -143,10 +143,10 @@ def test_belLines_unknown_type_emits_no_timing_arcs() -> None:
         BelPort("O", IO.OUTPUT, 1, prefix="A_"),
         BelPort("Q", IO.OUTPUT, 1, prefix="A_"),
     ]
-    bel.belFeatureMap = {}
+    bel.bel_feature_map = {}
     bel.withUserCLK = False
 
-    _, _, v3_lines, _ = belLines(bel, "A", 0, 0)
+    _, _, v3_lines, _ = bel_lines(bel, "A", 0, 0)
 
     for keyword in ("Delay,", "SetupHold,", "ClkToOut,", "Clock,"):
         assert not any(line.startswith(keyword) for line in v3_lines)
@@ -287,11 +287,11 @@ def test_genNextpnrModel_dispatches_custom_bels_to_timing_model(
         module_name="custom_accumulator",
         internal=[("ACC_A", IO.INPUT), ("ACC_Y", IO.OUTPUT)],
         external=[],
-        configPort=[],
-        sharedPort=[],
+        config_port=[],
+        shared_port=[],
         configBit=0,
-        belMap={},
-        userCLK=False,
+        bel_map={},
+        user_clk=False,
         ports_vectors={},
         carry={},
         localShared={},

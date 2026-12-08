@@ -5,7 +5,7 @@ from pathlib import Path
 import networkx as nx
 import pytest
 
-from fabulous.fabric_cad.gen_npnr_model import belLines
+from fabulous.fabric_cad.gen_npnr_model import bel_lines
 from fabulous.fabric_cad.timing_model.FABulous_timing_model import (
     FABulousTileTimingModel,
 )
@@ -88,11 +88,11 @@ def make_bel(
         module_name=name,
         internal=[(f"A_{pin}", direction) for pin, (direction, _) in internal.items()],
         external=[(f"A_{pin}", direction) for pin, (direction, _) in external.items()],
-        configPort=[],
-        sharedPort=[(pin, direction) for pin, (direction, _) in shared.items()],
+        config_port=[],
+        shared_port=[(pin, direction) for pin, (direction, _) in shared.items()],
         configBit=len(features),
-        belMap={feature: {} for feature in features},
-        userCLK="UserCLK" in shared,
+        bel_map={feature: {} for feature in features},
+        user_clk="UserCLK" in shared,
         ports_vectors={"internal": internal, "external": external, "shared": shared},
         carry={},
         localShared={},
@@ -470,7 +470,7 @@ def test_sky130_lc_and_iobuf_bel_v3_matches_golden() -> None:
     model, lc, io = sky130_lc_and_iobuf()
     lines: list[str] = []
     for letter, bel in zip("AB", (lc, io), strict=True):
-        _, _, v3_lines, _ = belLines(bel, letter, 0, 0, model.bel_timing(bel))
+        _, _, v3_lines, _ = bel_lines(bel, letter, 0, 0, model.bel_timing(bel))
         lines.extend(v3_lines)
     golden = (FIXTURES / "sky130_lc_iobuf.bel.v3.txt").read_text()
     assert "\n".join(lines) + "\n" == golden

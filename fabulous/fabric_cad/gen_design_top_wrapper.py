@@ -73,10 +73,10 @@ def generateUserDesignTopWrapper(
     # appending them to the master tile's BEL list yields the same BEL letters
     # the nextpnr model uses.
     super_tile_bels: dict[tuple[int, int], list] = {}
-    for base_fx, base_fy, superTile in fabric.iter_super_tile_placements():
-        mx, my = superTile.get_master_tile_coords()
+    for base_fx, base_fy, super_tile in fabric.iter_super_tile_placements():
+        mx, my = super_tile.get_master_tile_coords()
         super_tile_bels.setdefault((base_fx + mx, base_fy + my), []).extend(
-            superTile.bels
+            super_tile.bels
         )
 
     # generate component instantioations
@@ -84,7 +84,7 @@ def generateUserDesignTopWrapper(
         # we walk backwards through the Y list, since there is something mixed up with
         # the coordinate system
         for y in range(fabric.numberOfRows - 1, -1, -1):
-            bels = fabric.getBelsByTileXY(x, y) + super_tile_bels.get((x, y), [])
+            bels = fabric.get_bels_by_tile_xy(x, y) + super_tile_bels.get((x, y), [])
             if not bels:
                 continue
             for i, bel in enumerate(

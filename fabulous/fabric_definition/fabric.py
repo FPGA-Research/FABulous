@@ -144,7 +144,7 @@ class Fabric:
         A dictionary of super tiles that are not used in the fabric,
         but defined in the fabric.csv.
         The key is the name of the tile and the value is the tile.
-    commonWirePair : list[tuple[str, str]]
+    common_wire_pair : list[tuple[str, str]]
         A list of common wire pairs in the fabric.
     """
 
@@ -174,7 +174,7 @@ class Fabric:
     superTileDic: dict[str, SuperTile] = field(default_factory=dict)
     unusedTileDic: dict[str, Tile] = field(default_factory=dict)
     unusedSuperTileDic: dict[str, SuperTile] = field(default_factory=dict)
-    commonWirePair: list[tuple[str, str]] = field(default_factory=list)
+    common_wire_pair: list[tuple[str, str]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         """Generate and get all the wire pairs in the fabric.
@@ -291,13 +291,13 @@ class Fabric:
                 if tile is None:
                     continue
                 for port in tile.portsInfo:
-                    self.commonWirePair.append(
+                    self.common_wire_pair.append(
                         (port.source_name, port.destination_name)
                     )
 
-        self.commonWirePair = list(dict.fromkeys(self.commonWirePair))
-        self.commonWirePair = [
-            (i, j) for i, j in self.commonWirePair if NULL_PORT_NAME not in (i, j)
+        self.common_wire_pair = list(dict.fromkeys(self.common_wire_pair))
+        self.common_wire_pair = [
+            (i, j) for i, j in self.common_wire_pair if NULL_PORT_NAME not in (i, j)
         ]
 
         # Order ports by channel, not CSV row, so abutting tiles list a shared edge
@@ -305,7 +305,7 @@ class Fabric:
         # matrix keeps its read order, which fixes the config bit layout.
         def channel_key(port: TilePort) -> tuple[Direction, str]:
             source, _ = resolve_wire_pair(
-                self.commonWirePair, port.source_name, port.destination_name
+                self.common_wire_pair, port.source_name, port.destination_name
             )
             return port.wire_direction, source
 
@@ -336,7 +336,7 @@ class Fabric:
                                     y_offset=port.y_offset,
                                     destination=f"{port.destination_name}{i}",
                                     sourceTile="",
-                                    destinationTile="",
+                                    destination_tile="",
                                 )
                             )
                     elif NULL_PORT_NAME not in (
@@ -361,7 +361,7 @@ class Fabric:
                                         y_offset=0,
                                         destination=f"{port.source_name}{i}",
                                         sourceTile=f"X{x}Y{y}",
-                                        destinationTile=f"X{x}Y{y}",
+                                        destination_tile=f"X{x}Y{y}",
                                     )
                                 )
                             tile.wireList.append(
@@ -372,7 +372,9 @@ class Fabric:
                                     y_offset=port.y_offset,
                                     destination=f"{port.destination_name}{cascadedI}",
                                     sourceTile=f"X{x}Y{y}",
-                                    destinationTile=f"X{x + value}Y{y + port.y_offset}",
+                                    destination_tile=(
+                                        f"X{x + value}Y{y + port.y_offset}"
+                                    ),
                                 )
                             )
 
@@ -394,7 +396,7 @@ class Fabric:
                                         y_offset=0,
                                         destination=f"{port.source_name}{i}",
                                         sourceTile=f"X{x}Y{y}",
-                                        destinationTile=f"X{x}Y{y}",
+                                        destination_tile=f"X{x}Y{y}",
                                     )
                                 )
                             tile.wireList.append(
@@ -405,7 +407,9 @@ class Fabric:
                                     y_offset=value,
                                     destination=f"{port.destination_name}{cascadedI}",
                                     sourceTile=f"X{x}Y{y}",
-                                    destinationTile=f"X{x + port.x_offset}Y{y + value}",
+                                    destination_tile=(
+                                        f"X{x + port.x_offset}Y{y + value}"
+                                    ),
                                 )
                             )
                     elif (
@@ -413,7 +417,9 @@ class Fabric:
                         and port.destination_name == NULL_PORT_NAME
                     ):
                         source_name, destName = resolve_wire_pair(
-                            self.commonWirePair, port.source_name, port.destination_name
+                            self.common_wire_pair,
+                            port.source_name,
+                            port.destination_name,
                         )
 
                         value = min(max(port.x_offset, -1), 1)
@@ -426,7 +432,9 @@ class Fabric:
                                     y_offset=port.y_offset,
                                     destination=f"{destName}{i}",
                                     sourceTile=f"X{x}Y{y}",
-                                    destinationTile=f"X{x + value}Y{y + port.y_offset}",
+                                    destination_tile=(
+                                        f"X{x + value}Y{y + port.y_offset}"
+                                    ),
                                 )
                             )
 
@@ -440,7 +448,9 @@ class Fabric:
                                     y_offset=value,
                                     destination=f"{destName}{i}",
                                     sourceTile=f"X{x}Y{y}",
-                                    destinationTile=f"X{x + port.x_offset}Y{y + value}",
+                                    destination_tile=(
+                                        f"X{x + port.x_offset}Y{y + value}"
+                                    ),
                                 )
                             )
                 tile.wireList = list(dict.fromkeys(tile.wireList))
@@ -485,7 +495,7 @@ class Fabric:
                                     y_offset=fty - fy,
                                     destination=f"{st_tile.name}_{p.name}{i}",
                                     sourceTile=f"X{fx}Y{fy}",
-                                    destinationTile=f"X{ftx}Y{fty}",
+                                    destination_tile=f"X{ftx}Y{fty}",
                                 )
                             )
 
@@ -504,7 +514,7 @@ class Fabric:
                                     y_offset=fy - fty,
                                     destination=f"{p.name}{i}",
                                     sourceTile=f"X{ftx}Y{fty}",
-                                    destinationTile=f"X{fx}Y{fy}",
+                                    destination_tile=f"X{fx}Y{fy}",
                                 )
                             )
                     touched.add((fx, fy))
@@ -690,7 +700,7 @@ class Fabric:
             bels.extend(superTile.bels)
         return bels
 
-    def getBelsByTileXY(self, x: int, y: int) -> list[Bel]:
+    def get_bels_by_tile_xy(self, x: int, y: int) -> list[Bel]:
         """Get all the Bels of a tile.
 
         Parameters

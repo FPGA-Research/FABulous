@@ -154,7 +154,7 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
             tile_specs_no_mask = {}
 
             for i, bel in enumerate(tile.bels):
-                for feature, feature_bits in bel.belFeatureMap.items():
+                for feature, feature_bits in bel.bel_feature_map.items():
                     for entry in (k for k in feature_bits if isinstance(k, int)):
                         for v in feature_bits[entry]:
                             tile_specs[f"{string.ascii_uppercase[i]}.{feature}"] = {
@@ -200,12 +200,6 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
             spec_data["TileSpecs"][f"X{x}Y{y}"] = tile_specs
             spec_data["TileSpecs_No_Mask"][f"X{x}Y{y}"] = tile_specs_no_mask
 
-    # Supertile bitstream features. A supertile's config bits physically live in
-    # its master tile's frame column (the master tile's own ConfigMem leaves those
-    # bits free). Within the supertile config space the bit order is
-    # [switch-matrix bits][BEL bits], matching genSuperTile()'s ST_ConfigBits
-    # slicing. The BEL and switch-matrix features are added to the master tile's
-    # TileSpecs entry alongside the master tile's own features.
     st_bel_count: dict[tuple[int, int], int] = {}
     for super_tile in fabric.superTileDic.values():
         if not super_tile.bels and super_tile.supertile_matrix_dir is None:
@@ -288,7 +282,7 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
             bel_offset = len(master_tile.bels) + st_bel_count.get(bel_coord, 0)
             for i, bel in enumerate(super_tile.bels):
                 letter = string.ascii_uppercase[bel_offset + i]
-                for feature, feature_bits in bel.belFeatureMap.items():
+                for feature, feature_bits in bel.bel_feature_map.items():
                     for entry in feature_bits:
                         if not isinstance(entry, int):
                             continue

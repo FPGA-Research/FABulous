@@ -191,7 +191,7 @@ def test_get_input_and_output_ports_property(sdf_base: SDFTimingGraphBase) -> No
 
 
 def test_get_sdf_header_info_property(sdf_base: SDFTimingGraphBase) -> None:
-    header_dict, header_str = sdf_base.get_SDF_header_info
+    header_dict, header_str = sdf_base.get_sdf_header_info
 
     assert header_dict == {"divider": "/", "timescale": "1ns"}
     assert "divider: /" in header_str

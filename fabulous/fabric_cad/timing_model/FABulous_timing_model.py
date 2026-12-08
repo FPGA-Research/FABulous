@@ -1245,12 +1245,12 @@ class FABulousTileTimingModel:
             "LUT4c_frame_config",
             "LUT4c_frame_config_dffesr",
         }
-        ff_condition = "FF=1" if "FF" in bel.belFeatureMap else None
+        ff_condition = "FF=1" if "FF" in bel.bel_feature_map else None
 
         def sequential_condition(port: str) -> str | None:
             """Preserve the documented mode controls of the standard IOBUF and LC."""
             feature = f"{port}_REG"
-            if bel.name == "IOBUF" and feature in bel.belFeatureMap:
+            if bel.name == "IOBUF" and feature in bel.bel_feature_map:
                 return f"{feature}=1"
             return ff_condition
 

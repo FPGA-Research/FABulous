@@ -854,7 +854,7 @@ def addBelsToPrim(
             # ports contain the bel prefix, but this is not needed in the prims file
             inputs = [p.name.removeprefix(bel.prefix) for p in bel.input_ports]
             outputs = [p.name.removeprefix(bel.prefix) for p in bel.output_ports]
-            shared_ports = [p.removeprefix(bel.prefix) for p, _ in bel.sharedPort]
+            shared_ports = [p.removeprefix(bel.prefix) for p, _ in bel.shared_port]
             external_inputs: list[str] = []
             external_outputs: list[str] = []
             for external_port in bel.external_input_ports:
@@ -925,7 +925,7 @@ def addBelsToPrim(
                             modline += f"    output {port}"
 
                     if port in shared_ports:
-                        direction = dict(bel.sharedPort)[port]
+                        direction = dict(bel.shared_port)[port]
                         if port == "UserCLK":
                             # Rename UserCLK to CLK
                             # Otherwise Yosys can't map the CLK
@@ -935,7 +935,7 @@ def addBelsToPrim(
             modline += "\n);"
 
             belparams: dict[str, int] = {}
-            for parameter in bel.belFeatureMap:
+            for parameter in bel.bel_feature_map:
                 parameter = parameter.split("[")[0]
                 if parameter not in belparams:
                     belparams[parameter] = 0

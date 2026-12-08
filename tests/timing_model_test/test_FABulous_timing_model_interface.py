@@ -41,7 +41,7 @@ def _bel(prefix: str = "LA_") -> Bel:
         "shared": {"UserCLK": (IO.INPUT, 1)},
     }
     bel.withUserCLK = True
-    bel.belFeatureMap = {"INIT": {}, "INIT[1]": {}, "FF": {}, "IOmux": {}}
+    bel.bel_feature_map = {"INIT": {}, "INIT[1]": {}, "FF": {}, "IOmux": {}}
     bel.carry = {
         "C0": {
             IO.INPUT: f"{prefix}Ci",

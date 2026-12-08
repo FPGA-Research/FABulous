@@ -218,7 +218,7 @@ class FabricGenCommandSet(ReplCommandSet):
                 repl.fabulousAPI.setWriterOutputFile(
                     holder.directory / f"{t}.{repl.extension}"
                 )
-                repl.fabulousAPI.genSuperTile(t)
+                repl.fabulousAPI.gen_super_tile(t)
                 logger.info(f"Generated super tile {t}")
                 continue
 

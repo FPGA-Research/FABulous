@@ -21,7 +21,7 @@ class Bel:
     There are some things to be noted:
 
     - The parsed name will contain the prefix of the bel.
-    - The `sharedPort` attribute is a list of Tuples with the name of the port and
+    - The `shared_port` attribute is a list of Tuples with the name of the port and
       IO information, which is not expanded out yet.
     - If a port is marked as both shared and external, the port is considered as shared,
       as a result, signals like UserCLK will be in the shared port list,
@@ -39,16 +39,16 @@ class Bel:
         List of internal ports with their IO direction.
     external : list[tuple[str, IO]]
         List of external ports with their IO direction.
-    configPort : list[tuple[str, IO]]
+    config_port : list[tuple[str, IO]]
         List of configuration ports with their IO direction.
-    sharedPort : list[tuple[str, IO]]
+    shared_port : list[tuple[str, IO]]
         List of shared ports with their IO direction.
     configBit : int
         The number of configuration bits of the BEL.
-    belMap : dict[str, dict]
+    bel_map : dict[str, dict]
         The feature map of the BEL.
-    userCLK : bool
-        Whether the BEL has userCLK port.
+    user_clk : bool
+        Whether the BEL has user_clk port.
     ports_vectors : dict[str, dict[str, tuple[IO, int]]]
         Dictionary structure to save vectorized port information.
     carry : dict[str, dict[IO, str]]
@@ -70,18 +70,18 @@ class Bel:
         For VHDL this is currently the same as name.
     filetype : HDLType
         The file type of the BEL.
-    configPort : list[tuple[str, IO]]
+    config_port : list[tuple[str, IO]]
         All the config ports of the BEL.
-    sharedPort : list[tuple[str, IO]]
+    shared_port : list[tuple[str, IO]]
         All the shared ports of the BEL.
     configBit : int
         The number of config bits of the BEL.
     language : str
         Language of the BEL. Currently only VHDL and Verilog are supported.
-    belFeatureMap : dict[str, dict]
+    bel_feature_map : dict[str, dict]
         The feature map of the BEL.
     withUserCLK : bool
-        Whether the BEL has userCLK port. Default is False.
+        Whether the BEL has user_clk port. Default is False.
     ports_vectors: dict[str, dict[str, tuple[IO, int]]]
         Dict structure to save vectorized port information
         {<porttype>:{<portname>:(IO, <portwidth>)}}
@@ -115,11 +115,11 @@ class Bel:
     name: str
     module_name: str
     filetype: HDLType
-    configPort: list[tuple[str, IO]]
-    sharedPort: list[tuple[str, IO]]
+    config_port: list[tuple[str, IO]]
+    shared_port: list[tuple[str, IO]]
     configBit: int
     language: str
-    belFeatureMap: dict[str, dict] = field(default_factory=dict)
+    bel_feature_map: dict[str, dict] = field(default_factory=dict)
     withUserCLK: bool = False
     ports_vectors: dict[str, dict[str, tuple[IO, int]]] = field(default_factory=dict)
     carry: dict[str, dict[IO, str]] = field(default_factory=dict)
@@ -138,11 +138,11 @@ class Bel:
         module_name: str,
         internal: list[tuple[str, IO]],
         external: list[tuple[str, IO]],
-        configPort: list[tuple[str, IO]],
-        sharedPort: list[tuple[str, IO]],
+        config_port: list[tuple[str, IO]],
+        shared_port: list[tuple[str, IO]],
         configBit: int,
-        belMap: dict[str, dict],
-        userCLK: bool,
+        bel_map: dict[str, dict],
+        user_clk: bool,
         ports_vectors: dict[str, dict[str, tuple[IO, int]]],
         carry: dict[str, dict[IO, str]],
         localShared: dict[str, tuple[str, IO]],
@@ -178,14 +178,14 @@ class Bel:
         ]
         self.user_clk_port = (
             BelPort("UserCLK", IO.INPUT, 1, is_clock=True, net="UserCLK")
-            if userCLK
+            if user_clk
             else None
         )
-        self.configPort = configPort
-        self.sharedPort = sharedPort
+        self.config_port = config_port
+        self.shared_port = shared_port
         self.configBit = configBit
-        self.belFeatureMap = belMap
-        self.withUserCLK = userCLK
+        self.bel_feature_map = bel_map
+        self.withUserCLK = user_clk
         self.ports_vectors = ports_vectors
         if self.src.suffix in [".sv", ".v"]:
             self.language = "verilog"

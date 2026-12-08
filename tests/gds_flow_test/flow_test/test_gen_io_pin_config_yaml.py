@@ -482,7 +482,7 @@ class TestGenerateIOPinOrderConfig:
     def mock_fabric(self, mocker: MockerFixture) -> Fabric:
         """Create a mock fabric for testing."""
         fabric = mocker.MagicMock(spec=Fabric)
-        fabric.commonWirePair = []
+        fabric.common_wire_pair = []
         fabric.find_tile_positions.return_value = [(0, 0)]
         fabric.determine_border_side.return_value = Side.SOUTH
         return fabric
@@ -763,7 +763,7 @@ class TestGenerateIOPinOrderConfig:
         mock_supertile.get_ports_around_tile.return_value = {"0,0": [[]]}
 
         mock_fabric = mocker.MagicMock(spec=Fabric)
-        mock_fabric.commonWirePair = []
+        mock_fabric.common_wire_pair = []
         mock_fabric.find_tile_positions.return_value = [(2, 0)]
         mock_fabric.determine_border_side.return_value = Side.EAST
 

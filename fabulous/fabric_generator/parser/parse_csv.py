@@ -1235,5 +1235,5 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
         superTileDic=superTileDic,
         unusedTileDic=unusedTileDic,
         unusedSuperTileDic=unusedSuperTileDic,
-        commonWirePair=common_wire_pair,
+        common_wire_pair=common_wire_pair,
     )
