@@ -11,7 +11,7 @@ from fabulous.fabric_definition.tile import Tile
 
 
 def _mk_tile(ports: list[TilePort]) -> Tile:
-    """Construct a Tile with only portsInfo set — enough for get_port_count tests."""
+    """Construct a Tile with only ports_info set — enough for get_port_count tests."""
     return Tile(
         name="T",
         ports=ports,

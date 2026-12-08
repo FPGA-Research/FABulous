@@ -218,7 +218,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         for x, tile in enumerate(row):
             if tile is not None:
                 seenPorts = set()
-                for p in tile.portsInfo:
+                for p in tile.ports_info:
                     wireLength = (abs(p.x_offset) + abs(p.y_offset)) * p.wire_count - 1
                     # JUMP/SJUMP ports stay inside the tile (SJUMP routes to the
                     # supertile wrapper), so they need no tile-to-tile fabric wire.

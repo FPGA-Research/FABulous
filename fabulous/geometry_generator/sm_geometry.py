@@ -270,7 +270,7 @@ class SmGeometry:
         self.csv = tile.switch_matrix.matrix_file
 
         self.jumpPorts = [
-            port for port in tile.portsInfo if port.wire_direction == Direction.JUMP
+            port for port in tile.ports_info if port.wire_direction == Direction.JUMP
         ]
         self.northPorts = tile.getNorthSidePorts()
         self.southPorts = tile.getSouthSidePorts()

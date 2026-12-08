@@ -23,7 +23,7 @@ from fabulous.fabric_generator.code_generator.code_generator_VHDL import (
     VHDLCodeGenerator,
 )
 from fabulous.fabric_generator.parser.parse_hdl import parseBelFile
-from fabulous.fabric_generator.parser.parse_switchmatrix import parseList
+from fabulous.fabric_generator.parser.parse_switchmatrix import parse_list
 from fabulous.fabulous_settings import get_context
 
 
@@ -544,7 +544,7 @@ def _switch_matrix_lines(
     with resources.path(
         "fabulous.fabric_files.dummy_files", "DUMMY_switch_matrix.list"
     ) as dummy_file_path:
-        portPairs = parseList(dummy_file_path)
+        portPairs = parse_list(dummy_file_path)
 
     if len(inputs) > 32:
         raise ValueError(
@@ -1050,7 +1050,7 @@ def genIOBel(
     writer.addNewLine()
 
     if configBits > 0:
-        writer.addBelMapAttribute(belMap)
+        writer.add_bel_map_attribute(belMap)
 
     writer.addHeader(f"{bel_name}")
     writer.addParameterStart(indentLevel=1)

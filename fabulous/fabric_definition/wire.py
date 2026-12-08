@@ -84,7 +84,7 @@ class Wire:
             If source or destination tile names are invalid for non-zero offsets.
         """
 
-        def validSourceDestination(name: str) -> bool:
+        def valid_source_destination(name: str) -> bool:
             """Check if the source or destination tile name is valid."""
             if self.x_offset == 0 and self.y_offset == 0:
                 return True
@@ -92,13 +92,13 @@ class Wire:
                 return True
             return re.match(r"^X\d+Y\d+$", name) is not None
 
-        if not validSourceDestination(self.source_tile):
+        if not valid_source_destination(self.source_tile):
             raise ValueError(
                 f"Invalid source tile name: {self.source_tile} for wire {self}, "
                 "your source is located out side of the fabric, please check the "
                 "source and destination port offset."
             )
-        if not validSourceDestination(self.destination_tile):
+        if not valid_source_destination(self.destination_tile):
             raise ValueError(
                 f"Invalid destination tile name: {self.destination_tile} for wire "
                 f"{self}, "

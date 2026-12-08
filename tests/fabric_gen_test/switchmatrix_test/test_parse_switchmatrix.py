@@ -19,7 +19,7 @@ from fabulous.fabric_generator.parser.parse_csv import (
 )
 from fabulous.fabric_generator.parser.parse_switchmatrix import (
     expandListPorts,
-    parseList,
+    parse_list,
     parseMatrix,
 )
 from tests.conftest import make_empty_tile, make_muladd_bel, sjump_port
@@ -262,7 +262,7 @@ def test_parse_list(
     expected_result: list | dict | None,
     expected_error: type[Exception] | None,
 ) -> None:
-    """Test parseList for valid pair parsing and error conditions."""
+    """Test parse_list for valid pair parsing and error conditions."""
     for name, content in files.items():
         (tmp_path / name).write_text(content)
 
@@ -270,9 +270,9 @@ def test_parse_list(
 
     if expected_error:
         with pytest.raises(expected_error):
-            parseList(main_file, collect)
+            parse_list(main_file, collect)
     else:
-        assert parseList(main_file, collect) == expected_result
+        assert parse_list(main_file, collect) == expected_result
 
 
 class TestParseSJumpPortLine:

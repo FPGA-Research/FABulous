@@ -233,7 +233,7 @@ class YosysJson:
 
     Attributes
     ----------
-    srcPath : Path
+    src_path : Path
         Path to the source JSON file.
     creator : str
         Tool that created the JSON (usually "Yosys").
@@ -252,7 +252,7 @@ class YosysJson:
         If there is a miss match in the VHDL entity and the Yosys top module.
     """
 
-    srcPath: Path
+    src_path: Path
     creator: str
     modules: dict[str, YosysModule]
     models: dict
@@ -266,23 +266,23 @@ class YosysJson:
                 f"Supported types are .vhd, .vhdl, .v, .sv"
             )
 
-        self.srcPath = path.absolute()
-        json_file = self.srcPath.with_suffix(".json")
+        self.src_path = path.absolute()
+        json_file = self.src_path.with_suffix(".json")
 
         # VHDL is elaborated to Verilog by GHDL first; Verilog/SystemVerilog is
         # read by Yosys directly.
-        if self.srcPath.suffix in {".vhd", ".vhdl"}:
+        if self.src_path.suffix in {".vhd", ".vhdl"}:
             models_pack = get_context().models_pack
             if models_pack is None:
                 raise ValueError(
-                    f"Cannot elaborate {self.srcPath}: the project has no models "
+                    f"Cannot elaborate {self.src_path}: the project has no models "
                     f"package, which GHDL needs on its analysis path."
                 )
-            verilog = GhdlTool.synthesize_to_verilog(self.srcPath, models_pack)
-            yosys_src = self.srcPath.with_suffix(".v")
+            verilog = GhdlTool.synthesize_to_verilog(self.src_path, models_pack)
+            yosys_src = self.src_path.with_suffix(".v")
             yosys_src.write_text(verilog)
         else:
-            yosys_src = self.srcPath
+            yosys_src = self.src_path
         YosysTool.convert_to_json(yosys_src, json_file)
         with json_file.open() as f:
             o = json.load(f)
@@ -291,18 +291,18 @@ class YosysJson:
         self.models = o.get("models", {})
 
         # Post-process VHDL file for now. Once VHDL is updated, we can remove this.
-        if self.srcPath.suffix in [".vhd", ".vhdl"]:
-            vhdl_content = self.srcPath.read_text()
+        if self.src_path.suffix in [".vhd", ".vhdl"]:
+            vhdl_content = self.src_path.read_text()
 
             if r := re.search(r"entity\s+(\w+)\s+is", vhdl_content):
                 module_name = r.group(1)
             else:
-                raise ValueError(f"Could not find entity name in {self.srcPath}")
+                raise ValueError(f"Could not find entity name in {self.src_path}")
 
             module = self.modules.get(module_name)
             if not module:
                 raise ValueError(
-                    f"Module {module_name} not found in Yosys JSON for {self.srcPath}"
+                    f"Module {module_name} not found in Yosys JSON for {self.src_path}"
                 )
 
             if r := re.search(r"\(\*.*?BelMap(.*?) \*\)", vhdl_content):
@@ -376,7 +376,7 @@ class YosysJson:
                 return name, module
         raise ValueError("No top module found in Yosys JSON")
 
-    def isTopModuleNet(self, net: int) -> bool:
+    def is_top_module_net(self, net: int) -> bool:
         """Check if a net ID corresponds to a top-level module port.
 
         Parameters
@@ -390,8 +390,8 @@ class YosysJson:
             True if the net is connected to a top module port, False otherwise.
         """
         for module in self.modules.values():
-            for pDetail in module.ports.values():
-                if net in pDetail.bits:
+            for p_detail in module.ports.values():
+                if net in p_detail.bits:
                     return True
         return False
 

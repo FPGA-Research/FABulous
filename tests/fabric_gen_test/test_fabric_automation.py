@@ -38,7 +38,7 @@ from fabulous.fabric_generator.parser.parse_csv import (
     parse_tile_from_dir,
     parseTilesCSV,
 )
-from fabulous.fabric_generator.parser.parse_switchmatrix import parseList
+from fabulous.fabric_generator.parser.parse_switchmatrix import parse_list
 from fabulous.fabulous_settings import get_context, init_context
 
 LUT4C = "LUT4c_frame_config_dffesr.v"
@@ -139,7 +139,7 @@ def test_switchmatrix_happy_path(ctx_project: Path) -> None:
     for port in ("in0", "in1", "in2", "in3", "out0"):
         assert port in text
     # The result must re-parse as a valid list.
-    assert parseList(out)
+    assert parse_list(out)
     prims = (ctx_project / "user_design" / "custom_prims.v").read_text()
     assert "module B" in prims
 

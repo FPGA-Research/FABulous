@@ -119,7 +119,7 @@ class TestFabricValidation:
         should_raise: bool,
     ) -> None:
         tile = MagicMock(spec=Tile)
-        tile.portsInfo = []
+        tile.ports_info = []
         tile.name = "test_tile"
         tile.bels = [MagicMock() for _ in range(num_bels)]
         if should_raise:
@@ -212,7 +212,7 @@ def test_fabric_puts_tile_ports_in_channel_order() -> None:
     make_fabric_from_grid([[upper], [middle], [tile("V", [])]])
 
     # S2MID and S2END sort as their sources S2BEG and S2BEGb, not by own name.
-    assert [p.name for p in middle.portsInfo if not p.name_is_null] == [
+    assert [p.name for p in middle.ports_info if not p.name_is_null] == [
         "Co",
         "Ci",
         "N1BEG",

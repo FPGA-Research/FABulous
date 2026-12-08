@@ -79,7 +79,7 @@ class Tile:
     ----------
     name : str
         The name of the tile
-    portsInfo : list[TilePort]
+    ports_info : list[TilePort]
         The list of ports of the tile
     bels: list[Bel]
         The list of BELs of the tile
@@ -102,7 +102,7 @@ class Tile:
     """
 
     name: str
-    portsInfo: list[TilePort]
+    ports_info: list[TilePort]
     bels: list[Bel]
     switch_matrix: SwitchMatrix
     config_mem: ConfigMem
@@ -126,7 +126,7 @@ class Tile:
         pinOrderConfig: dict[Side, PinOrderConfig] | None = None,
     ) -> None:
         self.name = name
-        self.portsInfo = ports
+        self.ports_info = ports
         self.bels = bels
         self.gen_ios = gen_ios
         self.switch_matrix = switch_matrix
@@ -172,7 +172,7 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.side_of_tile == Side.WEST and not p.name_is_null
         ]
 
@@ -186,7 +186,7 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.side_of_tile == Side.EAST and not p.name_is_null
         ]
 
@@ -200,7 +200,7 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.side_of_tile == Side.NORTH and not p.name_is_null
         ]
 
@@ -214,7 +214,7 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.side_of_tile == Side.SOUTH and not p.name_is_null
         ]
 
@@ -233,7 +233,7 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.wire_direction == Direction.NORTH
             and not p.name_is_null
             and p.io_direction == io
@@ -254,7 +254,7 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.wire_direction == Direction.SOUTH
             and not p.name_is_null
             and p.io_direction == io
@@ -275,7 +275,7 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.wire_direction == Direction.EAST
             and not p.name_is_null
             and p.io_direction == io
@@ -296,7 +296,7 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.wire_direction == Direction.WEST
             and not p.name_is_null
             and p.io_direction == io
@@ -317,11 +317,11 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.wire_direction == Direction.SJUMP and not p.name_is_null
         ]
 
-    def getTileInputNames(self) -> list[str]:
+    def get_tile_input_names(self) -> list[str]:
         """Get all input port destination names for the tile.
 
         Returns
@@ -332,7 +332,7 @@ class Tile:
         """
         return [
             p.destination_name
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.destination_name != "NULL"
             and p.wire_direction not in (Direction.JUMP, Direction.SJUMP)
             and p.is_input
@@ -349,7 +349,7 @@ class Tile:
         """
         return [
             p.source_name
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.source_name != "NULL"
             and p.wire_direction not in (Direction.JUMP, Direction.SJUMP)
             and p.is_output
@@ -399,7 +399,7 @@ class Tile:
             Total number of expanded ports on the given side.
         """
         total = 0
-        for p in self.portsInfo:
+        for p in self.ports_info:
             if p.side_of_tile != side or p.name_is_null:
                 continue
             inputs, outputs = p.expand_port_info(ExpandMode.ALL)

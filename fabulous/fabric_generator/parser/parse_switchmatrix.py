@@ -152,20 +152,20 @@ def expandListPorts(port: str) -> list[str]:
 
 
 @overload
-def parseList(
+def parse_list(
     filePath: Path, collect: Literal["pair"] = "pair"
 ) -> list[tuple[str, str]]:
     pass
 
 
 @overload
-def parseList(
+def parse_list(
     filePath: Path, collect: Literal["source", "sink"]
 ) -> dict[str, list[str]]:
     pass
 
 
-def parseList(
+def parse_list(
     filePath: Path,
     collect: Literal["pair", "source", "sink"] = "pair",
 ) -> list[tuple[str, str]] | dict[str, list[str]]:
@@ -215,7 +215,7 @@ def parseList(
         source_entry, sink_entry = fields[0], fields[1]
 
         if source_entry == "INCLUDE":
-            pairs.extend(parseList(path.parent / sink_entry, "pair"))
+            pairs.extend(parse_list(path.parent / sink_entry, "pair"))
             continue
 
         expanded_sources = expandListPorts(source_entry)

@@ -248,7 +248,7 @@ def generateTile(
 
     # Jump wires
     writer.addComment("Jump wires", onNewLine=True)
-    for p in tile.portsInfo:
+    for p in tile.ports_info:
         if p.wire_direction == Direction.JUMP:
             if p.source_name != "NULL" and p.destination_name != "NULL" and p.is_output:
                 writer.addConnectionVector(p.name, f"{p.wire_count}-1")
@@ -293,7 +293,7 @@ def generateTile(
         writer.addConnectionVector("FrameStrobe_O_i", "MaxFramesPerCol-1", 0)
 
     added = set()
-    for port in tile.portsInfo:
+    for port in tile.ports_info:
         span = abs(port.x_offset) + abs(port.y_offset)
         if (port.source_name, port.destination_name) in added:
             continue
@@ -355,7 +355,7 @@ def generateTile(
         writer.addAssignScalar("CONFout", "CONFin")
 
     added = set()
-    for port in tile.portsInfo:
+    for port in tile.ports_info:
         span = abs(port.x_offset) + abs(port.y_offset)
         if (port.source_name, port.destination_name) in added:
             continue
@@ -500,7 +500,7 @@ def generateTile(
     ports_pairs = []
     # normal input wire (excludes JUMP and SJUMP, which are handled separately;
     # otherwise SJUMP inputs would be bound twice in the switch-matrix instance)
-    for i in tile.portsInfo:
+    for i in tile.ports_info:
         if i.wire_direction not in (Direction.JUMP, Direction.SJUMP) and i.is_input:
             ports_pairs += list(
                 zip(
@@ -516,7 +516,7 @@ def generateTile(
 
     # jump input wire
     port, signal = [], []
-    for i in tile.portsInfo:
+    for i in tile.ports_info:
         if i.wire_direction == Direction.JUMP and i.is_input:
             port += i.expand_port_info_by_name()
         if i.wire_direction == Direction.JUMP and i.is_output:
@@ -525,7 +525,7 @@ def generateTile(
     ports_pairs += list(zip(port, signal, strict=True))
 
     # normal output wire (excludes JUMP and SJUMP which are handled separately)
-    for i in tile.portsInfo:
+    for i in tile.ports_info:
         if i.wire_direction not in (Direction.JUMP, Direction.SJUMP) and i.is_output:
             ports_pairs += list(
                 zip(
@@ -542,7 +542,7 @@ def generateTile(
 
     # jump output wire
     port, signal = [], []
-    for i in tile.portsInfo:
+    for i in tile.ports_info:
         if i.wire_direction == Direction.JUMP and i.is_output:
             port += i.expand_port_info_by_name()
         if i.wire_direction == Direction.JUMP and i.is_output:
@@ -552,7 +552,7 @@ def generateTile(
 
     # sjump output wire - SM drives SJUMP OUTPUT signals exiting to supertile SM
     port, signal = [], []
-    for i in tile.portsInfo:
+    for i in tile.ports_info:
         if i.wire_direction == Direction.SJUMP and i.is_output:
             port += i.expand_port_info_by_name()
             signal += i.expand_port_info_by_name(indexed=True)
@@ -563,7 +563,7 @@ def generateTile(
     # The tile port is a vector, so index into it (Q[0]) rather than using the
     # scalar SM-port name (Q0), which would be a floating implicit wire.
     port, signal = [], []
-    for i in tile.portsInfo:
+    for i in tile.ports_info:
         if i.wire_direction == Direction.SJUMP and i.is_input:
             port += i.expand_port_info_by_name()
             signal += i.expand_port_info_by_name(indexed=True)
@@ -918,7 +918,7 @@ def generateSuperTile(
     wire_pairs = [
         (p.source_name, p.destination_name)
         for t in superTile.tiles
-        for p in t.portsInfo
+        for p in t.ports_info
         if NULL_PORT_NAME not in (p.source_name, p.destination_name)
     ]
 

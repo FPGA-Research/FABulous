@@ -23,7 +23,7 @@ from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.define import ConfigBitMode, HDLType
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
 from fabulous.fabric_generator.gds_generator.steps.tile_area_opt import OptMode
-from fabulous.fabric_generator.parser.parse_switchmatrix import parseList
+from fabulous.fabric_generator.parser.parse_switchmatrix import parse_list
 from fabulous.fabulous import main
 from fabulous.fabulous_repl.cmd_macro import _resolve_directional_fix
 from fabulous.fabulous_repl.command_set_base import META_DATA_DIR
@@ -165,7 +165,7 @@ def test_switch_matrix_list_csv_conversion_preserve_order(
     normalize_and_check_for_errors(caplog.text)
 
     # The logical switch-matrix ordering must survive the round trip.
-    assert parseList(back, "source") == parseList(src, "source")
+    assert parse_list(back, "source") == parse_list(src, "source")
 
 
 def test_switch_matrix_list_csv_conversion_default(
@@ -180,8 +180,8 @@ def test_switch_matrix_list_csv_conversion_default(
     normalize_and_check_for_errors(caplog.text)
 
     # Same muxes and the same set of inputs per mux; only the order may differ.
-    src_conns = parseList(src, "source")
-    back_conns = parseList(back, "source")
+    src_conns = parse_list(src, "source")
+    back_conns = parse_list(back, "source")
     assert src_conns.keys() == back_conns.keys()
     assert all(set(back_conns[k]) == set(src_conns[k]) for k in src_conns)
 
