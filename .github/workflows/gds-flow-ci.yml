@@ -17,8 +17,8 @@ concurrency:
 jobs:
   tile-hardening:
     name: Tile Hardening (${{ matrix.pdk }})
-    # book2 is one runner, so matrix legs run serially and queue with pre-commit and docs.
-    runs-on: [self-hosted, book2]
+    runs-on: [self-hosted, kcci-xl]
+    container: kcci/fabulous
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -153,7 +153,8 @@ jobs:
 
   fabric-stitching:
     name: Fabric Stitching (${{ matrix.pdk }})
-    runs-on: [self-hosted, book2]
+    runs-on: [self-hosted, kcci-xl]
+    container: kcci/fabulous
     needs: tile-hardening
     timeout-minutes: 360
     strategy:
