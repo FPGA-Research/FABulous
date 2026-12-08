@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   docs:
-    runs-on: fabulous-vm
+    runs-on: [self-hosted, kcci]
+    container: kcci/fabulous
     steps:
       # setuptools_scm reads tags to derive the version shown in the sidebar.
       - uses: actions/checkout@v7

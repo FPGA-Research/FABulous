@@ -22,7 +22,8 @@ concurrency:
 jobs:
   changes:
     name: Detect changed paths
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, kcci]
+    container: kcci/fabulous
     permissions:
       contents: read
       pull-requests: read
@@ -131,7 +132,8 @@ jobs:
   all-clean:
     if: always()
     needs: [changes, pre-commit, pytest, backwards-compat, nix-env, docs, install-check]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, kcci]
+    container: kcci/fabulous
     steps:
       - name: Report dependency results
         run: |
