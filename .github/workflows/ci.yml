@@ -42,6 +42,10 @@ jobs:
           filters: |
             pytest:
               - 'fabulous/**'
+              - 'AGENTS.md'
+              - 'CLAUDE.md'
+              - '.cursorrules'
+              - '.github/copilot-instructions.md'
               - 'tests/**'
               - 'pyproject.toml'
               - 'uv.lock'
