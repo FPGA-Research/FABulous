@@ -71,7 +71,7 @@ class Tile:
         List of general I/O components
     userCLK : bool
         True if the tile uses a clk signal
-    pinOrderConfig : dict[Side, PinOrderConfig] | None
+    pin_order_config : dict[Side, PinOrderConfig] | None
         Configuration for pin ordering on each side of the tile. If None, defaults to
         BUS_MAJOR sorting on all sides.
 
@@ -97,7 +97,7 @@ class Tile:
         The path to the tile folder
     partOfSuperTile : bool
         Whether the tile is part of a super tile. Default is False.
-    pinOrderConfig : dict
+    pin_order_config : dict
         Configuration for pin ordering on each side of the tile.
     """
 
@@ -111,7 +111,7 @@ class Tile:
     wire_list: list[Wire] = field(default_factory=list)
     tileDir: Path = Path()
     partOfSuperTile: bool = False
-    pinOrderConfig: dict = field(default_factory=dict)
+    pin_order_config: dict = field(default_factory=dict)
 
     def __init__(
         self,
@@ -123,7 +123,7 @@ class Tile:
         config_mem: ConfigMem,
         gen_ios: list[Gen_IO],
         userCLK: bool,
-        pinOrderConfig: dict[Side, PinOrderConfig] | None = None,
+        pin_order_config: dict[Side, PinOrderConfig] | None = None,
     ) -> None:
         self.name = name
         self.ports_info = ports
@@ -135,15 +135,15 @@ class Tile:
         self.tileDir = tileDir
         self.config_mem = config_mem
 
-        if pinOrderConfig is None:
-            self.pinOrderConfig = {
+        if pin_order_config is None:
+            self.pin_order_config = {
                 Side.NORTH: PinOrderConfig(sort_mode=PinSortMode.BUS_MAJOR),
                 Side.EAST: PinOrderConfig(sort_mode=PinSortMode.BUS_MAJOR),
                 Side.SOUTH: PinOrderConfig(sort_mode=PinSortMode.BUS_MAJOR),
                 Side.WEST: PinOrderConfig(sort_mode=PinSortMode.BUS_MAJOR),
             }
         else:
-            self.pinOrderConfig = pinOrderConfig
+            self.pin_order_config = pin_order_config
 
     def __eq__(self, __o: object, /) -> bool:
         """Check equality between tiles based on their name.

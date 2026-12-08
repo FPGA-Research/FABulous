@@ -247,7 +247,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
             ("LongFrameStrobe", "LongFrameStrobe"),
             ("RowSelect", "RowSelect"),
         ],
-        paramPairs=[
+        param_pairs=[
             ("RowSelectWidth", "RowSelectWidth"),
             ("NumberOfRows", "NumberOfRows"),
             ("desync_flag", "desync_flag"),
@@ -270,7 +270,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
                 ("RowSelect", "RowSelect"),
                 ("CLK", "CLK"),
             ],
-            paramPairs=[
+            param_pairs=[
                 ("FrameBitsPerRow", "FrameBitsPerRow"),
                 ("RowSelectWidth", "RowSelectWidth"),
                 ("Row", str(row + 1)),
@@ -295,7 +295,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
                 ),
                 ("FrameStrobe", "LongFrameStrobe"),
             ],
-            paramPairs=[
+            param_pairs=[
                 ("MaxFramesPerCol", "MaxFramesPerCol"),
                 ("FrameSelectWidth", "FrameSelectWidth"),
                 ("Col", str(col)),

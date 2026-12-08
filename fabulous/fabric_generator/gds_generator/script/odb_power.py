@@ -12,12 +12,15 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-from typing import Any
-
 import click
 import odb as design_odb
 from librelane.logging.logger import info
 from librelane.scripts.odbpy.reader import click_odb
+
+from fabulous.fabric_generator.gds_generator.script.odb_protocol import (
+    OdbModuleLike,
+    OdbReaderLike,
+)
 
 
 @click.option(
@@ -37,7 +40,7 @@ from librelane.scripts.odbpy.reader import click_odb
 @click.command()
 @click_odb
 def power(
-    reader: Any,  # noqa: ANN401
+    reader: OdbReaderLike,
     power_names: tuple[str],
     ground_names: tuple[str],
 ) -> None:
@@ -55,8 +58,8 @@ def power(
 
 
 def propagate_supply_net(
-    layoutDb: Any,  # noqa: ANN401
-    reader: Any,  # noqa: ANN401
+    layout_db: OdbModuleLike,
+    reader: OdbReaderLike,
     supply_name: str,
     supply_type: str,
 ) -> None:
@@ -65,7 +68,7 @@ def propagate_supply_net(
     net = reader.block.findNet(supply_name)
     if net is None:
         # Create net
-        net = layoutDb.dbNet.create(reader.block, supply_name)
+        net = layout_db.dbNet.create(reader.block, supply_name)
         net.setSpecial()
         net.setSigType(supply_type)
         info(f"Created {net.getName()} with type {net.getSigType()}")
@@ -73,14 +76,14 @@ def propagate_supply_net(
     supply_net = reader.block.findNet(supply_name)
 
     # Create wires
-    supply_wire = layoutDb.dbSWire.create(supply_net, "ROUTED")
+    supply_wire = layout_db.dbSWire.create(supply_net, "ROUTED")
 
     # Create bterms (top-level)
-    supply_bterm = layoutDb.dbBTerm.create(supply_net, supply_name)
+    supply_bterm = layout_db.dbBTerm.create(supply_net, supply_name)
     supply_bterm.setIoType("INOUT")
     supply_bterm.setSigType(supply_net.getSigType())
     supply_bterm.setSpecial()
-    supply_bpin = layoutDb.dbBPin_create(supply_bterm)
+    supply_bpin = layout_db.dbBPin_create(supply_bterm)
 
     # Connect instance-iterms to power nets,
     # draw the wires and pins
@@ -105,7 +108,7 @@ def propagate_supply_net(
                         metal_layer = mpins_dbox.getTechLayer()
 
                         if master_mterm.getName() == supply_name:
-                            layoutDb.dbSBox_create(
+                            layout_db.dbSBox_create(
                                 supply_wire,
                                 metal_layer,
                                 blk_inst.getLocation()[0] + mpins_dbox.xMin(),
@@ -114,7 +117,7 @@ def propagate_supply_net(
                                 blk_inst.getLocation()[1] + mpins_dbox.yMax(),
                                 "STRIPE",
                             )
-                            layoutDb.dbBox_create(
+                            layout_db.dbBox_create(
                                 supply_bpin,
                                 metal_layer,
                                 blk_inst.getLocation()[0] + mpins_dbox.xMin(),

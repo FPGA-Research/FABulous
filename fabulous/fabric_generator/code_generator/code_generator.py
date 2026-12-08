@@ -206,7 +206,7 @@ class CodeGenerator(abc.ABC):
 
     @abc.abstractmethod
     def addParameter(
-        self, name: str, storageType: str, value: int | str, indentLevel: int = 0
+        self, name: str, storage_type: str, value: int | str, indentLevel: int = 0
     ) -> None:
         """Add a parameter.
 
@@ -214,7 +214,7 @@ class CodeGenerator(abc.ABC):
         ----------
         name : str
             Name of the parameter.
-        storageType : str
+        storage_type : str
             Type of the parameter. Only useful with VHDL.
         value : int | str
             Value of the parameter; a bare integer, or a sized literal such as
@@ -420,7 +420,7 @@ class CodeGenerator(abc.ABC):
     def addConnectionVector(
         self,
         name: str,
-        startIndex: str | int,
+        start_index: str | int,
         end_index: str | int = 0,
         reg: bool = False,
         indentLevel: int = 0,
@@ -431,7 +431,7 @@ class CodeGenerator(abc.ABC):
         ----------
         name : str
             Name of the connection
-        startIndex : str | int
+        start_index : str | int
             Start index of the vector.
         end_index : str | int
             End index of the vector. Defaults to 0.
@@ -443,9 +443,9 @@ class CodeGenerator(abc.ABC):
         Examples
         --------
         Verilog:
-            wire/reg [**startIndex**:**end**] **name**;
+            wire/reg [**start_index**:**end**] **name**;
         VHDL:
-            signal **name** : STD_LOGIC_VECTOR( **startIndex** downto **end_index** );
+            signal **name** : STD_LOGIC_VECTOR( **start_index** downto **end_index** );
         """
 
     @abc.abstractmethod
@@ -486,7 +486,7 @@ class CodeGenerator(abc.ABC):
         compName: str,
         compInsName: str,
         portsPairs: list[tuple[str, str]],
-        paramPairs: list[tuple[str, str]] | None = None,
+        param_pairs: list[tuple[str, str]] | None = None,
         emulate_param_pairs: list[tuple[str, str]] | None = None,
         add_keep: bool = False,
         indent_level: int = 0,
@@ -506,7 +506,7 @@ class CodeGenerator(abc.ABC):
             Name of the component instance.
         portsPairs : list[tuple[str, str]]
             List of tuples pairing component ports with signals.
-        paramPairs : list[tuple[str, str]] | None
+        param_pairs : list[tuple[str, str]] | None
             List of tuples pairing parameter ports with parameter signals.
             Defaults to None.
         emulate_param_pairs : list[tuple[str, str]] | None
@@ -522,10 +522,10 @@ class CodeGenerator(abc.ABC):
         --------
         Verilog:
             **compName** **compInsName** # (
-                . **paramPairs[0]** (**paramSignals[0]**),
-                . **paramPairs[1]** (**paramSignals[1]**),
+                . **param_pairs[0]** (**paramSignals[0]**),
+                . **param_pairs[1]** (**paramSignals[1]**),
                 ...
-                . **paramPairs[n]** (**paramSignals[n]**)
+                . **param_pairs[n]** (**paramSignals[n]**)
                 ) (
                 . **compPorts[0]** (**signals[0]**),
                 . **compPorts[1]** (**signals[1]**),
@@ -536,10 +536,10 @@ class CodeGenerator(abc.ABC):
         VHDL:
             **compInsName** : **compName**
                 generic map (
-                    **paramPairs[0]** => **paramSignals[0]**,
-                    **paramPairs[1]** => **paramSignals[1]**,
+                    **param_pairs[0]** => **paramSignals[0]**,
+                    **param_pairs[1]** => **paramSignals[1]**,
                     ...
-                    **paramPairs[i]** => **paramSignals[i]**
+                    **param_pairs[i]** => **paramSignals[i]**
                 )
                 port map (
                     **compPorts[i]** => **signals[i]**,
@@ -653,8 +653,8 @@ class CodeGenerator(abc.ABC):
         self,
         left: str,
         right: str,
-        widthL: str | int,
-        widthR: str | int,
+        width_l: str | int,
+        width_r: str | int,
         indent_level: int = 0,
         inverted: bool = False,
     ) -> None:
@@ -666,9 +666,9 @@ class CodeGenerator(abc.ABC):
             The left hand side of the assign statement.
         right : str
             The right hand side of the assign statement.
-        widthL : str | int
+        width_l : str | int
             The start index of the vector.
-        widthR : str | int
+        width_r : str | int
             The end index of the vector.
         indent_level : int
             The indentation Level. Defaults to 0.
@@ -678,41 +678,41 @@ class CodeGenerator(abc.ABC):
         Examples
         --------
         Verilog:
-            assign **left** = **right** [**widthL**:**widthR**];
+            assign **left** = **right** [**width_l**:**width_r**];
 
         VHDL:
-            **left** <= **right** ( **widthL** downto *widthR* );
+            **left** <= **right** ( **width_l** downto *width_r* );
         """
 
     @abc.abstractmethod
     def add_mux_assign(
         self,
         output: str,
-        inputVector: str,
-        selectVector: str,
-        selectLow: int,
-        selectWidth: int,
+        input_vector: str,
+        select_vector: str,
+        select_low: int,
+        select_width: int,
         delay: int = 0,
         indent_level: int = 0,
     ) -> None:
         """Assign a behavioral multiplexer output from a select slice.
 
-        Drives **output** with the element of **inputVector** chosen by the
-        ``selectWidth``-bit slice of **selectVector** starting at bit
-        **selectLow**. Each backend emits the indexing in its own syntax: a
+        Drives **output** with the element of **input_vector** chosen by the
+        ``select_width``-bit slice of **select_vector** starting at bit
+        **select_low**. Each backend emits the indexing in its own syntax: a
         Verilog vector index, a VHDL ``to_integer(unsigned(...))`` conversion.
 
         Parameters
         ----------
         output : str
             The signal driven with the selected input.
-        inputVector : str
+        input_vector : str
             The concatenated mux inputs being indexed.
-        selectVector : str
+        select_vector : str
             The vector holding the select bits (e.g. ``ConfigBits``).
-        selectLow : int
-            Index of the lowest select bit within **selectVector**.
-        selectWidth : int
+        select_low : int
+            Index of the lowest select bit within **select_vector**.
+        select_width : int
             Number of select bits.
         delay : int
             Delay in the assignment. Defaults to 0.
@@ -722,22 +722,22 @@ class CodeGenerator(abc.ABC):
         Examples
         --------
         Verilog:
-            assign **output** = **inputVector**[**selectVector**[high:low]];
+            assign **output** = **input_vector**[**select_vector**[high:low]];
 
         VHDL:
-            **output** <= **inputVector**(to_integer(unsigned(
-            **selectVector**(high downto low)))) after **delay** ps;
+            **output** <= **input_vector**(to_integer(unsigned(
+            **select_vector**(high downto low)))) after **delay** ps;
         """
 
     @abc.abstractmethod
-    def addPreprocIfDef(self, macro: str, indentLevel: int = 0) -> None:
+    def addPreprocIfDef(self, macro: str, indent_level: int = 0) -> None:
         r"""Add a preprocessor "ifdef".
 
         Parameters
         ----------
         macro : str
             The macro to check for.
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples
@@ -750,14 +750,14 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def add_preproc_if_not_def(self, macro: str, indentLevel: int = 0) -> None:
+    def add_preproc_if_not_def(self, macro: str, indent_level: int = 0) -> None:
         r"""Add a preprocessor "ifndef".
 
         Parameters
         ----------
         macro : str
             The macro to check for.
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples
@@ -770,12 +770,12 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def add_preproc_else(self, indentLevel: int = 0) -> None:
+    def add_preproc_else(self, indent_level: int = 0) -> None:
         r"""Add a preprocessor "else".
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples
@@ -788,12 +788,12 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPreprocEndif(self, indentLevel: int = 0) -> None:
+    def addPreprocEndif(self, indent_level: int = 0) -> None:
         r"""Add a preprocessor "endif".
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples

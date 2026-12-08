@@ -72,7 +72,7 @@ def _supertile(tmp_path: Path) -> SuperTile:
             ports,
             tileDir=tmp_path,
             matrixDir=tmp_path / f"{name}_switch_matrix.list",
-            pinOrderConfig={},
+            pin_order_config={},
         )
 
     top = mk("DSP_top", [sjump_port("top2bot", IO.OUTPUT)])
@@ -135,7 +135,7 @@ def _vhdl_supertile(tmp_path: Path) -> SuperTile:
             ports,
             tileDir=tmp_path,
             matrixDir=tmp_path / f"{name}_switch_matrix.list",
-            pinOrderConfig={},
+            pin_order_config={},
         )
 
     top = mk("DSP_top", [sjump_port("top2bot", IO.OUTPUT)])
@@ -196,7 +196,7 @@ def test_vhdl_chain_tile_declares_no_config_mem_component(
         config_bits=4,
         tileDir=tmp_path / "T.csv",
         matrixDir=tmp_path / "T_switch_matrix.list",
-        pinOrderConfig={},
+        pin_order_config={},
     )
     _stub_entity(tmp_path / "T_switch_matrix.vhdl", "T_switch_matrix")
 
@@ -380,7 +380,7 @@ def test_holed_supertile_wires_the_cells_it_occupies(
     """A NULL fabric cell in a supertile hole is skipped, not an error."""
     tileMap: list[list[Tile | None]] = [
         [
-            make_empty_tile(f"T{x}{y}", tileDir=tmp_path, pinOrderConfig={})
+            make_empty_tile(f"T{x}{y}", tileDir=tmp_path, pin_order_config={})
             if cell == "#"
             else None
             for x, cell in enumerate(row)

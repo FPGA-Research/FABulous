@@ -110,10 +110,10 @@ def round_die_area(config: Config) -> Config:
     # Round width (X) and height (Y) to the next multiple of the
     # respective minimum pitches using pure Decimal arithmetic
 
-    mWidth = int(config["FABULOUS_TILE_LOGICAL_WIDTH"])
-    mHeight = int(config["FABULOUS_TILE_LOGICAL_HEIGHT"])
-    width_rounded = round_die_dimension(width, x_pitch, mWidth)
-    height_rounded = round_die_dimension(height, y_pitch, mHeight)
+    m_width = int(config["FABULOUS_TILE_LOGICAL_WIDTH"])
+    m_height = int(config["FABULOUS_TILE_LOGICAL_HEIGHT"])
+    width_rounded = round_die_dimension(width, x_pitch, m_width)
+    height_rounded = round_die_dimension(height, y_pitch, m_height)
     info(
         f"Rounding DIE_AREA from ({width}, {height}) to "
         f"({width_rounded}, {height_rounded}) "

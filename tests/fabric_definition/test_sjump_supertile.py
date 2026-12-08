@@ -24,12 +24,12 @@ from tests.conftest import make_empty_tile, make_muladd_bel, sjump_port
 
 
 def _tile(name: str, ports: list[TilePort]) -> Tile:
-    """Build a minimal real Tile (`pinOrderConfig={}` skips the GDS import).
+    """Build a minimal real Tile (`pin_order_config={}` skips the GDS import).
 
     These tests never read the tile's files, so the dir/matrix paths are left at
     their defaults; tests that do touch disk use the `tmp_path` fixture.
     """
-    return make_empty_tile(name, ports, pinOrderConfig={})
+    return make_empty_tile(name, ports, pin_order_config={})
 
 
 def _sjump_wires(tile: Tile) -> set[tuple[str, str, int, int]]:
@@ -288,7 +288,7 @@ class TestGenNpnrModelSupertile:
             [sjump_port("top2bot", IO.OUTPUT)],
             tileDir=tmp_path,
             matrixDir=top_mat,
-            pinOrderConfig={},
+            pin_order_config={},
         )
         bot = make_empty_tile(
             "DSP_bot",
@@ -298,7 +298,7 @@ class TestGenNpnrModelSupertile:
             ],
             tileDir=tmp_path,
             matrixDir=bot_mat,
-            pinOrderConfig={},
+            pin_order_config={},
         )
         supertile = SuperTile(
             name="DSP",

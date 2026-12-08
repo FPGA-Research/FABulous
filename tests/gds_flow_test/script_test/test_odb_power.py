@@ -2,13 +2,18 @@
 
 import sys
 from enum import Enum
-from types import SimpleNamespace
-from unittest.mock import Mock
 
 import pytest
 
 from fabulous.fabric_generator.gds_generator.script.odb_power import (
     propagate_supply_net,
+)
+from fabulous.fabric_generator.gds_generator.script.odb_protocol import (
+    OdbBlockLike,
+    OdbBPinLike,
+    OdbNetLike,
+    OdbSWireLike,
+    odbBTermLike,
 )
 
 
@@ -31,7 +36,7 @@ class GeometryRecorder:
 
 
 class FakeGeometry:
-    """Mock geometry box with actual dimensions."""
+    """Fake geometry box with actual dimensions."""
 
     def __init__(
         self,
@@ -64,7 +69,7 @@ class FakeGeometry:
 
 
 class FakeMPin:
-    """Mock master pin with geometry."""
+    """Fake master pin with geometry."""
 
     def __init__(self, geometries: list[FakeGeometry]) -> None:
         self._geometries = geometries
@@ -74,7 +79,7 @@ class FakeMPin:
 
 
 class FakeMTerm:
-    """Mock master terminal with pins."""
+    """Fake master terminal with pins."""
 
     def __init__(self, name: str, mpins: list[FakeMPin], sigType: str) -> None:
         self._name = name
@@ -92,7 +97,7 @@ class FakeMTerm:
 
 
 class FakeMaster:
-    """Mock master cell with power terminals."""
+    """Fake master cell with power terminals."""
 
     def __init__(self, mterms: list[FakeMTerm]) -> None:
         self._mterms = mterms
@@ -102,7 +107,7 @@ class FakeMaster:
 
 
 class FakeITerm:
-    """Mock instance terminal."""
+    """Fake instance terminal."""
 
     def __init__(self, mterm: FakeMTerm) -> None:
         self._mterm = mterm
@@ -116,7 +121,7 @@ class FakeITerm:
 
 
 class FakeInst:
-    """Mock instance with location and terminals."""
+    """Fake instance with location and terminals."""
 
     def __init__(
         self, name: str, location: tuple[int, int], master: FakeMaster
@@ -141,11 +146,11 @@ class FakeInst:
 
 
 class FakeNet:
-    """Mock ODB net."""
+    """Fake ODB net."""
 
     def __init__(self, name: str) -> None:
         self._name = name
-        self._sig_type = None
+        self._sig_type = ""
         self._special = False
 
     def getName(self) -> str:
@@ -157,37 +162,14 @@ class FakeNet:
     def setSigType(self, sig_type: str) -> None:
         self._sig_type = sig_type
 
-    def getSigType(self) -> str | None:
+    def getSigType(self) -> str:
         return self._sig_type
 
 
-class FakeBTerm:
-    """Mock boundary terminal."""
-
-    def __init__(self, name: str) -> None:
-        self._name = name
-        self._type = None
-
-    def getName(self) -> str:
-        return self._name
-
-    def setIoType(self, io_type: str) -> None:
-        pass
-
-    def setSigType(self, sig_type: str | None) -> None:
-        self._type = sig_type
-
-    def getSigType(self) -> str | None:
-        return self._type
-
-    def setSpecial(self) -> None:
-        pass
-
-
 class FakeBPin:
-    """Mock boundary pin."""
+    """Fake boundary pin."""
 
-    def __init__(self, bterm: FakeBTerm) -> None:
+    def __init__(self, bterm: odbBTermLike) -> None:
         self._bterm = bterm
         self._status = None
 
@@ -195,8 +177,35 @@ class FakeBPin:
         self._status = status
 
 
+class FakeBTerm:
+    """Fake boundary terminal."""
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+        self._type = ""
+        self._bpins: list[FakeBPin] = []
+
+    def getName(self) -> str:
+        return self._name
+
+    def getBPins(self) -> list[FakeBPin]:
+        return self._bpins
+
+    def setIoType(self, io_type: str) -> None:
+        pass
+
+    def setSigType(self, sig_type: str) -> None:
+        self._type = sig_type
+
+    def getSigType(self) -> str:
+        return self._type
+
+    def setSpecial(self) -> None:
+        pass
+
+
 class FakeBlock:
-    """Mock ODB block."""
+    """Fake ODB block."""
 
     def __init__(self, instances: list[FakeInst]) -> None:
         self._nets: dict[str, FakeNet] = {}
@@ -213,53 +222,97 @@ class FakeBlock:
 
 
 class FakeReader:
-    """Mock ODB reader."""
+    """Fake ODB reader."""
 
     def __init__(self, instances: list[FakeInst]) -> None:
+        self.dbunits = 1000.0
+        self.tech = None
+        self.name = "fake_block"
         self.block = FakeBlock(instances)
 
 
-def make_fake_odb_with_geometry(recorder: GeometryRecorder) -> SimpleNamespace:
-    """Create fake ODB that records actual geometry coordinates."""
+class FakeSWire:
+    """Fake special wire."""
 
-    def dbNet_create(block: FakeBlock, name: str) -> FakeNet:
+    def __init__(self, net: OdbNetLike) -> None:
+        self._net = net
+
+    def getNet(self) -> OdbNetLike:
+        return self._net
+
+
+class FakeNetFactory:
+    """Fake odb.dbNet class."""
+
+    def create(self, block: OdbBlockLike, name: str) -> FakeNet:
+        assert isinstance(block, FakeBlock)
         net = FakeNet(name)
         block._add_net(net)  # noqa: SLF001
         return net
 
-    def dbBTerm_create(_net: FakeNet, name: str) -> FakeBTerm:
+
+class FakeSWireFactory:
+    """Fake odb.dbSWire class."""
+
+    def create(self, net: OdbNetLike, wire_type: str) -> FakeSWire:
+        return FakeSWire(net)
+
+
+class FakeBTermFactory:
+    """Fake odb.dbBTerm class."""
+
+    def create(self, net: OdbNetLike, name: str) -> FakeBTerm:
         return FakeBTerm(name)
 
-    def dbBPin_create(bterm: FakeBTerm) -> FakeBPin:
+
+class FakeOdb:
+    """Fake odb module that records the created geometry."""
+
+    def __init__(self, recorder: GeometryRecorder) -> None:
+        self._recorder = recorder
+
+    @property
+    def dbNet(self) -> FakeNetFactory:
+        return FakeNetFactory()
+
+    @property
+    def dbSWire(self) -> FakeSWireFactory:
+        return FakeSWireFactory()
+
+    @property
+    def dbBTerm(self) -> FakeBTermFactory:
+        return FakeBTermFactory()
+
+    def dbBPin_create(self, bterm: odbBTermLike) -> FakeBPin:
         return FakeBPin(bterm)
 
-    def dbSWire_create(net: FakeNet, mode: str) -> Mock:
-        return Mock(net=net, mode=mode)
-
     def dbSBox_create(
-        wire: Mock,
-        _layer: FakeMetalLayersEnum,
+        self,
+        swire: OdbSWireLike,
+        layer: object,
         x1: int,
         y1: int,
         x2: int,
         y2: int,
-        _stripe: str,
+        wire_shape_type: str,
     ) -> None:
-        recorder.sboxes.append((wire.net.getName(), _layer, x1, y1, x2, y2))
+        assert isinstance(layer, FakeMetalLayersEnum)
+        self._recorder.sboxes.append((swire.getNet().getName(), layer, x1, y1, x2, y2))
 
     def dbBox_create(
-        bpin: FakeBPin, _layer: FakeMetalLayersEnum, x1: int, y1: int, x2: int, y2: int
+        self,
+        bpin: OdbBPinLike,
+        layer: object,
+        x1: int,
+        y1: int,
+        x2: int,
+        y2: int,
     ) -> None:
-        recorder.bboxes.append((bpin._bterm.getName(), _layer, x1, y1, x2, y2))  # noqa: SLF001
-
-    return SimpleNamespace(
-        dbNet=SimpleNamespace(create=dbNet_create),
-        dbSWire=SimpleNamespace(create=dbSWire_create),
-        dbBTerm=SimpleNamespace(create=dbBTerm_create),
-        dbBPin_create=dbBPin_create,
-        dbSBox_create=dbSBox_create,
-        dbBox_create=dbBox_create,
-    )
+        assert isinstance(bpin, FakeBPin)
+        assert isinstance(layer, FakeMetalLayersEnum)
+        self._recorder.bboxes.append(
+            (bpin._bterm.getName(), layer, x1, y1, x2, y2)  # noqa: SLF001
+        )
 
 
 def test_power_transforms_coordinates_correctly(
@@ -268,7 +321,7 @@ def test_power_transforms_coordinates_correctly(
     """Test that power() correctly transforms geometry coordinates by instance
     location."""
     recorder = GeometryRecorder()
-    fake_odb = make_fake_odb_with_geometry(recorder)
+    fake_odb = FakeOdb(recorder)
     monkeypatch.setitem(sys.modules, "odb", fake_odb)
 
     # Create instance at (100, 200) with VPWR pin geometry (10, 20, 30, 40)
@@ -301,7 +354,7 @@ def test_power_transforms_coordinates_correctly(
 def test_power_handles_multiple_instances(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that power() processes multiple instances correctly."""
     recorder = GeometryRecorder()
-    fake_odb = make_fake_odb_with_geometry(recorder)
+    fake_odb = FakeOdb(recorder)
     monkeypatch.setitem(sys.modules, "odb", fake_odb)
 
     # Create two instances at different locations
@@ -343,7 +396,7 @@ def test_power_handles_multiple_geometries_per_pin(
 ) -> None:
     """Test that power() creates boxes for all geometries in a pin."""
     recorder = GeometryRecorder()
-    fake_odb = make_fake_odb_with_geometry(recorder)
+    fake_odb = FakeOdb(recorder)
     monkeypatch.setitem(sys.modules, "odb", fake_odb)
 
     # Create pin with multiple geometry shapes
@@ -374,7 +427,7 @@ def test_power_creates_nets_and_bterms_correctly(
 ) -> None:
     """Test that power() creates VPWR/VGND nets and bterms with correct properties."""
     recorder = GeometryRecorder()
-    fake_odb = make_fake_odb_with_geometry(recorder)
+    fake_odb = FakeOdb(recorder)
     monkeypatch.setitem(sys.modules, "odb", fake_odb)
 
     # Create instance with both VPWR and VGND
@@ -404,7 +457,7 @@ def test_power_creates_nets_and_bterms_correctly(
 def test_power_connects_iterms_to_nets(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that power() connects instance terminals to power nets."""
     recorder = GeometryRecorder()
-    fake_odb = make_fake_odb_with_geometry(recorder)
+    fake_odb = FakeOdb(recorder)
     monkeypatch.setitem(sys.modules, "odb", fake_odb)
 
     vpwr_geom = FakeGeometry(0, 0, 10, 10)
@@ -434,7 +487,7 @@ def test_power_connects_iterms_to_nets(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_power_handles_empty_block(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that power() handles blocks with no instances gracefully."""
     recorder = GeometryRecorder()
-    fake_odb = make_fake_odb_with_geometry(recorder)
+    fake_odb = FakeOdb(recorder)
     monkeypatch.setitem(sys.modules, "odb", fake_odb)
 
     reader = FakeReader([])  # Empty block
@@ -453,7 +506,7 @@ def test_power_handles_multiple_metal_layers(
 ) -> None:
     """Test that power() creates boxes for all geometries in a pin."""
     recorder = GeometryRecorder()
-    fake_odb = make_fake_odb_with_geometry(recorder)
+    fake_odb = FakeOdb(recorder)
     monkeypatch.setitem(sys.modules, "odb", fake_odb)
 
     # Create pin with multiple geometry shapes
@@ -484,7 +537,7 @@ def test_power_handles_stacked_metal_layers(
 ) -> None:
     """Test that power() creates boxes for all geometries in a pin."""
     recorder = GeometryRecorder()
-    fake_odb = make_fake_odb_with_geometry(recorder)
+    fake_odb = FakeOdb(recorder)
     monkeypatch.setitem(sys.modules, "odb", fake_odb)
 
     # Create pin with multiple geometry shapes
