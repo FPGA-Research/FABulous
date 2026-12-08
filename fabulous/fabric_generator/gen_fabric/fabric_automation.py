@@ -22,7 +22,7 @@ from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
 from fabulous.fabric_generator.code_generator.code_generator_VHDL import (
     VHDLCodeGenerator,
 )
-from fabulous.fabric_generator.parser.parse_hdl import parseBelFile
+from fabulous.fabric_generator.parser.parse_hdl import parse_bel_file
 from fabulous.fabric_generator.parser.parse_switchmatrix import parse_list
 from fabulous.fabulous_settings import get_context
 
@@ -165,7 +165,7 @@ def generateCustomTileConfig(
     has_enable = False
     parsed_bels: list[Bel] = []
     for file in tile_bels:
-        bel = parseBelFile(file, "")
+        bel = parse_bel_file(file, "")
         parsed_bels.append(bel)
         if "RESET" in bel.localShared:
             has_reset = True
@@ -544,7 +544,7 @@ def _switch_matrix_lines(
     with resources.path(
         "fabulous.fabric_files.dummy_files", "DUMMY_switch_matrix.list"
     ) as dummy_file_path:
-        portPairs = parse_list(dummy_file_path)
+        port_pairs = parse_list(dummy_file_path)
 
     if len(inputs) > 32:
         raise ValueError(
@@ -560,24 +560,24 @@ def _switch_matrix_lines(
 
     # build a dict, with the old names from the list file and
     # the replacement from the bels
-    replaceDic = {}
+    replace_dic = {}
     for i, port in enumerate(inputs):
-        replaceDic[f"CLB{math.floor(i / 4)}_I{i % 4}"] = f"{port}"
+        replace_dic[f"CLB{math.floor(i / 4)}_I{i % 4}"] = f"{port}"
     for i, port in enumerate(outputs):
-        replaceDic[f"CLB{i % 8}_O"] = f"{port}"
+        replace_dic[f"CLB{i % 8}_O"] = f"{port}"
 
     # generate a list of sinks, with their connection count,
     # if they have at least 5 connections
-    sinks_num = [sink for _, sink in portPairs]
+    sinks_num = [sink for _, sink in port_pairs]
     sinks_num = {i: sinks_num.count(i) for i in sinks_num if sinks_num.count(i) > 4}
 
     connections = {}
-    for source, sink in portPairs:
+    for source, sink in port_pairs:
         # replace the old names with the new ones
-        if source in replaceDic:
-            source = replaceDic[source]
-        if sink in replaceDic:
-            sink = replaceDic[sink]
+        if source in replace_dic:
+            source = replace_dic[source]
+        if sink in replace_dic:
+            sink = replace_dic[sink]
         if "CLB" in source:
             # drop the whole multiplexer, if its not connected
             continue
@@ -634,11 +634,11 @@ def _switch_matrix_lines(
 
 
 def generate_switch_matrix_list(
-    tileName: str,
+    tile_name: str,
     bels: list[Bel],
-    outFile: Path,
-    carryportsTile: dict[str, dict[IO, str]],
-    localSharedPortsTile: dict[str, list[TilePort]],
+    out_file: Path,
+    carryports_tile: dict[str, dict[IO, str]],
+    local_shared_ports_tile: dict[str, list[TilePort]],
 ) -> None:
     """Generate a switch matrix list file for a given tile and its BELs.
 
@@ -648,15 +648,15 @@ def generate_switch_matrix_list(
 
     Parameters
     ----------
-    tileName :str
+    tile_name :str
         Name of the tile
     bels : list[Bel]
         List of bels in the tile
-    outFile : Path
+    out_file : Path
         Path to the switchmatrix list file output
-    carryportsTile : dict[str, dict[IO, str]]
+    carryports_tile : dict[str, dict[IO, str]]
         Dictionary of carry ports for the tile
-    localSharedPortsTile : dict[str, list[TilePort]]
+    local_shared_ports_tile : dict[str, list[TilePort]]
         List of local shared ports for the tile, based on JUMP wire definitions
 
     Raises
@@ -670,52 +670,52 @@ def generate_switch_matrix_list(
     """
     projdir = get_context().proj_dir
 
-    belIns = [p.name for bel in bels for p in bel.input_ports]
-    belOuts = [p.name for bel in bels for p in bel.output_ports]
-    belCarrys = [bel.carry for bel in bels]
-    belLocalSharedPorts = [bel.localShared for bel in bels]
+    bel_ins = [p.name for bel in bels for p in bel.input_ports]
+    bel_outs = [p.name for bel in bels for p in bel.output_ports]
+    bel_carrys = [bel.carry for bel in bels]
+    bel_local_shared_ports = [bel.localShared for bel in bels]
 
     # build carryports datastructure and
     # remove carrys from bel ports for further processing
     carryports: dict[str, dict[IO, list[str]]] = {}
-    for carrys in belCarrys:
+    for carrys in bel_carrys:
         for prefix in carrys:
             if prefix not in carryports:
                 carryports[prefix] = {}
                 carryports[prefix][IO.INPUT] = []
                 carryports[prefix][IO.OUTPUT] = []
             carryports[prefix][IO.INPUT].append(carrys[prefix][IO.INPUT])
-            belIns.remove(carrys[prefix][IO.INPUT])
+            bel_ins.remove(carrys[prefix][IO.INPUT])
             carryports[prefix][IO.OUTPUT].append(carrys[prefix][IO.OUTPUT])
-            belOuts.remove(carrys[prefix][IO.OUTPUT])
+            bel_outs.remove(carrys[prefix][IO.OUTPUT])
 
     # check if carry prefixes match
-    if set(carryportsTile.keys()) != set(carryports.keys()):
+    if set(carryports_tile.keys()) != set(carryports.keys()):
         logger.error(
             "Carry port prefixes in tile config and bels do not match! ",
-            f"Carry prefixes in tile config: {set(carryportsTile.keys())}, ",
+            f"Carry prefixes in tile config: {set(carryports_tile.keys())}, ",
             f"carry prefixes in bels: {set(carryports.keys())}",
         )
         raise ValueError
 
     # Remove local shared ports from bel ports for further processing
-    for bel in belLocalSharedPorts:
-        for belType in bel:
-            if bel[belType][0] in belIns:
-                belIns.remove(bel[belType][0])
-            if bel[belType][0] in belOuts:
-                belOuts.remove(bel[belType][0])
+    for bel in bel_local_shared_ports:
+        for bel_type in bel:
+            if bel[bel_type][0] in bel_ins:
+                bel_ins.remove(bel[bel_type][0])
+            if bel[bel_type][0] in bel_outs:
+                bel_outs.remove(bel[bel_type][0])
 
-    listfile = _switch_matrix_lines(tileName, belIns, belOuts)
+    listfile = _switch_matrix_lines(tile_name, bel_ins, bel_outs)
 
-    if carryports and carryportsTile:
-        for prefix in carryportsTile:
+    if carryports and carryports_tile:
+        for prefix in carryports_tile:
             # append Tile carry in to beginning of output list,
             # since it should be connected to the first bel carry input
-            carryports[prefix][IO.OUTPUT].insert(0, carryportsTile[prefix][IO.INPUT])
+            carryports[prefix][IO.OUTPUT].insert(0, carryports_tile[prefix][IO.INPUT])
             # append Tile carry out to the end of output list,
             # since it should be connected to the last bel carry out
-            carryports[prefix][IO.INPUT].append(carryportsTile[prefix][IO.OUTPUT])
+            carryports[prefix][IO.INPUT].append(carryports_tile[prefix][IO.OUTPUT])
 
             if len(carryports[prefix][IO.INPUT]) is not len(
                 carryports[prefix][IO.OUTPUT]
@@ -735,44 +735,44 @@ def generate_switch_matrix_list(
                 listfile.append(f"{cin},{cout}")
 
     # connecting SHARED_ENABLE and SHARED_RESET
-    if "RESET" in localSharedPortsTile:
-        sharedResetTile = localSharedPortsTile["RESET"]
+    if "RESET" in local_shared_ports_tile:
+        shared_reset_tile = local_shared_ports_tile["RESET"]
         listfile.append("# Connect shared reset")
         # values taken from LUT4AB switchmatrix list, added VDD and GND0
         listfile.append(
-            f"{{8}}{sharedResetTile[0].name}0,[J2MID_ABb_END0|J2MID_CDb_END0|J2MID_EFb_END0|J2MID_GHa_END0|JN2END1|JE2END1|JS2END1|JW2END1]"
+            f"{{8}}{shared_reset_tile[0].name}0,[J2MID_ABb_END0|J2MID_CDb_END0|J2MID_EFb_END0|J2MID_GHa_END0|JN2END1|JE2END1|JS2END1|JW2END1]"
         )
-        for belport in belLocalSharedPorts:
+        for belport in bel_local_shared_ports:
             if bel_reset := belport["RESET"]:
                 listfile.append(
-                    f"{{2}}{bel_reset[0]},[{sharedResetTile[1].name}0|GND0]"
+                    f"{{2}}{bel_reset[0]},[{shared_reset_tile[1].name}0|GND0]"
                 )
-    if "ENABLE" in localSharedPortsTile:
-        sharedResetTile = localSharedPortsTile["ENABLE"]
+    if "ENABLE" in local_shared_ports_tile:
+        shared_reset_tile = local_shared_ports_tile["ENABLE"]
         listfile.append("# Connect shared enable")
         # values taken from LUT4AB switchmatrix list, added VDD and GND0
         listfile.append(
-            f"{{8}}{sharedResetTile[0].name}0,[J2MID_ABb_END3|J2MID_CDb_END3|J2MID_EFb_END3|J2MID_GHa_END3|JN2END2|JE2END2|JS2END2|JW2END2]"
+            f"{{8}}{shared_reset_tile[0].name}0,[J2MID_ABb_END3|J2MID_CDb_END3|J2MID_EFb_END3|J2MID_GHa_END3|JN2END2|JE2END2|JS2END2|JW2END2]"
         )
-        for belport in belLocalSharedPorts:
+        for belport in bel_local_shared_ports:
             if bel_enable := belport["ENABLE"]:
                 listfile.append(
-                    f"{{2}}{bel_enable[0]},[{sharedResetTile[1].name}0|VCC0]"
+                    f"{{2}}{bel_enable[0]},[{shared_reset_tile[1].name}0|VCC0]"
                 )
 
-    with outFile.open("w") as f:
+    with out_file.open("w") as f:
         f.write("\n".join(str(line) for line in listfile))
 
-    primsFile = projdir.joinpath("user_design/custom_prims.v")
-    if not primsFile.is_file():
-        logger.info(f"Creating prims file {primsFile}")
-        primsFile.touch()
+    prims_file = projdir.joinpath("user_design/custom_prims.v")
+    if not prims_file.is_file():
+        logger.info(f"Creating prims file {prims_file}")
+        prims_file.touch()
 
-    addBelsToPrim(primsFile, bels)
+    addBelsToPrim(prims_file, bels)
 
 
 def addBelsToPrim(
-    primsFile: Path,
+    prims_file: Path,
     bels: list[Bel],
     support_vectors: bool = False,
     overwrite: bool = False,
@@ -781,7 +781,7 @@ def addBelsToPrim(
 
     Parameters
     ----------
-    primsFile : Path
+    prims_file : Path
         Path to yosys prims file
     bels : list[Bel]
         List of bels to add
@@ -795,14 +795,14 @@ def addBelsToPrim(
         Default False
     """
     prims: str = ""  # prims.v
-    primsAdd: list[str] = []  # append to prims.v
+    prims_add: list[str] = []  # append to prims.v
 
-    if primsFile.is_file():
-        with primsFile.open() as f:
+    if prims_file.is_file():
+        with prims_file.open() as f:
             prims = f.read()
     else:
-        logger.warning(f"Prims file {primsFile} does not exist, creating a new one.")
-        primsFile.touch()
+        logger.warning(f"Prims file {prims_file} does not exist, creating a new one.")
+        prims_file.touch()
 
     # remove all duplicate bels in list.
     bels = list({bel.src: bel for bel in bels}.values())
@@ -821,29 +821,29 @@ def addBelsToPrim(
             if removed:
                 logger.info(
                     f"Removing existing {bel.module_name} from yosys primitives file "
-                    f"{primsFile}."
+                    f"{prims_file}."
                 )
 
     logger.info(
         f"Adding bels {', '.join(bel.name for bel in bels)} to yosys primitives file "
-        f"{primsFile}."
+        f"{prims_file}."
     )
 
     for bel in bels:
         if bel.filetype != HDLType.VERILOG:
             logger.warning(
                 f"Bel {bel.src} is not a Verilog file, "
-                f"a generalized verilog description will be added to {primsFile}.",
+                f"a generalized verilog description will be added to {prims_file}.",
                 "This is experimental and may not work as expected!",
             )
 
         # check if belis already in prims file or already added to primsAdd
-        if bel.module_name not in prims and bel.module_name not in " ".join(primsAdd):
-            primsAdd.append(
+        if bel.module_name not in prims and bel.module_name not in " ".join(prims_add):
+            prims_add.append(
                 f"\n//Warning: The primitive {bel.module_name} was added by FABulous "
                 f"automatically."
             )
-            primsAdd.append("(* blackbox, keep *)")
+            prims_add.append("(* blackbox, keep *)")
 
             # build module sting for prim file
             modline = f"module {bel.module_name} (\n"
@@ -948,14 +948,14 @@ def addBelsToPrim(
                     modline += f"\n    parameter {param} = 0;"
 
             modline += "\nendmodule\n"
-            primsAdd.append(modline)
+            prims_add.append(modline)
 
             logger.info(
-                f"{bel.module_name} added to yosys primitives file {primsFile}."
+                f"{bel.module_name} added to yosys primitives file {prims_file}."
             )
         elif bel.module_name in prims:
             logger.info(
-                f"{bel.module_name} already in yosys primitives file {primsFile}."
+                f"{bel.module_name} already in yosys primitives file {prims_file}."
             )
         else:
             # Module already in list
@@ -963,10 +963,10 @@ def addBelsToPrim(
 
     # write to prims file, line by line
     if overwrite:
-        primsFile.write_text(prims + "\n".join(primsAdd))
+        prims_file.write_text(prims + "\n".join(prims_add))
     else:
-        with primsFile.open("a") as f:
-            f.write("\n".join(str(i) for i in primsAdd))
+        with prims_file.open("a") as f:
+            f.write("\n".join(str(i) for i in prims_add))
 
 
 def genIOBel(
@@ -1037,24 +1037,24 @@ def genIOBel(
             bel_path.unlink()
         else:
             logger.info(f"Return existing Gen_IO BEL file: {bel_path}")
-            return parseBelFile(bel_path, "")
+            return parse_bel_file(bel_path, "")
 
-    configBits = 0
+    config_bits = 0
     for gio in gen_ios:
-        configBits += gio.configBit
+        config_bits += gio.configBit
 
-    belMap: list[tuple[str, int]] = [("INIT", configBits)]
+    bel_map: list[tuple[str, int]] = [("INIT", config_bits)]
 
     writer.addComment(f"Generative IO BEL for {bel_name}", onNewLine=True)
     writer.addComment("This is a generated file, please don't edit!", onNewLine=True)
     writer.addNewLine()
 
-    if configBits > 0:
-        writer.add_bel_map_attribute(belMap)
+    if config_bits > 0:
+        writer.add_bel_map_attribute(bel_map)
 
     writer.addHeader(f"{bel_name}")
     writer.addParameterStart(indent_level=1)
-    writer.addParameter("NoConfigBits", "integer", configBits, indentLevel=2)
+    writer.addParameter("NoConfigBits", "integer", config_bits, indentLevel=2)
     writer.addParameterEnd(indent_level=1)
     writer.addPortStart(indent_level=1)
 
@@ -1063,9 +1063,9 @@ def genIOBel(
     # we need to generate both
     # Only the top-level ports are added to the externalPorts list
 
-    externalPorts: list[tuple[str, IO, bool]] = []  # [(name, IO, reg)]
-    internalPorts: list[tuple[str, IO, bool]] = []  # [(name, IO, reg)]
-    configAccessPorts: list[tuple[str, bool]] = []  # [(name, inverted)]
+    external_ports: list[tuple[str, IO, bool]] = []  # [(name, IO, reg)]
+    internal_ports: list[tuple[str, IO, bool]] = []  # [(name, IO, reg)]
+    config_access_ports: list[tuple[str, bool]] = []  # [(name, inverted)]
     clocked = False
 
     for gio in gen_ios:
@@ -1075,43 +1075,43 @@ def genIOBel(
             # for single pins we kick out the index
             j = "" if gio.pins == 1 else f"{i}"
             if gio.IO == IO.INPUT:
-                if gio.configAccess:
+                if gio.config_access:
                     raise ValueError(
                         "Generative IO cannot be an INPUT with config access!"
                     )
-                internalPorts.append((f"{gio.prefix}{j}", IO.INPUT, False))
+                internal_ports.append((f"{gio.prefix}{j}", IO.INPUT, False))
                 if gio.clockedComb:  # clocked combinatorial also has a Q signal
                     # But only inputs produce a Q signal to the fabric top
-                    externalPorts.append((f"{gio.prefix}_Q_top{j}", IO.OUTPUT, True))
-                    externalPorts.append((f"{gio.prefix}_top{j}", IO.OUTPUT, False))
+                    external_ports.append((f"{gio.prefix}_Q_top{j}", IO.OUTPUT, True))
+                    external_ports.append((f"{gio.prefix}_top{j}", IO.OUTPUT, False))
                 elif gio.clocked:
-                    externalPorts.append((f"{gio.prefix}_top{j}", IO.OUTPUT, True))
+                    external_ports.append((f"{gio.prefix}_top{j}", IO.OUTPUT, True))
                 else:  # combinatorial
-                    externalPorts.append((f"{gio.prefix}_top{j}", IO.OUTPUT, False))
+                    external_ports.append((f"{gio.prefix}_top{j}", IO.OUTPUT, False))
             elif gio.IO == IO.OUTPUT:
-                if not gio.configAccess:
-                    externalPorts.append((f"{gio.prefix}_top{j}", IO.INPUT, False))
+                if not gio.config_access:
+                    external_ports.append((f"{gio.prefix}_top{j}", IO.INPUT, False))
                     if gio.clockedComb:
                         # clocked combinatorial also has a Q signal
-                        internalPorts.append((f"{gio.prefix}_Q{j}", IO.OUTPUT, True))
-                        internalPorts.append((f"{gio.prefix}{j}", IO.OUTPUT, False))
+                        internal_ports.append((f"{gio.prefix}_Q{j}", IO.OUTPUT, True))
+                        internal_ports.append((f"{gio.prefix}{j}", IO.OUTPUT, False))
                     elif gio.clocked:
-                        internalPorts.append((f"{gio.prefix}{j}", IO.OUTPUT, True))
+                        internal_ports.append((f"{gio.prefix}{j}", IO.OUTPUT, True))
                     else:  # combinatorial
-                        internalPorts.append((f"{gio.prefix}{j}", IO.OUTPUT, False))
+                        internal_ports.append((f"{gio.prefix}{j}", IO.OUTPUT, False))
 
                 else:
                     # if the GIO is a config access port,
                     # we need to add it to the external ports
-                    externalPorts.append((f"{gio.prefix}{j}", IO.OUTPUT, False))
-                    configAccessPorts.append((f"{gio.prefix}{j}", gio.inverted))
+                    external_ports.append((f"{gio.prefix}{j}", IO.OUTPUT, False))
+                    config_access_ports.append((f"{gio.prefix}{j}", gio.inverted))
             else:
                 raise InvalidPortType("Invalid IO type for generative IO")
 
-    for port, direction, reg in internalPorts:
+    for port, direction, reg in internal_ports:
         writer.addPortScalar(port, direction, reg, indentLevel=2)
 
-    for port, direction, reg in externalPorts:
+    for port, direction, reg in external_ports:
         writer.addPortScalar(port, direction, reg, "EXTERNAL", indentLevel=2)
 
     if clocked:
@@ -1119,7 +1119,7 @@ def genIOBel(
             "UserCLK", IO.INPUT, False, "EXTERNAL, SHARED_PORT", indentLevel=2
         )
 
-    if configBits > 0:
+    if config_bits > 0:
         if language == "vhdl":
             writer.addComment("GLOBAL", True, indentLevel=2)
             writer.addPortVector(
@@ -1142,17 +1142,17 @@ def genIOBel(
     writer.addLogicStart()
 
     # gen_io config bit access
-    if any(gio.configAccess for gio in gen_ios):
+    if any(gio.config_access for gio in gen_ios):
         writer.addNewLine()
         writer.addComment("gen_io config access", onNewLine=True)
-        if len(configAccessPorts) != configBits:
+        if len(config_access_ports) != config_bits:
             raise SpecMissMatch(
-                f"Config access ports ({len(configAccessPorts)}) do not match the "
-                f"number of config bits ({configBits})"
+                f"Config access ports ({len(config_access_ports)}) do not match the "
+                f"number of config bits ({config_bits})"
             )
-        for i in range(configBits):
-            port, inverted = configAccessPorts[i]
-            writer.addAssignScalar(
+        for i in range(config_bits):
+            port, inverted = config_access_ports[i]
+            writer.add_assign_scalar(
                 f"{port}",
                 f"ConfigBits[{i}]",
                 inverted=inverted,
@@ -1163,7 +1163,7 @@ def genIOBel(
     # Each CLOCKED_MUX declaration uses the config bits after the previous ones.
     config_bit_offset = 0
     for gio in gen_ios:
-        if gio.configAccess:
+        if gio.config_access:
             continue
 
         if gio.clocked:
@@ -1171,13 +1171,13 @@ def genIOBel(
                 # for single pins we kick out the index
                 j = "" if gio.pins == 1 else f"{i}"
                 if gio.IO == IO.INPUT:
-                    writer.addRegister(
+                    writer.add_register(
                         f"{gio.prefix}_top{j}",
                         f"{gio.prefix}{j}",
                         inverted=gio.inverted,
                     )
                 elif gio.IO == IO.OUTPUT:
-                    writer.addRegister(
+                    writer.add_register(
                         f"{gio.prefix}{j}",
                         f"{gio.prefix}_top{j}",
                         inverted=gio.inverted,
@@ -1188,24 +1188,24 @@ def genIOBel(
                 # for single pins we kick out the index
                 j = "" if gio.pins == 1 else f"{i}"
                 if gio.IO == IO.INPUT:
-                    writer.addRegister(
+                    writer.add_register(
                         f"{gio.prefix}_Q_top{j}",
                         f"{gio.prefix}{j}",
                         inverted=gio.inverted,
                     )
-                    writer.addAssignScalar(
+                    writer.add_assign_scalar(
                         f"{gio.prefix}_top{j}",
                         f"{gio.prefix}{j}",
                         inverted=gio.inverted,
                     )
 
                 elif gio.IO == IO.OUTPUT:
-                    writer.addRegister(
+                    writer.add_register(
                         f"{gio.prefix}_Q{j}",
                         f"{gio.prefix}_top{j}",
                         inverted=gio.inverted,
                     )
-                    writer.addAssignScalar(
+                    writer.add_assign_scalar(
                         f"{gio.prefix}{j}",
                         f"{gio.prefix}_top{j}",
                         inverted=gio.inverted,
@@ -1233,14 +1233,14 @@ def genIOBel(
                         bypass = f"{inv}{source}"
 
                     writer.addConnectionScalar(reg, True)
-                    writer.addRegister(
+                    writer.add_register(
                         reg,
                         source,
                         inverted=gio.inverted,
                     )
 
                     if multiplexerStyle == MultiplexerStyle.CUSTOM:
-                        portsPairs = [
+                        ports_pairs = [
                             ("A0", bypass),
                             ("A1", reg),
                             ("S", select),
@@ -1249,17 +1249,19 @@ def genIOBel(
                         writer.addInstantiation(
                             compName="cus_mux21",
                             compInsName=f"inst_cus_mux21_{gio.prefix}{j}",
-                            portsPairs=portsPairs,
+                            portsPairs=ports_pairs,
                         )
                     else:
                         # generic multiplexer
                         if language == "vhdl":
-                            writer.addAssignScalar(
+                            writer.add_assign_scalar(
                                 sink,
                                 f"{bypass} when ({select} = '0') else {reg}",
                             )
                         else:  # Verilog
-                            writer.addAssignScalar(sink, f"{select} ? {reg} : {bypass}")
+                            writer.add_assign_scalar(
+                                sink, f"{select} ? {reg} : {bypass}"
+                            )
 
                 config_bit_offset += gio.configBit
             else:
@@ -1267,13 +1269,13 @@ def genIOBel(
                     # for single pins we kick out the index
                     j = "" if gio.pins == 1 else f"{i}"
                     if gio.IO == IO.INPUT:
-                        writer.addAssignScalar(
+                        writer.add_assign_scalar(
                             f"{gio.prefix}_top{j}",
                             f"{gio.prefix}{j}",
                             inverted=gio.inverted,
                         )
                     elif gio.IO == IO.OUTPUT:
-                        writer.addAssignScalar(
+                        writer.add_assign_scalar(
                             f"{gio.prefix}{j}",
                             f"{gio.prefix}_top{j}",
                             inverted=gio.inverted,
@@ -1284,7 +1286,7 @@ def genIOBel(
     writer.addNewLine()
     writer.writeToFile()
 
-    bel: Bel = parseBelFile(writer.outFileName, "")
+    bel: Bel = parse_bel_file(writer.outFileName, "")
 
     prims_file = get_context().proj_dir / "user_design" / "custom_prims.v"
     if not prims_file.exists():

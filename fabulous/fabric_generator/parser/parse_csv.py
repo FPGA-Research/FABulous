@@ -45,7 +45,7 @@ from fabulous.fabric_generator.gen_fabric.fabric_automation import (
     addBelsToPrim,
     generate_switch_matrix_list,
 )
-from fabulous.fabric_generator.parser.parse_hdl import parseBelFile
+from fabulous.fabric_generator.parser.parse_hdl import parse_bel_file
 from fabulous.fabulous_settings import get_context
 
 # fabric.csv `UserCLKDirection` value -> side the clock enters each tile.
@@ -428,7 +428,7 @@ def parseTilesCSV(
                     or temp[1].endswith(".v")
                     or temp[1].endswith(".sv")
                 ):
-                    bels.append(parseBelFile(belFilePath, bel_prefix))
+                    bels.append(parse_bel_file(belFilePath, bel_prefix))
                 else:
                     raise InvalidFileType(
                         f"File {belFilePath} is not a .vhdl, .v, or .sv file. "
@@ -442,7 +442,7 @@ def parseTilesCSV(
 
             elif temp[0] == "GEN_IO":
                 configBit = 0
-                configAccess = False
+                config_access = False
                 inverted = False
                 clocked = False
                 clockedComb = False
@@ -462,7 +462,7 @@ def parseTilesCSV(
                                 "CONFIGACCESS GEN_IO can only be used with OUTPUT, "
                                 f"but is {temp[2]}"
                             )
-                        configAccess = True
+                        config_access = True
                         configBit = int(temp[1])
                     elif param == "INVERTED":
                         inverted = True
@@ -482,7 +482,7 @@ def parseTilesCSV(
                             "CLOCKED_COMB, CLOCKED_MUX."
                         )
 
-                    if configAccess and (clocked or clockedComb or clockedMux):
+                    if config_access and (clocked or clockedComb or clockedMux):
                         raise InvalidTileDefinition(
                             "CONFIGACCESS GEN_IO can not be clocked"
                         )
@@ -499,7 +499,7 @@ def parseTilesCSV(
                             int(temp[1]),
                             IO[temp[2]],
                             configBit,
-                            configAccess,
+                            config_access,
                             inverted,
                             clocked,
                             clockedComb,
@@ -718,7 +718,7 @@ def parseSupertilesCSV(fileName: Path, tileDic: dict[str, Tile]) -> list[SuperTi
                 bel_prefix = bel_fields[2] if len(bel_fields) > 2 else ""
                 if bel_prefix == "ADD_AS_CUSTOM_PRIM":
                     bel_prefix = ""
-                bels.append(parseBelFile(belFilePath, bel_prefix))
+                bels.append(parse_bel_file(belFilePath, bel_prefix))
                 if "ADD_AS_CUSTOM_PRIM" in bel_fields[2:]:
                     prims_file = get_context().proj_dir / "user_design/custom_prims.v"
                     logger.info(f"Adding bels to custom prims file: {prims_file}")

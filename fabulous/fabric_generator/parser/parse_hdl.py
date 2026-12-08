@@ -96,7 +96,7 @@ def belMapProcessing(module_info: YosysModule) -> dict:
     return belMapDic
 
 
-def parseBelFile(
+def parse_bel_file(
     filename: Path,
     belPrefix: str = "",
 ) -> Bel:

@@ -310,7 +310,7 @@ def generateTile(
 
     if config_bit_mode == ConfigBitMode.FRAME_BASED:
         # buffer FrameData signals
-        writer.addAssignScalar("FrameData_O_i", "FrameData_i")
+        writer.add_assign_scalar("FrameData_O_i", "FrameData_i")
         writer.addNewLine()
         for i in range(frame_bits_per_row):
             writer.addInstantiation(
@@ -329,7 +329,7 @@ def generateTile(
             )
 
         # strobe is always added even when config bits are 0
-        writer.addAssignScalar("FrameStrobe_O_i", "FrameStrobe_i")
+        writer.add_assign_scalar("FrameStrobe_O_i", "FrameStrobe_i")
         writer.addNewLine()
         for i in range(max_frame_per_col):
             writer.addInstantiation(
@@ -352,7 +352,7 @@ def generateTile(
         writer.addComment(
             "Passthrough scan chain for unconfigured tile", onNewLine=True
         )
-        writer.addAssignScalar("CONFout", "CONFin")
+        writer.add_assign_scalar("CONFout", "CONFin")
 
     added = set()
     for port in tile.ports_info:
@@ -364,7 +364,7 @@ def generateTile(
             # using scalar assignment to connect the two vectors
             # could replace with assign as vector,
             # but will lose the - wire_count readability
-            writer.addAssignScalar(
+            writer.add_assign_scalar(
                 f"{port.source_name}_i[{high_bound_index}-{port.wire_count}:0]",
                 f"{port.destination_name}_i[{high_bound_index}:{port.wire_count}]",
             )
@@ -1191,7 +1191,7 @@ def generateSuperTile(
         )
 
     if config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
-        writer.addAssignScalar("CONFout", last_confout_wire)
+        writer.add_assign_scalar("CONFout", last_confout_wire)
         writer.addNewLine()
 
     writer.addDesignDescriptionEnd()

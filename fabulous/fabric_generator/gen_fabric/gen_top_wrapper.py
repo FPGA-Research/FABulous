@@ -362,11 +362,11 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
                 portsPairs=portsPairs,
             )
     if isinstance(writer, VHDLCodeGenerator):
-        writer.addAssignScalar(
+        writer.add_assign_scalar(
             "FrameData", ['X"12345678"', "FrameRegister", 'X"12345678"']
         )
     else:
-        writer.addAssignScalar(
+        writer.add_assign_scalar(
             "FrameData", ["32'h12345678", "FrameRegister", "32'h12345678"]
         )
     writer.addDesignDescriptionEnd()

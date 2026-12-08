@@ -330,7 +330,7 @@ class VHDLCodeGenerator(CodeGenerator):
         """
         self._add("\nend\n", indent_level)
 
-    def addRegister(
+    def add_register(
         self,
         reg: str,
         reg_in: str,
@@ -364,7 +364,7 @@ end process;
 """
         self._add(template, indent_level)
 
-    def addAssignScalar(
+    def add_assign_scalar(
         self,
         left: str,
         right: str | list[str],
@@ -401,7 +401,7 @@ end process;
             )
             self._add(f"{left} <= {inv}{right} after {delay} ps;", indent_level)
 
-    def addAssignVector(
+    def add_assign_vector(
         self,
         left: str,
         right: str,
