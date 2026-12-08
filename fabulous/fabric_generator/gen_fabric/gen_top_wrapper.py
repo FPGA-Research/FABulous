@@ -131,7 +131,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     numberOfRows = fabric.numberOfRows - 2
     numberOfColumns = fabric.numberOfColumns
     writer.addHeader(f"{fabric.name}_top")
-    writer.addParameterStart(indentLevel=1)
+    writer.addParameterStart(indent_level=1)
     writer.addParameter("include_eFPGA", "integer", 1, indentLevel=2)
     writer.addParameter("NumberOfRows", "integer", numberOfRows, indentLevel=2)
     writer.addParameter(
@@ -150,8 +150,8 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.addParameter(
         "RowSelectWidth", "integer", fabric.row_select_width, indentLevel=2
     )
-    writer.addParameterEnd(indentLevel=1)
-    writer.addPortStart(indentLevel=1)
+    writer.addParameterEnd(indent_level=1)
+    writer.addPortStart(indent_level=1)
 
     writer.addComment("External IO port", onNewLine=True, indentLevel=2)
     for name, group in sorted(portGroups.items(), key=lambda x: x[0]):

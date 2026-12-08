@@ -130,10 +130,10 @@ def genTileSwitchMatrix(
     writer.addComment(f"NumberOfConfigBits: {noConfigBits}")
     writer.addHeader(f"{tile.name}_switch_matrix")
     if noConfigBits > 0:
-        writer.addParameterStart(indentLevel=1)
+        writer.addParameterStart(indent_level=1)
         writer.addParameter("NoConfigBits", "integer", noConfigBits, indentLevel=2)
-        writer.addParameterEnd(indentLevel=1)
-    writer.addPortStart(indentLevel=1)
+        writer.addParameterEnd(indent_level=1)
+    writer.addPortStart(indent_level=1)
 
     # normal wire input (excludes JUMP and SJUMP which are handled separately)
     for i in tile.ports_info:
@@ -422,10 +422,10 @@ def gen_super_tile_switch_matrix(
     writer.addComment(f"NumberOfConfigBits: {noConfigBits}")
     writer.addHeader(module_name)
     if noConfigBits > 0:
-        writer.addParameterStart(indentLevel=1)
+        writer.addParameterStart(indent_level=1)
         writer.addParameter("NoConfigBits", "integer", noConfigBits, indentLevel=2)
-        writer.addParameterEnd(indentLevel=1)
-    writer.addPortStart(indentLevel=1)
+        writer.addParameterEnd(indent_level=1)
+    writer.addPortStart(indent_level=1)
 
     # Inputs: SJUMP OUTPUT signals from each child tile ({tileName}_{portName}{i})
     all_sjump_ports = superTile.get_all_sjump_ports()

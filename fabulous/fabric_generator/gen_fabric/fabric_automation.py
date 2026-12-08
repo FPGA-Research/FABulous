@@ -1053,10 +1053,10 @@ def genIOBel(
         writer.add_bel_map_attribute(belMap)
 
     writer.addHeader(f"{bel_name}")
-    writer.addParameterStart(indentLevel=1)
+    writer.addParameterStart(indent_level=1)
     writer.addParameter("NoConfigBits", "integer", configBits, indentLevel=2)
-    writer.addParameterEnd(indentLevel=1)
-    writer.addPortStart(indentLevel=1)
+    writer.addParameterEnd(indent_level=1)
+    writer.addPortStart(indent_level=1)
 
     # Append generative IO ports as gel ports and also as external ports
     # Since one port goes to the fabric and one to the top level,
@@ -1134,7 +1134,7 @@ def genIOBel(
                 indentLevel=2,
             )
 
-    writer.addPortEnd(indentLevel=1)
+    writer.addPortEnd(indent_level=1)
     writer.addHeaderEnd(f"{bel_name}")
     writer.addNewLine()
     # declare architecture
