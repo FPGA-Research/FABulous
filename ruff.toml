@@ -98,12 +98,16 @@ select = [
   "ARG",
   "ANN",
   "D",
+  "N802",
+  "N803",
+  "N806",
+  "N815",
+  "N816",
 ]
 
 
 # Future rules: Currently disabled, since it needs some more work.
 # - E501: Line too long -- Not automatically fixable
-# - N: flake8 Naming
 # - S: flake8 Bandit
 # - TD: flake8 TODOS
 # - FIX: flake8 fixme
@@ -127,6 +131,7 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 # declares, and usually ignores most of them. Renaming them to `_x` would break
 # the override.
 "tests/*" = ["D", "ARG002"]
+"fabulous/fabric_generator/gds_generator/script/odb_protocol.py" = ["N802"]
 "fabulous/fabric_generator/gds_generator/script/tile_io_place.py" = ["TID251"]
 "tests/fabric_definition/test_fabric.py" = ["D", "ARG002", "TID251"]
 "tests/gds_flow_test/flow_test/conftest.py" = ["D", "ARG002", "TID251"]
@@ -135,11 +140,69 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 "tests/gds_flow_test/flow_test/test_gen_io_pin_config_yaml.py" = ["D", "ARG002", "TID251"]
 "tests/gds_flow_test/flow_test/test_plugin_tile_flow.py" = ["D", "ARG002", "TID251"]
 "tests/gds_flow_test/flow_test/test_tile_macro_flow.py" = ["D", "ARG002", "TID251"]
-"tests/gds_flow_test/script_test/conftest.py" = ["D", "ARG002", "TID251"]
-"tests/gds_flow_test/script_test/test_odb_power.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/script_test/conftest.py" = ["D", "ARG002", "TID251", "N802"]
+"tests/gds_flow_test/script_test/test_odb_power.py" = ["D", "ARG002", "TID251", "N802"]
 "tests/gds_flow_test/test_gds_generator_helper.py" = ["D", "ARG002", "TID251"]
 "tests/repl_test/test_arguments.py" = ["D", "ARG002", "TID251"]
 "tests/repl_test/test_cli.py" = ["D", "ARG002", "TID251"]
+
+[lint.extend-per-file-ignores]
+"fabulous/fabric_cad/gen_design_top_wrapper.py" = ["N802", "N806"]
+"fabulous/fabric_cad/gen_npnr_model.py" = ["N802", "N806"]
+"fabulous/fabric_cad/timing_model/hdlnx/sdfnx/sdf_to_graph.py" = ["N806"]
+"fabulous/fabric_cad/timing_model/hdlnx/sdfnx/sdf_to_graph_base.py" = ["N802"]
+"fabulous/fabric_definition/bel.py" = ["N803", "N815"]
+"fabulous/fabric_definition/fabric.py" = ["N802", "N803", "N806", "N815"]
+"fabulous/fabric_definition/gen_io.py" = ["N815"]
+"fabulous/fabric_definition/port.py" = ["N806"]
+"fabulous/fabric_definition/supertile.py" = ["N806", "N815"]
+"fabulous/fabric_definition/tile.py" = ["N802", "N803", "N815"]
+"fabulous/fabric_definition/wire.py" = ["N802", "N815"]
+"fabulous/fabric_definition/yosys_obj.py" = ["N802", "N806", "N815"]
+"fabulous/fabric_generator/code_generator/code_generator.py" = ["N802", "N803"]
+"fabulous/fabric_generator/code_generator/code_generator_VHDL.py" = ["N802", "N803", "N806"]
+"fabulous/fabric_generator/code_generator/code_generator_Verilog.py" = ["N802", "N803", "N806"]
+"fabulous/fabric_generator/gds_generator/gen_io_pin_config_yaml.py" = ["N802"]
+"fabulous/fabric_generator/gds_generator/helper.py" = ["N806"]
+"fabulous/fabric_generator/gds_generator/script/odb_power.py" = ["N803"]
+"fabulous/fabric_generator/gds_generator/script/tile_io_place.py" = ["N806"]
+"fabulous/fabric_generator/gds_generator/steps/while_step.py" = ["N803", "N806"]
+"fabulous/fabric_generator/gen_fabric/fabric_automation.py" = ["N802", "N803", "N806"]
+"fabulous/fabric_generator/gen_fabric/gen_configmem.py" = ["N806"]
+"fabulous/fabric_generator/gen_fabric/gen_fabric.py" = ["N802", "N806"]
+"fabulous/fabric_generator/gen_fabric/gen_switchmatrix.py" = ["N802", "N803", "N806"]
+"fabulous/fabric_generator/gen_fabric/gen_tile.py" = ["N802", "N803", "N806"]
+"fabulous/fabric_generator/gen_fabric/gen_top_wrapper.py" = ["N802", "N806"]
+"fabulous/fabric_generator/parser/parse_csv.py" = ["N802", "N803", "N806"]
+"fabulous/fabric_generator/parser/parse_hdl.py" = ["N802", "N803", "N806"]
+"fabulous/fabric_generator/parser/parse_switchmatrix.py" = ["N802", "N803"]
+"fabulous/fabulous_api.py" = ["N802", "N803", "N815"]
+"fabulous/fabulous_repl/cmd_fabric_gen.py" = ["N802"]
+"fabulous/fabulous_repl/cmd_gui.py" = ["N802"]
+"fabulous/fabulous_repl/cmd_setup.py" = ["N802"]
+"fabulous/fabulous_repl/cmd_user_design.py" = ["N806"]
+"fabulous/fabulous_repl/fabulous_repl.py" = ["N803", "N815"]
+"fabulous/geometry_generator/bel_geometry.py" = ["N802", "N803", "N806", "N815"]
+"fabulous/geometry_generator/fabric_geometry.py" = ["N802", "N803", "N806", "N815"]
+"fabulous/geometry_generator/geometry_gen.py" = ["N802", "N803", "N815"]
+"fabulous/geometry_generator/geometry_obj.py" = ["N802"]
+"fabulous/geometry_generator/port_geometry.py" = ["N802", "N815"]
+"fabulous/geometry_generator/sm_geometry.py" = ["N802", "N803", "N806", "N815"]
+"fabulous/geometry_generator/tile_geometry.py" = ["N802", "N803", "N806", "N815"]
+"fabulous/geometry_generator/wire_geometry.py" = ["N802", "N803", "N806", "N815"]
+"tests/conftest.py" = ["N803"]
+"tests/fabric_definition/test_sjump_supertile.py" = ["N803", "N806"]
+"tests/fabric_gen_test/fabric_test/test_gen_fabric.py" = ["N806"]
+"tests/fabric_gen_test/fabric_test/test_gen_supertile.py" = ["N803", "N806"]
+"tests/fabric_gen_test/integration_test/test_full_intergration.py" = ["N802"]
+"tests/fabric_gen_test/parser_test/test_parse_csv.py" = ["N803", "N806"]
+"tests/fabric_gen_test/test_fabric_automation.py" = ["N803"]
+"tests/fabric_gen_test/test_gen_npnr_model.py" = ["N802"]
+"tests/gds_flow_test/script_test/test_odb_power.py" = ["N803"]
+"tests/primitive_test/test_MULADD_rtl.py" = ["N802", "N806"]
+"tests/primitive_test/test_MUX8LUT_rtl.py" = ["N802", "N803"]
+"tests/repl_test/test_cli.py" = ["N802"]
+"tests/utils_test/test_yosys_obj.py" = ["N802", "N806"]
 
 [lint.flake8-tidy-imports.banned-api]
 "unittest.mock".msg = "Use the pytest-mock `mocker` fixture."
