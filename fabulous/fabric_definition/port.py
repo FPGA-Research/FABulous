@@ -431,13 +431,13 @@ class TilePort(Port):
             List of individual wire names for top-level connections.
         """
         if self.wire_direction == Direction.SJUMP:
-            startIndex = 0
+            start_index = 0
             total_wires = self.wire_count
         elif self.source_name == "NULL" or self.destination_name == "NULL":
-            startIndex = 0
+            start_index = 0
             total_wires = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
         else:
-            startIndex = (
+            start_index = (
                 (abs(self.x_offset) + abs(self.y_offset)) - 1
             ) * self.wire_count
             total_wires = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
@@ -445,19 +445,19 @@ class TilePort(Port):
         if not indexed:
             return [
                 f"{prefix}{self.name}{i}"
-                for i in range(startIndex, total_wires)
+                for i in range(start_index, total_wires)
                 if not self.name_is_null
             ]
 
         if escape:
             return [
                 rf"{prefix}{self.name}\[{i}\]"
-                for i in range(startIndex, total_wires)
+                for i in range(start_index, total_wires)
                 if not self.name_is_null
             ]
         return [
             f"{prefix}{self.name}[{i}]"
-            for i in range(startIndex, total_wires)
+            for i in range(start_index, total_wires)
             if not self.name_is_null
         ]
 
@@ -485,9 +485,9 @@ class TilePort(Port):
             If `mode` is not an `ExpandMode`.
         """
         inputs, outputs = [], []
-        thisRange = 0
-        openIndex = ""
-        closeIndex = ""
+        this_range = 0
+        open_index = ""
+        close_index = ""
 
         if mode in (
             ExpandMode.ALL_INDEXED,
@@ -496,26 +496,26 @@ class TilePort(Port):
             ExpandMode.SWITCH_MATRIX_INDEXED,
             ExpandMode.AUTO_SWITCH_MATRIX_INDEXED,
         ):
-            openIndex = "("
-            closeIndex = ")"
+            open_index = "("
+            close_index = ")"
 
         # range (wires-1 downto 0) as connected to the switch matrix
         if mode in (ExpandMode.SWITCH_MATRIX, ExpandMode.SWITCH_MATRIX_INDEXED):
-            thisRange = self.wire_count
+            this_range = self.wire_count
         elif mode in (
             ExpandMode.AUTO_SWITCH_MATRIX,
             ExpandMode.AUTO_SWITCH_MATRIX_INDEXED,
         ):
             if self.wire_direction == Direction.SJUMP:
-                thisRange = self.wire_count
+                this_range = self.wire_count
             elif self.source_name == "NULL" or self.destination_name == "NULL":
                 # the following line connects all wires to the switch matrix in the case
                 # one port is NULL (typically termination)
-                thisRange = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
+                this_range = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
             else:
                 # the following line connects all bottom wires to the switch matrix in
                 # the case begin and end ports are used
-                thisRange = self.wire_count
+                this_range = self.wire_count
         # range ((wires*distance)-1 downto 0) as connected to the tile top
         elif mode in (
             ExpandMode.ALL,
@@ -525,15 +525,15 @@ class TilePort(Port):
             ExpandMode.AUTO_TOP,
             ExpandMode.AUTO_TOP_INDEXED,
         ):
-            thisRange = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
+            this_range = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
         else:
             raise ValueError(f"Unknown port expansion mode {mode!r}.")
 
         # the following three lines are needed to get the top line[wires] that
         # are actually the connection from a switch matrix to the routing fabric
-        startIndex = 0
+        start_index = 0
         if mode in (ExpandMode.TOP, ExpandMode.TOP_INDEXED):
-            startIndex = (
+            start_index = (
                 (abs(self.x_offset) + abs(self.y_offset)) - 1
             ) * self.wire_count
 
@@ -541,22 +541,22 @@ class TilePort(Port):
             if self.source_name == "NULL" or self.destination_name == "NULL":
                 # in case one port is NULL, then the all the other port wires get
                 # connected to the switch matrix.
-                startIndex = 0
+                start_index = 0
             else:
                 # "normal" case as for the CLBs
-                startIndex = (
+                start_index = (
                     (abs(self.x_offset) + abs(self.y_offset)) - 1
                 ) * self.wire_count
-        if startIndex == thisRange:
-            thisRange = 1
+        if start_index == this_range:
+            this_range = 1
 
-        for i in range(startIndex, thisRange):
+        for i in range(start_index, this_range):
             if self.source_name != "NULL":
-                inputs.append(f"{self.source_name}{openIndex}{str(i)}{closeIndex}")
+                inputs.append(f"{self.source_name}{open_index}{str(i)}{close_index}")
 
             if self.destination_name != "NULL":
                 outputs.append(
-                    f"{self.destination_name}{openIndex}{str(i)}{closeIndex}"
+                    f"{self.destination_name}{open_index}{str(i)}{close_index}"
                 )
         return inputs, outputs
 

@@ -338,7 +338,7 @@ def genNextpnrModel(
                     )
 
             pip_str.append(f"#Tile-external pips on tile X{x}Y{y}:")
-            for wire in tile.wireList:
+            for wire in tile.wire_list:
                 x_dst = x + wire.x_offset
                 y_dst = y + wire.y_offset
                 if (not (0 <= x_dst <= fabric.numberOfColumns)) or (
@@ -387,9 +387,6 @@ def genNextpnrModel(
                 belv3_str.extend(v3_lines)
                 constrain_str.extend(constrain_lines)
 
-    # Supertile BEL and switch-matrix PIP emission.
-    # SJUMP PIPs live in tile.wireList (added by Fabric.__post_init__) and are
-    # already emitted by the per-tile loop above.
     for base_fx, base_fy, super_tile in fabric.iter_super_tile_placements():
         if not super_tile.bels and super_tile.supertile_matrix_dir is None:
             continue

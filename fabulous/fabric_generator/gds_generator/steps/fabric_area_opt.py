@@ -122,7 +122,7 @@ class NLPTileProblem(ElementwiseProblem):
 
         # SuperTile components derive bounds from the SuperTile minimum
         # and from row/column neighbors
-        for supertile in fabric.superTileDic.values():
+        for supertile in fabric.super_tile_dic.values():
             st_min_w, st_min_h = _combined_min(supertile.name)
             first_row = supertile.tileMap[0] if supertile.tileMap else []
             n_cols = sum(1 for t in first_row if t is not None)
@@ -221,9 +221,9 @@ class NLPTileProblem(ElementwiseProblem):
             if len(samples) >= 2:
                 continue
 
-            is_supertile = tile.name in self.fabric.superTileDic
+            is_supertile = tile.name in self.fabric.super_tile_dic
             if is_supertile:
-                supertile = self.fabric.superTileDic[tile.name]
+                supertile = self.fabric.super_tile_dic[tile.name]
                 first_row = supertile.tileMap[0] if supertile.tileMap else []
                 n_cols = sum(1 for t in first_row if t is not None)
                 n_rows = sum(
@@ -336,7 +336,7 @@ class NLPTileProblem(ElementwiseProblem):
                 tile_constraints.append((tile.name, min(cols), min(rows)))
 
         supertile_constraints: list[tuple[str, list[int], list[int]]] = []
-        for supertile in fabric.superTileDic.values():
+        for supertile in fabric.super_tile_dic.values():
             st_cols = [
                 min(self.tile_column_set[tile.name])
                 for tile in (supertile.tileMap[0] if supertile.tileMap else [])
@@ -837,7 +837,7 @@ class FabricAreaOptimisation(Step):
                 quantized_height(tile.name),
             )
 
-        for supertile in fabric.superTileDic.values():
+        for supertile in fabric.super_tile_dic.values():
             total_w = zero
             if supertile.tileMap:
                 for tile in supertile.tileMap[0]:

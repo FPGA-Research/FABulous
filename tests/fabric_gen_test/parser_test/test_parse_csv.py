@@ -295,7 +295,7 @@ def test_fully_unused_supertile_is_allowed(project: Path) -> None:
     fabric = parseFabricCSV(fabric_csv)
 
     assert "DSP" in fabric.unusedSuperTileDic
-    assert "DSP" not in fabric.superTileDic
+    assert "DSP" not in fabric.super_tile_dic
 
 
 class TestConfigMemLocation:

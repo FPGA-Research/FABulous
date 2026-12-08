@@ -28,7 +28,7 @@ def make_fabric() -> Callable[..., Fabric]:
             "fabric_dir": Path("/tmp"),
             "frameBitsPerRow": 32,
             "maxFramesPerCol": 20,
-            "frameSelectWidth": 5,
+            "frame_select_width": 5,
             "desync_flag": 20,
             "numberOfColumns": 15,
         }

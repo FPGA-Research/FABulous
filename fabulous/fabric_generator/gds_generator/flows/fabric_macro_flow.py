@@ -229,7 +229,7 @@ class FABulousFabricMacroFlow(Classic):
         # Build supertile anchor map for quick lookup and back-references
         supertile_anchors: dict[str, str] = {}
         subtile_to_anchor: dict[str, str] = {}
-        for supertile_name, supertile in fabric.superTileDic.items():
+        for supertile_name, supertile in fabric.super_tile_dic.items():
             anchor = supertile.tile_at(0, -1)
             supertile_anchors[anchor.name] = supertile_name
             # Create back-references from all subtiles to their anchor
@@ -245,7 +245,7 @@ class FABulousFabricMacroFlow(Classic):
             tile_key = tile.name
             if tile_key in supertile_anchors:
                 supertile_name = supertile_anchors[tile_key]
-                supertile = fabric.superTileDic[supertile_name]
+                supertile = fabric.super_tile_dic[supertile_name]
                 width, height = tile_sizes[supertile_name]
                 num_rows_spanned = len(supertile.tileMap)
                 num_cols_spanned = len(supertile.tileMap[0]) if supertile.tileMap else 1
@@ -488,7 +488,7 @@ class FABulousFabricMacroFlow(Classic):
             check_multiple(tile_name, width, height)
 
         # Also validate supertiles
-        for supertile_name, _ in fabric.superTileDic.items():
+        for supertile_name, _ in fabric.super_tile_dic.items():
             if supertile_name not in tile_sizes:
                 continue
             width, height = tile_sizes[supertile_name]
@@ -619,7 +619,7 @@ class FABulousFabricMacroFlow(Classic):
                 tile_name = tile.name if tile is not None else None
                 prefix = f"Tile_X{x}Y{flipped_y}_"
 
-                for supertile_name, supertile in self.fabric.superTileDic.items():
+                for supertile_name, supertile in self.fabric.super_tile_dic.items():
                     subtiles = [tile.name for tile in supertile.tiles]
 
                     # Get the anchor of the supertile (bottom left)

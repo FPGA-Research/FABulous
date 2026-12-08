@@ -186,7 +186,7 @@ class FabricGeometry:
         # A supertile-level BEL is drawn in the supertile's master tile, so map
         # each master tile name to the supertile BELs it hosts.
         master_bels: dict[str, list[Bel]] = {}
-        for superTile in self.fabric.superTileDic.values():
+        for superTile in self.fabric.super_tile_dic.values():
             mx, my = superTile.get_master_tile_coords()
             master_tile = superTile.tile_at(mx, my)
             master_bels.setdefault(master_tile.name, []).extend(superTile.bels)

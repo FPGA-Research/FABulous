@@ -139,7 +139,7 @@ class FABulousFabric(FABulousFabricMacroFlow):
             macro_names = [
                 t.name for t in self.fabric.tileDic.values() if not t.partOfSuperTile
             ]
-            macro_names += list(self.fabric.superTileDic)
+            macro_names += list(self.fabric.super_tile_dic)
             tile_macro_dirs = _discover_tile_macros(macro_names, tile_lib_paths)
         if not tile_macro_dirs:
             raise FlowException(

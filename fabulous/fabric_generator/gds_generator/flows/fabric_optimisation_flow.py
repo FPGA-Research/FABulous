@@ -286,7 +286,7 @@ class FABulousFabricOptimisationFlow(Flow):
         # Build set of all subtile names that are part of SuperTiles
         # Subtiles don't need their own directories
         subtile_names: set[str] = set()
-        for supertile in fabric.superTileDic.values():
+        for supertile in fabric.super_tile_dic.values():
             for subtile in supertile.tiles:
                 subtile_names.add(subtile.name)
 
@@ -304,7 +304,7 @@ class FABulousFabricOptimisationFlow(Flow):
 
         # Validate SuperTile directories
         # Note: Supertiles should have their own directories with compiled output
-        for supertile_name in fabric.superTileDic:
+        for supertile_name in fabric.super_tile_dic:
             supertile_dir: Path = tile_dir_base / supertile_name
             if not supertile_dir.exists():
                 missing_tiles.append(f"{supertile_name} (SuperTile)")

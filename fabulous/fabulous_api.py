@@ -258,7 +258,7 @@ class FABulous_API:
             tile,
             switch_matrix_debug_signal,
             multiplexer_style=self.fabric.multiplexerStyle,
-            default_pip_delay=self.fabric.generateDelayInSwitchMatrix,
+            default_pip_delay=self.fabric.generate_delay_in_switch_matrix,
         )
 
     def genTile(
@@ -374,7 +374,7 @@ class FABulous_API:
             self.writer,
             tile,
             multiplexer_style=self.fabric.multiplexerStyle,
-            default_pip_delay=self.fabric.generateDelayInSwitchMatrix,
+            default_pip_delay=self.fabric.generate_delay_in_switch_matrix,
         )
 
     def gen_super_tile_config_mem(self, tileName: str) -> None:
@@ -597,7 +597,7 @@ class FABulous_API:
         Iterable[SuperTile]
             Collection of all SuperTile objects in the fabric.
         """
-        return self.fabric.superTileDic.values()
+        return self.fabric.super_tile_dic.values()
 
     def generateUserDesignTopWrapper(self, userDesign: Path, topWrapper: Path) -> None:
         """Generate the top wrapper for the user design.

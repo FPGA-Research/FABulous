@@ -165,7 +165,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
             writer.addComponentDeclarationForFile(
                 str(tileRoot / tile.name / f"{tile.name}.vhdl")
             )
-        for superTile in fabric.superTileDic.values():
+        for superTile in fabric.super_tile_dic.values():
             writer.addComponentDeclarationForFile(
                 str(tileRoot / superTile.name / f"{superTile.name}.vhdl")
             )
@@ -272,9 +272,9 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
             # tile map and find all the offset of the subtile, and all their related
             # ports.
             if tile.partOfSuperTile:
-                for k, v in fabric.superTileDic.items():
+                for k, v in fabric.super_tile_dic.items():
                     if tile.name in [i.name for i in v.tiles]:
-                        superTile = fabric.superTileDic[k]
+                        superTile = fabric.super_tile_dic[k]
                         break
 
             # The scan lands on the anchor, not the tileMap origin; subtract

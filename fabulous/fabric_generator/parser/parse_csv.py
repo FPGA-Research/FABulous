@@ -1010,7 +1010,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
     tileDic: dict[str, Tile] = {}
     unusedTileDic = {}
 
-    superTileDic: dict[str, SuperTile] = {}
+    super_tile_dic: dict[str, SuperTile] = {}
     unusedSuperTileDic = {}
 
     # PreserveListOrder controls the canonical .list mux-input ordering, so it
@@ -1031,7 +1031,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
     common_wire_pair += new_common_wire_pair
 
     new_supertiles = parseSupertilesCSV(csv_file, tileDic)
-    _add_unique_supertiles(superTileDic, new_supertiles)
+    _add_unique_supertiles(super_tile_dic, new_supertiles)
 
     if new_tiles or new_supertiles:
         logger.warning(
@@ -1045,9 +1045,9 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
     frameBitsPerRow = FRAME_BITS_PER_ROW
     maxFramesPerCol = MAX_FRAMES_PER_COL
     package = f"{DEFAULT_PACKAGE};"
-    generateDelayInSwitchMatrix = DEFAULT_SWITCH_MATRIX_DELAY
+    generate_delay_in_switch_matrix = DEFAULT_SWITCH_MATRIX_DELAY
     multiplexerStyle = DEFAULT_MULTIPLEXER_STYLE
-    superTileEnable = DEFAULT_SUPER_TILE_ENABLE
+    super_tile_enable = DEFAULT_SUPER_TILE_ENABLE
     disableUserCLK = DEFAULT_DISABLE_USER_CLK
     userCLKSide = DEFAULT_USER_CLK_SIDE
     multiClkDomains = DEFAULT_MULTI_CLK_DOMAINS
@@ -1078,7 +1078,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
             common_wire_pair += new_common_wire_pair
         elif i[0].startswith("Supertile"):
             _add_unique_supertiles(
-                superTileDic, parseSupertilesCSV(filePath.joinpath(i[1]), tileDic)
+                super_tile_dic, parseSupertilesCSV(filePath.joinpath(i[1]), tileDic)
             )
         elif i[0].startswith("ConfigBitMode"):
             if i[1] == "frame_based":
@@ -1097,7 +1097,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
         elif i[0].startswith("Package"):
             package = i[1]
         elif i[0].startswith("GenerateDelayInSwitchMatrix"):
-            generateDelayInSwitchMatrix = int(i[1])
+            generate_delay_in_switch_matrix = int(i[1])
         elif i[0].startswith("MultiplexerStyle"):
             if i[1] == "custom":
                 multiplexerStyle = MultiplexerStyle.CUSTOM
@@ -1114,7 +1114,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
                     f"Invalid SuperTileEnable {i[1]} in parameters. "
                     "Valid options are TRUE and FALSE."
                 )
-            superTileEnable = i[1] == "TRUE"
+            super_tile_enable = i[1] == "TRUE"
         elif i[0].startswith("DisableUserCLK"):
             if i[1] not in ("TRUE", "FALSE"):
                 raise InvalidFabricParameter(
@@ -1172,8 +1172,8 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
             )
             unusedTileDic[i] = tileDic[i]
             del tileDic[i]
-    for i in list(superTileDic.keys()):
-        subtile_names = [j.name for j in superTileDic[i].tiles]
+    for i in list(super_tile_dic.keys()):
+        subtile_names = [j.name for j in super_tile_dic[i].tiles]
         placed = [name for name in subtile_names if name in usedTile]
         missing = [name for name in subtile_names if name not in usedTile]
         if placed and missing:
@@ -1186,8 +1186,8 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
                 f"Supertile {i} is not used in the fabric. "
                 "Removing from tile dictionary."
             )
-            unusedSuperTileDic[i] = superTileDic[i]
-            del superTileDic[i]
+            unusedSuperTileDic[i] = super_tile_dic[i]
+            del super_tile_dic[i]
 
     height = len(fabricTiles)
     width = len(fabricTiles[0])
@@ -1204,7 +1204,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
     holders = (
         list(tileDic.values())
         + list(unusedTileDic.values())
-        + list(superTileDic.values())
+        + list(super_tile_dic.values())
         + list(unusedSuperTileDic.values())
     )
     for holder in holders:
@@ -1224,15 +1224,15 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
         frameBitsPerRow=frameBitsPerRow,
         maxFramesPerCol=maxFramesPerCol,
         package=package,
-        generateDelayInSwitchMatrix=generateDelayInSwitchMatrix,
+        generate_delay_in_switch_matrix=generate_delay_in_switch_matrix,
         multiplexerStyle=multiplexerStyle,
         numberOfBRAMs=int(height / 2),
-        superTileEnable=superTileEnable,
+        super_tile_enable=super_tile_enable,
         disableUserCLK=disableUserCLK,
         userCLKSide=userCLKSide,
         multiClkDomains=multiClkDomains,
         tileDic=tileDic,
-        superTileDic=superTileDic,
+        super_tile_dic=super_tile_dic,
         unusedTileDic=unusedTileDic,
         unusedSuperTileDic=unusedSuperTileDic,
         common_wire_pair=common_wire_pair,

@@ -36,7 +36,7 @@ def _sjump_wires(tile: Tile) -> set[tuple[str, str, int, int]]:
     """Return (source, destination, x_offset, y_offset) for the tile's SJUMP wires."""
     return {
         (w.source, w.destination, w.x_offset, w.y_offset)
-        for w in tile.wireList
+        for w in tile.wire_list
         if w.direction == Direction.SJUMP
     }
 
@@ -203,7 +203,7 @@ class TestFabricSJumpWirePass:
             t.partOfSuperTile = True
         return make_fabric(
             tile=[[top], [bot]],
-            superTileDic={"DSP": supertile},
+            super_tile_dic={"DSP": supertile},
         )
 
     def test_forward_wires_child_output_to_master(self, fabric: Fabric) -> None:
@@ -231,7 +231,7 @@ class TestFabricSJumpWirePass:
         for row in fabric.tile:
             for tile in row:
                 assert tile is not None
-                sjump = [w for w in tile.wireList if w.direction == Direction.SJUMP]
+                sjump = [w for w in tile.wire_list if w.direction == Direction.SJUMP]
                 assert len(sjump) == len(set(sjump))
 
 
@@ -258,7 +258,7 @@ class TestSJumpRequiresSupertile:
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         # Must not raise.
-        make_fabric(tile=[[bot]], superTileDic={"DSP": supertile})
+        make_fabric(tile=[[bot]], super_tile_dic={"DSP": supertile})
 
 
 class TestGenNpnrModelSupertile:
@@ -310,7 +310,7 @@ class TestGenNpnrModelSupertile:
         )
         for t in supertile.tiles:
             t.partOfSuperTile = True
-        return make_fabric(tile=[[top], [bot]], superTileDic={"DSP": supertile})
+        return make_fabric(tile=[[top], [bot]], super_tile_dic={"DSP": supertile})
 
     def test_forward_pip_has_bel_input_as_destination(self, fabric: Fabric) -> None:
         pip_str, *_ = genNextpnrModel(fabric)
@@ -358,7 +358,7 @@ class TestGenNpnrModelSupertile:
         )
         for t in supertile.tiles:
             t.partOfSuperTile = True
-        fabric = make_fabric(tile=[[top], [bot]], superTileDic={"DSP": supertile})
+        fabric = make_fabric(tile=[[top], [bot]], super_tile_dic={"DSP": supertile})
 
         _, belv1, belv2, belv3, _ = genNextpnrModel(fabric)
 
@@ -425,7 +425,7 @@ class TestGenBitstreamSpecSupertileMux:
             t.partOfSuperTile = True
         fabric = make_fabric(
             tile=[[top], [bot]],
-            superTileDic={"DSP": supertile},
+            super_tile_dic={"DSP": supertile},
             tileDic={t.name: t for t in (top, bot)},
         )
         # Built directly, so read the memory the parser would have.

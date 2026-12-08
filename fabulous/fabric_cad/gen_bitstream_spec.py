@@ -99,9 +99,9 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
         "ArchSpecs": {
             "MaxFramesPerCol": fabric.maxFramesPerCol,
             "FrameBitsPerRow": fabric.frameBitsPerRow,
-            "FrameSelectWidth": fabric.frameSelectWidth,
+            "FrameSelectWidth": fabric.frame_select_width,
             "DesyncBit": fabric.desync_flag,
-            "SyncHeaderHex": fabric.syncHeaderHex,
+            "SyncHeaderHex": fabric.sync_header_hex,
             "IncludeBorderRows": border_rows_have_config_bits(fabric),
             "MultiClkDomains": fabric.multiClkDomains,
             "FABulousVersion": version("FABulous-FPGA"),
@@ -193,7 +193,7 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
 
             # And now we add empty config bit mappings for immutable connections
             # (i.e. wires), as nextpnr sees these the same as normal pips
-            for wire in tile.wireList:
+            for wire in tile.wire_list:
                 tile_specs[f"{wire.source}.{wire.destination}"] = {}
                 tile_specs_no_mask[f"{wire.source}.{wire.destination}"] = {}
 
@@ -201,7 +201,7 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
             spec_data["TileSpecs_No_Mask"][f"X{x}Y{y}"] = tile_specs_no_mask
 
     st_bel_count: dict[tuple[int, int], int] = {}
-    for super_tile in fabric.superTileDic.values():
+    for super_tile in fabric.super_tile_dic.values():
         if not super_tile.bels and super_tile.supertile_matrix_dir is None:
             continue
 

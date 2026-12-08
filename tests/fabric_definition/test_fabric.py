@@ -79,13 +79,13 @@ class TestFabricValidation:
                 id="max_frames_above_20",
             ),
             pytest.param(
-                {"frameSelectWidth": 4},
-                "frameSelectWidth must be 5",
+                {"frame_select_width": 4},
+                "frame_select_width must be 5",
                 id="frame_select_width_wrong",
             ),
             pytest.param(
-                {"rowSelectWidth": 3},
-                "rowSelectWidth must be 5",
+                {"row_select_width": 3},
+                "row_select_width must be 5",
                 id="row_select_width_wrong",
             ),
             pytest.param(
@@ -149,7 +149,7 @@ class TestGetSuperTileContaining:
         self, make_fabric: Callable[..., Fabric]
     ) -> None:
         super_tile = self._make_super_tile("SUPER_X", ["SUB_A", "SUB_B"])
-        fabric = make_fabric(superTileDic={"SUPER_X": super_tile})
+        fabric = make_fabric(super_tile_dic={"SUPER_X": super_tile})
 
         assert fabric.get_super_tile_containing("SUB_A") is super_tile
         assert fabric.get_super_tile_containing("SUB_B") is super_tile
@@ -158,7 +158,7 @@ class TestGetSuperTileContaining:
         self, make_fabric: Callable[..., Fabric]
     ) -> None:
         super_tile = self._make_super_tile("SUPER_X", ["SUB_A"])
-        fabric = make_fabric(superTileDic={"SUPER_X": super_tile})
+        fabric = make_fabric(super_tile_dic={"SUPER_X": super_tile})
 
         assert fabric.get_super_tile_containing("OTHER") is None
 
@@ -250,7 +250,7 @@ class TestTileLookup:
 
     def test_finds_supertile(self, make_fabric: Callable[..., Fabric]) -> None:
         super_tile = self._make_super_tile("SUPER_X")
-        fabric = make_fabric(superTileDic={"SUPER_X": super_tile})
+        fabric = make_fabric(super_tile_dic={"SUPER_X": super_tile})
 
         assert fabric.getTileByName("SUPER_X") is super_tile
 
@@ -312,5 +312,5 @@ def test_supertile_cells_need_exactly_one_complete_placement(
             numberOfRows=len(grid),
             numberOfColumns=len(grid[0]),
             tileDic=tiles,
-            superTileDic={"ST": super_tile},
+            super_tile_dic={"ST": super_tile},
         )
