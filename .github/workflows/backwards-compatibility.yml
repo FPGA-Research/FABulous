@@ -68,6 +68,9 @@ jobs:
         with:
           name: demo-${{ matrix.type }}-base
           path: /tmp/demo_${{ matrix.type }}
+      - name: Upgrade base project with PR branch FABulous
+        run: |
+          uv run FABulous -p /tmp/demo_${{ matrix.type }} update-project-version
       - name: Run fabric generator flow and simulation with FABulous makefile
         run: |
           cd /tmp/demo_${{ matrix.type }}/Test

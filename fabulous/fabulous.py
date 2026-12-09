@@ -38,6 +38,7 @@ from fabulous.fabulous_repl.helper import (
     start_fabulator,
     update_project_version,
 )
+from fabulous.fabulous_repl.project_upgrade import BOTTOM_LEFT_ORIGIN_VERSION
 from fabulous.fabulous_settings import (
     FAB_USER_CONFIG_DIR,
     _log_settings_validation_error,
@@ -402,7 +403,8 @@ def check_version_compatibility() -> None:
     ------
     typer.Exit
         If the project sets no `FAB_PROJ_VERSION`, comes from an older major
-        version, or is newer than the installed package.
+        version, is newer than the installed package, or predates the bottom-left
+        origin while the package does not.
     """
     settings = get_context()
     project_version = settings.proj_version
@@ -429,6 +431,19 @@ def check_version_compatibility() -> None:
             f"{settings.proj_dir} was created by FABulous {project_version}, which is "
             f"newer than the installed FABulous {package_version}. Install FABulous "
             f"{project_version} or newer."
+        )
+        raise typer.Exit(1)
+
+    if (
+        project_version.release
+        < BOTTOM_LEFT_ORIGIN_VERSION.release
+        <= package_version.release
+    ):
+        logger.error(
+            f"{settings.proj_dir} was created by FABulous {project_version}, so its "
+            "user designs still use the top-left tile coordinates. Run "
+            f"`FABulous -p {settings.proj_dir} update-project-version` to migrate it "
+            "to the bottom-left origin."
         )
         raise typer.Exit(1)
 
@@ -1067,8 +1082,11 @@ def convert_legacy_args_with_deprecation_warning() -> None:
         install_oss_cad_suite_cmd(project_dir)
         sys.exit(0)
 
+    legacy_ctx = typer.Context(get_command(app))
+    if args.update_project_version:
+        legacy_ctx.invoked_subcommand = "update-project-version"
     common_options(
-        ctx=typer.Context(get_command(app)),
+        ctx=legacy_ctx,
         project_dir=project_dir if args.project_dir else None,
         verbose=args.verbose,
         debug=args.debug,
