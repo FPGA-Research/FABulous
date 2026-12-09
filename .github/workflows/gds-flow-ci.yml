@@ -17,8 +17,7 @@ concurrency:
 jobs:
   tile-hardening:
     name: Tile Hardening (${{ matrix.pdk }})
-    runs-on: [self-hosted, kcci-xl]
-    container: kcci/fabulous
+    runs-on: k3s-fab-gds-tile-hardening
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -153,8 +152,7 @@ jobs:
 
   fabric-stitching:
     name: Fabric Stitching (${{ matrix.pdk }})
-    runs-on: [self-hosted, kcci-xl]
-    container: kcci/fabulous
+    runs-on: k3s-fab-gds-fabric-stitching
     needs: tile-hardening
     timeout-minutes: 360
     strategy:

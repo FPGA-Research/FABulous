@@ -34,11 +34,10 @@ jobs:
   nix-smoke-test:
     name: Smoke test (Nix ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    container: ${{ contains(matrix.os, 'kcci') && 'kcci/fabulous' || '' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [[self-hosted, kcci], macos-latest, ubuntu-22.04]
+        os: [k3s-fab-nix-smoke-test, macos-latest, ubuntu-22.04]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
