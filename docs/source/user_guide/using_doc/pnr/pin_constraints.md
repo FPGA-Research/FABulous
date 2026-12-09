@@ -55,6 +55,12 @@ set_io <port> X<col>Y<row>/<bel>
 | `X<col>Y<row>`  | The tile coordinate of the target I/O BEL (column `X`, row `Y`).    |
 | `<bel>`         | The BEL letter that selects one BEL within that tile — see below.   |
 
+`X0Y0` is the south-west tile of the fabric, and `Y` grows to the north.
+FABulous before 2.4 put `X0Y0` at the north-west tile. `update-project-version`
+does not rewrite PCF files, so update the `Y` of each `set_io` line by hand (see
+{ref}`coordinate-origin-upgrade`). The new `Y` is the number of fabric rows
+minus one minus the old `Y`.
+
 ### What the BEL letter means
 
 A tile usually holds more than one BEL — an I/O tile, for instance, exposes

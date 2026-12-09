@@ -76,6 +76,26 @@ FABulous create-project <new_project_dir> -w <verilog|vhdl>
 cp -r <old_project_dir>/fabric.csv <old_project_dir>/Tile <old_project_dir>/user_design <new_project_dir>/
 ```
 
+(coordinate-origin-upgrade)=
+
+## Upgrading a project created before FABulous 2.4
+
+FABulous 2.4 puts `X0Y0` at the south-west tile, and `y` grows to the north.
+Before 2.4, `X0Y0` was the north-west tile. FABulous 2.4 stops on a project
+created by an older FABulous. To upgrade the project, run
+`FABulous -p <project_dir> update-project-version`. The upgrade rewrites each
+`BEL="X<x>Y<y>.<bel>"` attribute in the Verilog and SystemVerilog files under
+`user_design/`, keeping each original as `<file>.bak`, then records the new
+FABulous version in `.FABulous/.env`.
+
+`fabric.csv` and the tile CSV files need no change. Generated names change, for
+example the tile instances in `eFPGA.v`, the FASM output, and `bel.txt`. The
+upgrade does not change hand-written PCF files (`set_io` lines) or scripts that
+use generated names, so update them by hand. It also leaves VHDL `BEL`
+attributes unchanged. GHDL drops them, so they never constrained placement.
+A bitstream from FABulous 2.4 also configures a fabric taped out with an older
+FABulous, if you use FABulous-bit-gen 0.5.0 or newer.
+
 ## User guide
 
 We have provided two methods for synthesis. The first is done using the CLI and the second is done directly by calling
