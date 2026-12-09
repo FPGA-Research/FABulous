@@ -63,12 +63,12 @@ FABulous = "fabulous.fabulous:main"
 fabulous = "fabulous.fabulous:main"
 
 [tool.setuptools_scm]
-version_scheme = "guess-next-dev"
+version_scheme = "release-branch-semver"
 local_scheme = "node-and-date"
 # Version stamped into git-less builds (Nix, sdist) where setuptools_scm cannot
 # read a git tag. release-please bumps this to the release version inside the
 # release PR via the toml extra-files updater in release-please-config.json.
-fallback_version = "2.3.1"
+fallback_version = "2.4.0"
 
 [tool.setuptools.packages.find]
 include = ["fabulous*", "fabulous_nix*", "librelane_plugin_fabulous*"]
