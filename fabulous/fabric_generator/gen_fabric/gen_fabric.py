@@ -239,12 +239,12 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.addLogicStart()
 
     if fabric.configBitMode == ConfigBitMode.FRAME_BASED:
-        for y in range(len(fabric.tile)):
+        for north_index, y in enumerate(fabric.rows_north_first):
             writer.add_assign_vector(
                 f"Row_Y{y}_FrameData",
                 "FrameData",
-                f"FrameBitsPerRow*({y}+1)-1",
-                f"FrameBitsPerRow*{y}",
+                f"FrameBitsPerRow*({north_index}+1)-1",
+                f"FrameBitsPerRow*{north_index}",
             )
         for x in range(len(fabric.tile[0])):
             writer.add_assign_vector(

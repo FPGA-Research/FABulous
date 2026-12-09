@@ -337,6 +337,36 @@ def test_flipflop_chain_links_consecutive_tiles(
 
 
 @pytest.mark.parametrize("origin", list(Origin), ids=lambda o: o.value)
+def test_frame_data_rows_slice_north_first(
+    origin: Origin,
+    mk_tile: Callable[[str], Tile],
+    code_generator_factory: Callable[[str, str], CodeGenerator],
+) -> None:
+    """The north row takes FrameData slice 0 under either origin.
+
+    `bit_gen` writes rows in physical order, so a fabric keeps the frame layout
+    of silicon generated under the other origin.
+    """
+    tile = mk_tile("T")
+    fabric = Fabric(
+        fabric_dir=tile.tileDir,
+        tile=[[tile] * 2 for _ in range(3)],
+        numberOfRows=3,
+        numberOfColumns=2,
+        origin=origin,
+    )
+    writer = code_generator_factory(".v", "eFPGA")
+    generateFabric(writer, fabric)
+    rtl = writer.outFileName.read_text()
+
+    for north_index, y in enumerate(fabric.rows_north_first):
+        assert (
+            f"assign Row_Y{y}_FrameData = FrameData"
+            f"[FrameBitsPerRow*({north_index}+1)-1:FrameBitsPerRow*{north_index}];"
+        ) in rtl
+
+
+@pytest.mark.parametrize("origin", list(Origin), ids=lambda o: o.value)
 @pytest.mark.parametrize("side", sorted(USER_CLK_PREDECESSOR))
 def test_user_clk_chains_from_side(
     side: Side,
