@@ -768,6 +768,31 @@ def test_update_project_version_cases(
 
 
 @pytest.mark.parametrize(
+    "argv",
+    [
+        pytest.param(
+            ["FABulous", "-p", "{project}", "update-project-version"], id="typer"
+        ),
+        pytest.param(
+            ["FABulous", "{project}", "--update-project-version"], id="legacy"
+        ),
+    ],
+)
+def test_update_project_version_runs_before_bottom_left_origin(
+    project: Path, monkeypatch: pytest.MonkeyPatch, argv: list[str]
+) -> None:
+    set_key(project / ".FABulous" / ".env", "FAB_PROJ_VERSION", "2.3.1")
+    monkeypatch.setattr("fabulous.fabulous.version", lambda _: "2.4.0")
+    monkeypatch.setattr("fabulous.fabulous.update_project_version", lambda _p: True)
+    monkeypatch.setattr(
+        sys, "argv", [s.replace("{project}", str(project)) for s in argv]
+    )
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+    assert exc_info.value.code == 0
+
+
+@pytest.mark.parametrize(
     "file_ext",
     [
         pytest.param(".txt", id="txt"),
@@ -1157,6 +1182,9 @@ def test_log_settings_validation_error_messages(
             "2.1.0", "2.0.0", False, "update-project-version", id="project-older-minor"
         ),
         pytest.param("2.0.0", "2.1.0", True, "Install FABulous", id="package-older"),
+        pytest.param(
+            "2.4.0", "2.3.1", True, "update-project-version", id="before-bottom-left"
+        ),
         pytest.param(
             "2.0.0", "3.0.0", True, "Install FABulous", id="project-newer-major"
         ),
