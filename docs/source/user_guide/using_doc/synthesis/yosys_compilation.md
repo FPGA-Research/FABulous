@@ -76,6 +76,24 @@ FABulous create-project <new_project_dir> -w <verilog|vhdl>
 cp -r <old_project_dir>/fabric.csv <old_project_dir>/Tile <old_project_dir>/user_design <new_project_dir>/
 ```
 
+(coordinate-origin-upgrade)=
+
+## Moving a project from FABulous 2
+
+FABulous 3 puts `X0Y0` at the south-west tile, and `y` grows to the north.
+FABulous 2 put `X0Y0` at the north-west tile. FABulous 3 neither loads nor
+upgrades a FABulous 2 project. Create a new project and copy the fabric
+definition and the user designs into it, as for a FABulous 1 project above.
+
+Then rewrite the tile row of every hand-written coordinate in the copied files.
+This covers each `BEL="X<x>Y<y>.<bel>"` attribute and each `set_io` line. The
+new `Y` is the number of fabric rows minus one minus the old `Y`, and the BEL
+letter stays. VHDL `BEL` attributes need no change, because GHDL drops them.
+`fabric.csv` and the tile CSV files need no change. Generated names change, for
+example the tile instances in `eFPGA.v`, the FASM output and `bel.txt`, so
+update scripts that use them. A bitstream from FABulous 3 configures a fabric
+taped out with FABulous 2 when FABulous-bit-gen 0.5.0 or newer writes it.
+
 ## User guide
 
 We have provided two methods for synthesis. The first is done using the CLI and the second is done directly by calling
