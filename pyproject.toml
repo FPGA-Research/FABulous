@@ -31,7 +31,7 @@ dependencies = [
   "pydantic-settings>=2.10.1",
   "packaging>=25.0",
   "typer>=0.20.0",
-  "FABulous-bit-gen>=0.4.0",
+  "FABulous-bit-gen @ git+https://github.com/FPGA-Research/FABulous-bit-gen.git@6fa10a947941a112bad3705112373c424a32c333",
   'PyYAML>=6.0.0',
   # librelane.steps.common first ships in 3.1.0.dev8.
   "librelane>=3.1.0.dev8",
@@ -209,3 +209,4 @@ sdf-timing = { git = "https://github.com/FPGA-Research/f4pga-sdf-timing.git" }
 
 [tool.uv.extra-build-dependencies]
 sdf-timing = ["vcs-versioning"]
+fabulous-bit-gen = ["vcs-versioning"]

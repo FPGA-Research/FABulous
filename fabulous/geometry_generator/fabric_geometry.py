@@ -265,6 +265,7 @@ class FabricGeometry:
                         max_sm_rel_x_in_column,
                     )
 
+        total_height = sum(max_heights)
         for i in range(self.fabric.number_of_rows):
             self.tile_locs.append([])
             for j in range(self.fabric.number_of_columns):
@@ -273,15 +274,11 @@ class FabricGeometry:
                     self.tile_locs[i].append(None)
                 else:
                     tile_x = sum([max_widths[k] for k in range(j)])
-                    tile_y = sum([max_heights[k] for k in range(i)])
+                    tile_y = total_height - sum([max_heights[k] for k in range(i + 1)])
                     self.tile_locs[i].append(Location(tile_x, tile_y))
 
         # this step is for figuring out the fabric dimensions
         # as tile dimensions are fixed by now.
-        # Because of the top left point of the fabric being
-        # the origin (0, 0), the fabrics dimensions can be
-        # figured out by determining the rightmost and
-        # bottommost points of the fabric.
         right_most_x = 0
         bottom_most_y = 0
         for i in range(self.fabric.number_of_rows):
@@ -293,8 +290,8 @@ class FabricGeometry:
                 right_most_x = max(right_most_x, tile_rightmost_x)
 
         for j in range(self.fabric.number_of_columns):
-            tile = self.fabric.tile[-1][j]
-            tile_loc = self.tile_locs[-1][j]
+            tile = self.fabric.tile[0][j]
+            tile_loc = self.tile_locs[0][j]
             if tile is not None and tile_loc is not None:
                 tile_geom = self.tile_geom_map[tile.name]
                 tile_bottommost_y = tile_loc.y + tile_geom.height

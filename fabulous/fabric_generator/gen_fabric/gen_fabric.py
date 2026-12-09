@@ -33,11 +33,11 @@ from fabulous.fabric_generator.code_generator.code_generator_VHDL import (
 
 # (side port getter, neighbour dx, dy) for the four fabric edges. Each side's
 # local INPUT ports pair with the same-side OUTPUT ports of the neighbour at the
-# given offset; dy grows downward (south).
+# given offset; dy grows upward (north).
 _SIDE_INPUT_CONNECTIONS = (
-    (Tile.get_north_ports, 0, 1),  # north input <- south neighbour
+    (Tile.get_north_ports, 0, -1),  # north input <- south neighbour
     (Tile.get_east_ports, -1, 0),  # east input  <- west neighbour
-    (Tile.get_south_ports, 0, -1),  # south input <- north neighbour
+    (Tile.get_south_ports, 0, 1),  # south input <- north neighbour
     (Tile.get_west_ports, 1, 0),  # west input  <- east neighbour
 )
 
@@ -236,12 +236,13 @@ def generate_fabric(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_logic_start()
 
     if fabric.config_bit_mode == ConfigBitMode.FRAME_BASED:
-        for y in range(len(fabric.tile)):
+        for y in reversed(range(fabric.number_of_rows)):
+            frame_row = fabric.number_of_rows - 1 - y
             writer.add_assign_vector(
                 f"Row_Y{y}_FrameData",
                 "FrameData",
-                f"FrameBitsPerRow*({y}+1)-1",
-                f"FrameBitsPerRow*{y}",
+                f"FrameBitsPerRow*({frame_row}+1)-1",
+                f"FrameBitsPerRow*{frame_row}",
             )
         for x in range(len(fabric.tile[0])):
             writer.add_assign_vector(
@@ -515,8 +516,8 @@ def generate_fabric(writer: CodeGenerator, fabric: Fabric) -> None:
 
                     # Get all y-positions to the south of this tile
                     # Note: the FrameStrobe signals come from the bottom of the
-                    #       fabric, therefore count upwards
-                    for search_y in range(supertile_y + 1, fabric.number_of_rows):
+                    #       fabric, therefore count downwards
+                    for search_y in range(supertile_y - 1, -1, -1):
                         # Previous tile is part of the same supertile.
                         # FrameStrobe signals are connected internally.
                         # Stop the search and be done.
@@ -554,7 +555,7 @@ def generate_fabric(writer: CodeGenerator, fabric: Fabric) -> None:
                     # (to the north of it)
                     # in the column is part of the supertile
                     # (already connected internally).
-                    if (supertile_x, supertile_y - 1) not in super_tile_loc:
+                    if (supertile_x, supertile_y + 1) not in super_tile_loc:
                         ports_pairs.append(
                             (
                                 f"{pre}FrameStrobe_O",

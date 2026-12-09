@@ -509,8 +509,8 @@ class PinPlacementPlan:
         fabric_height = max_y + 1
 
         neighbor_offsets = {
-            Side.NORTH: (0, -1),  # NORTH is toward smaller Y (top)
-            Side.SOUTH: (0, 1),  # SOUTH is toward larger Y (bottom)
+            Side.NORTH: (0, 1),  # NORTH is toward larger Y (top)
+            Side.SOUTH: (0, -1),  # SOUTH is toward smaller Y (bottom)
             Side.EAST: (1, 0),
             Side.WEST: (-1, 0),
         }
@@ -722,17 +722,9 @@ class PinPlacementPlan:
         tile_idx if coordinates are unavailable. Clamps to valid range [0,
         num_divisions).
 
-        For E/W sides, Y=0 is at top but physical origin is at bottom, so we invert the
-        Y coordinate.
+        Y=0 is the bottom row, so division indices count from the physical bottom.
         """
-        # Select coordinate based on side orientation
-        if side in (Side.NORTH, Side.SOUTH):
-            position_coord = tile_x
-        else:  # EAST or WEST
-            # Invert Y: Y=0 (top) should map to highest division index
-            position_coord = (
-                (num_divisions - 1 - tile_y) if tile_y is not None else None
-            )
+        position_coord = tile_x if side in (Side.NORTH, Side.SOUTH) else tile_y
 
         division_index = position_coord if position_coord is not None else tile_idx
 

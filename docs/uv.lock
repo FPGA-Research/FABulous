@@ -726,15 +726,11 @@ wheels = [
 
 [[package]]
 name = "fabulous-bit-gen"
-version = "0.4.0"
-source = { registry = "https://pypi.org/simple" }
+version = "0.4.1.dev2+g6fa10a947"
+source = { git = "https://github.com/FPGA-Research/FABulous-bit-gen.git?rev=6fa10a947941a112bad3705112373c424a32c333#6fa10a947941a112bad3705112373c424a32c333" }
 dependencies = [
     { name = "fabulous-fasm" },
     { name = "loguru" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/03/0d/5f298a945d10213ead6b365de6d7eb0b52484e00d0eaec10e0f9f6a22a02/fabulous_bit_gen-0.4.0.tar.gz", hash = "sha256:6f6d3bb46563b6d99125ae617e8fab0cd64c8d9ec1248afd81c03d38a317667e", size = 4135064, upload-time = "2026-10-30T10:41:19.77Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/d9/1a/21b119c7494f21ad39e2b7ec927d6fe6ead97c0d4e8adc5d4ef2d2da987b/fabulous_bit_gen-0.4.0-py3-none-any.whl", hash = "sha256:605a026c25cf3191a208a88ae32df18c10ffe125a7e59f936f3a9bb8a71faf2e", size = 13899, upload-time = "2026-10-30T10:41:18.317Z" },
 ]
 
 [[package]]
@@ -839,7 +835,7 @@ requires-dist = [
     { name = "ciel", specifier = ">=3.0.0" },
     { name = "cmd2", specifier = ">=4.1.2" },
     { name = "dill", specifier = ">=0.4.0" },
-    { name = "fabulous-bit-gen", specifier = ">=0.4.0" },
+    { name = "fabulous-bit-gen", git = "https://github.com/FPGA-Research/FABulous-bit-gen.git?rev=6fa10a947941a112bad3705112373c424a32c333" },
     { name = "go-task-bin", specifier = ">=3.40.0" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "librelane", specifier = ">=3.1.0.dev8" },

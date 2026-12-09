@@ -59,6 +59,17 @@ in
     SETUPTOOLS_SCM_PRETEND_VERSION = "0.0.post134";
   });
 
+  fabulous-bit-gen = prev.fabulous-bit-gen.overrideAttrs (old: {
+    nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [
+      final.setuptools
+      final.setuptools-scm
+      final.wheel
+    ];
+    env = (old.env or { }) // {
+      SETUPTOOLS_SCM_PRETEND_VERSION = "0.4.1.dev2";
+    };
+  });
+
   about-time = prev.about-time.overrideAttrs (old: {
     postInstall = (old.postInstall or "") + ''
       rm -f $out/LICENSE
