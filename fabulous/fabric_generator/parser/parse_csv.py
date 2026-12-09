@@ -117,6 +117,8 @@ def parse_port_line(line: str) -> tuple[list[TilePort], tuple[str, str] | None]:
         Direction.SOUTH,
         Direction.WEST,
     ):
+        y_offset = -y_offset
+
         # Output port (source side)
         ports.append(
             TilePort(
@@ -771,6 +773,10 @@ def parseSupertilesCSV(fileName: Path, tileDic: dict[str, Tile]) -> list[SuperTi
                 master_set = True
             tileMap.append(row)
 
+        tileMap.reverse()
+        if master_coords is not None:
+            master_coords = (master_coords[0], len(tileMap) - 1 - master_coords[1])
+
         withUserCLK = any(bel.withUserCLK for bel in bels)
         # tileDir is the supertile CSV file path, matching Tile.tileDir.
         super_tile_csv = fileName.absolute()
@@ -1188,6 +1194,8 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
             )
             unusedSuperTileDic[i] = super_tile_dic[i]
             del super_tile_dic[i]
+
+    fabricTiles.reverse()
 
     height = len(fabricTiles)
     width = len(fabricTiles[0])

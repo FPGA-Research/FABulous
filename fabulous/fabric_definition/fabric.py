@@ -264,10 +264,8 @@ class Fabric:
 
         placements_per_cell: Counter[tuple[int, int]] = Counter()
         for base_x, base_y, super_tile in self.iter_super_tile_placements():
-            for local_y, st_row in enumerate(super_tile.tileMap):
-                for local_x, st_tile in enumerate(st_row):
-                    if st_tile is not None:
-                        placements_per_cell[(base_x + local_x, base_y + local_y)] += 1
+            for (local_x, local_y), _ in super_tile:
+                placements_per_cell[(base_x + local_x, base_y + local_y)] += 1
         for y, row in enumerate(self.tile):
             for x, tile in enumerate(row):
                 if tile is None or not tile.partOfSuperTile:
@@ -534,7 +532,7 @@ class Fabric:
         """Yield `(base_fx, base_fy, super_tile)` for every supertile placement.
 
         Each supertile type's `tileMap` pattern is matched against the fabric
-        grid; `(base_fx, base_fy)` is the top-left corner of a match. Shared by
+        grid; `(base_fx, base_fy)` is the bottom-left corner of a match. Shared by
         the SJUMP wire pass, the nextpnr model, and the bitstream spec so they all
         locate supertile instances identically.
 
@@ -547,7 +545,7 @@ class Fabric:
         Yields
         ------
         tuple[int, int, SuperTile]
-            The placement's top-left grid coordinates and the supertile there.
+            The placement's bottom-left grid coordinates and the supertile there.
         """
         candidates = (
             [super_tile]
@@ -585,7 +583,7 @@ class Fabric:
             A formatted string showing the fabric layout and key parameters.
         """
         fabric = ""
-        for i in range(self.numberOfRows):
+        for i in reversed(range(self.numberOfRows)):
             for j in range(self.numberOfColumns):
                 grid_tile = self.tile[i][j]
                 if grid_tile is None:
@@ -790,8 +788,8 @@ class Fabric:
             a border, None otherwise. If on a corner, returns the vertical side
             (NORTH or SOUTH) as priority.
         """
-        is_north = y == 0
-        is_south = y == self.numberOfRows - 1
+        is_north = y == self.numberOfRows - 1
+        is_south = y == 0
         is_east = x == self.numberOfColumns - 1
         is_west = x == 0
 

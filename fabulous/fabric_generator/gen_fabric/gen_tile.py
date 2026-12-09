@@ -716,7 +716,10 @@ def generateSuperTile(
             for x, tile in enumerate(row):
                 if tile is None:
                     continue
-                if y - 1 < 0 or superTile.tileMap[y - 1][x] is None:
+                if (
+                    y + 1 >= len(superTile.tileMap)
+                    or superTile.tileMap[y + 1][x] is None
+                ):
                     writer.addPortVector(
                         f"Tile_X{x}Y{y}_FrameStrobe_O",
                         IO.OUTPUT,
@@ -732,10 +735,7 @@ def generateSuperTile(
                         indentLevel=2,
                     )
                     writer.addComment("CONFIG_PORT", onNewLine=False)
-                if (
-                    y + 1 >= len(superTile.tileMap)
-                    or superTile.tileMap[y + 1][x] is None
-                ):
+                if y - 1 < 0 or superTile.tileMap[y - 1][x] is None:
                     writer.addPortVector(
                         f"Tile_X{x}Y{y}_FrameStrobe",
                         IO.INPUT,
@@ -871,8 +871,8 @@ def generateSuperTile(
             if tile is None:
                 continue
             if (
-                0 <= y - 1 < len(superTile.tileMap)
-                and superTile.tileMap[y - 1][x] is not None
+                0 <= y + 1 < len(superTile.tileMap)
+                and superTile.tileMap[y + 1][x] is not None
                 and config_bit_mode == ConfigBitMode.FRAME_BASED
             ):
                 writer.addConnectionVector(
@@ -932,9 +932,9 @@ def generateSuperTile(
             # Inputs on each side come from the neighbouring subtile's outputs,
             # or from the wrapper port of the same name on the supertile edge.
             for get_ports, ox, oy in (
-                (Tile.getNorthPorts, 0, 1),
+                (Tile.getNorthPorts, 0, -1),
                 (Tile.getEastPorts, -1, 0),
-                (Tile.getSouthPorts, 0, -1),
+                (Tile.getSouthPorts, 0, 1),
                 (Tile.getWestPorts, 1, 0),
             ):
                 nx, ny = x + ox, y + oy
@@ -1002,11 +1002,11 @@ def generateSuperTile(
                 ports_pairs.append(("FrameData_O", f"Tile_X{x}Y{y}_FrameData_O"))
 
                 if (
-                    0 <= y + 1 < len(superTile.tileMap)
-                    and superTile.tileMap[y + 1][x] is not None
+                    0 <= y - 1 < len(superTile.tileMap)
+                    and superTile.tileMap[y - 1][x] is not None
                 ):
                     ports_pairs.append(
-                        ("FrameStrobe", f"Tile_X{x}Y{y + 1}_FrameStrobe_O")
+                        ("FrameStrobe", f"Tile_X{x}Y{y - 1}_FrameStrobe_O")
                     )
                 else:
                     ports_pairs.append(("FrameStrobe", f"Tile_X{x}Y{y}_FrameStrobe"))
@@ -1047,10 +1047,10 @@ def generateSuperTile(
             else:
                 cm_frame_data = f"Tile_X{mx}Y{my}_FrameData"
             if (
-                0 <= my + 1 < len(superTile.tileMap)
-                and superTile.tileMap[my + 1][mx] is not None
+                0 <= my - 1 < len(superTile.tileMap)
+                and superTile.tileMap[my - 1][mx] is not None
             ):
-                cm_frame_strobe = f"Tile_X{mx}Y{my + 1}_FrameStrobe_O"
+                cm_frame_strobe = f"Tile_X{mx}Y{my - 1}_FrameStrobe_O"
             else:
                 cm_frame_strobe = f"Tile_X{mx}Y{my}_FrameStrobe"
             writer.addInstantiation(

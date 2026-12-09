@@ -306,18 +306,13 @@ def genNextpnrModel(
     bel_str = []
     belv2_str = []
     belv3_str = []
-    bel_str.append(
-        f"# BEL descriptions: top left corner Tile_X0Y0,"
-        f" bottom right Tile_X{fabric.numberOfColumns}Y{fabric.numberOfRows}"
+    bel_header = (
+        f"# BEL descriptions: bottom left corner Tile_X0Y0, "
+        f"top right Tile_X{fabric.numberOfColumns - 1}Y{fabric.numberOfRows - 1}"
     )
-    belv2_str.append(
-        f"# BEL descriptions: top left corner Tile_X0Y0, "
-        f"bottom right Tile_X{fabric.numberOfColumns}Y{fabric.numberOfRows}"
-    )
-    belv3_str.append(
-        f"# BEL descriptions: top left corner Tile_X0Y0, "
-        f"bottom right Tile_X{fabric.numberOfColumns}Y{fabric.numberOfRows}"
-    )
+    bel_str.append(bel_header)
+    belv2_str.append(bel_header)
+    belv3_str.append(bel_header)
     constrain_str = []
 
     for y, row in enumerate(fabric.tile):

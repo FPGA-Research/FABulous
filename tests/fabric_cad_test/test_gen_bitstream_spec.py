@@ -64,8 +64,8 @@ def _fabric_from_bits(grid: list[list[int | None]]) -> Fabric:
     ("grid", "expected"),
     [
         ([[0, 0], [127, 127], [0, 0]], False),  # config only in interior row
-        ([[127, 0], [127, 127], [0, 0]], True),  # top row has config
-        ([[0, 0], [127, 127], [0, 127]], True),  # bottom row has config
+        ([[127, 0], [127, 127], [0, 0]], True),  # bottom row has config
+        ([[0, 0], [127, 127], [0, 127]], True),  # top row has config
         ([[5, 5], [0, 0], [5, 5]], True),  # both border rows have config
         ([[None, None], [127, 127], [None, None]], False),  # border rows all NULL
         ([[0, None], [127, 127], [None, 42]], True),  # NULL mixed with config
@@ -174,6 +174,7 @@ def test_spec_is_internally_consistent(generated_fabric: Fabric) -> None:
     # the flag must mirror the detector on the actual fabric
     assert arch["IncludeBorderRows"] == border_rows_have_config_bits(fabric)
     assert arch["MultiClkDomains"] == fabric.multiClkDomains
+    assert arch["CoordinateOrigin"] == "bottom_left"
 
     # TileMap covers the whole grid; NULL cells are mapped but carry no specs
     assert set(spec["TileMap"]) == _all_tile_locations(fabric)
@@ -221,7 +222,7 @@ def test_multi_clk_domains_flag_propagates(generated_fabric: Fabric) -> None:
 
 
 def test_config_tile_in_border_row_sets_flag(generated_fabric: Fabric) -> None:
-    """Placing a config-bearing tile in the top row turns the flag on."""
+    """Placing a config-bearing tile in the bottom row turns the flag on."""
     fabric = generated_fabric
     config_tile = next(
         tile
@@ -229,10 +230,10 @@ def test_config_tile_in_border_row_sets_flag(generated_fabric: Fabric) -> None:
         for tile in row
         if tile is not None and tile.globalConfigBits > 0
     )
-    # replace a placed cell in the top border row with the config-bearing tile
-    top_row = fabric.tile[0]
-    target_x = next(x for x, tile in enumerate(top_row) if tile is not None)
-    top_row[target_x] = config_tile
+    # replace a placed cell in the bottom border row with the config-bearing tile
+    bottom_row = fabric.tile[0]
+    target_x = next(x for x, tile in enumerate(bottom_row) if tile is not None)
+    bottom_row[target_x] = config_tile
 
     spec = generate_bitstream_spec(fabric)
 

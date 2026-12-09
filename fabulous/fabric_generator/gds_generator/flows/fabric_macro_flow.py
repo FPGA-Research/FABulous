@@ -92,6 +92,34 @@ configs = (
 )
 
 
+def _index_super_tile_placements(
+    fabric: Fabric,
+) -> tuple[dict[tuple[int, int], str], set[tuple[int, int]]]:
+    """Index every supertile placement in the fabric grid by position.
+
+    Parameters
+    ----------
+    fabric : Fabric
+        The fabric whose grid is scanned.
+
+    Returns
+    -------
+    tuple[dict[tuple[int, int], str], set[tuple[int, int]]]
+        The bottom-left corner of each placement's bounding box mapped to the
+        supertile name, and every grid cell occupied by a placement. The corner
+        need not be occupied, because a supertile with a hole there matches a
+        NULL grid cell, so it is absent from the second element.
+    """
+    placements = list(fabric.iter_super_tile_placements())
+    bases = {(base_fx, base_fy): st.name for base_fx, base_fy, st in placements}
+    covered = {
+        (base_fx + lx, base_fy + ly)
+        for base_fx, base_fy, st in placements
+        for (lx, ly), _ in st
+    }
+    return bases, covered
+
+
 @register_flow
 class FABulousFabricMacroFlow(Classic):
     """Flow for stitching together individual tile macros into a complete fabric.
@@ -201,7 +229,8 @@ class FABulousFabricMacroFlow(Classic):
         """Compute row heights and column widths in a single pass.
 
         Considers both regular tiles and supertiles when computing dimensions.
-        Also builds back-references from non-anchor subtiles to their anchor.
+        A supertile contributes its size to every row and column its bounding
+        box spans, divided evenly across them.
 
         Parameters
         ----------
@@ -226,37 +255,24 @@ class FABulousFabricMacroFlow(Classic):
         row_heights_map: dict[int, Decimal] = {}
         col_widths_map: dict[int, Decimal] = {}
 
-        # Build supertile anchor map for quick lookup and back-references
-        supertile_anchors: dict[str, str] = {}
-        subtile_to_anchor: dict[str, str] = {}
-        for supertile_name, supertile in fabric.super_tile_dic.items():
-            anchor = supertile.tile_at(0, -1)
-            supertile_anchors[anchor.name] = supertile_name
-            # Create back-references from all subtiles to their anchor
-            for tile in supertile.tiles:
-                subtile_to_anchor[tile.name] = anchor.name
+        placement_bases, covered = _index_super_tile_placements(fabric)
 
         # Single pass through the grid; capture the first non-null in each row/col
         for (x, y), tile in fabric:
-            if tile is None:
-                continue
-
-            # Check if this tile is a supertile anchor
-            tile_key = tile.name
-            if tile_key in supertile_anchors:
-                supertile_name = supertile_anchors[tile_key]
+            if (x, y) in placement_bases:
+                supertile_name = placement_bases[(x, y)]
                 supertile = fabric.super_tile_dic[supertile_name]
                 width, height = tile_sizes[supertile_name]
                 num_rows_spanned = len(supertile.tileMap)
-                num_cols_spanned = len(supertile.tileMap[0]) if supertile.tileMap else 1
-            elif tile_key in subtile_to_anchor:
-                # This is a non-anchor subtile, skip it but process only
-                # when we hit the anchor
+                num_cols_spanned = supertile.max_width
+                label = supertile_name
+            elif tile is None or (x, y) in covered:
                 continue
             else:
                 width, height = tile_sizes[tile.name]
                 num_rows_spanned = 1
                 num_cols_spanned = 1
+                label = tile.name
 
             # Record column widths for all columns spanned by this tile/supertile
             for col_offset in range(num_cols_spanned):
@@ -268,14 +284,14 @@ class FABulousFabricMacroFlow(Classic):
                     if col_widths_map[col_idx] != expected_width:
                         raise ValueError(
                             f"Non-uniform tile widths in column {col_idx} "
-                            f"for tile: {tile.name} "
+                            f"for tile: {label} "
                             f" expected {expected_width}, got "
                             f"{col_widths_map[col_idx]}"
                         )
 
             # Record row heights for all rows spanned by this tile/supertile
             for row_offset in range(num_rows_spanned):
-                row_idx = y - row_offset
+                row_idx = y + row_offset
                 if row_idx not in row_heights_map:
                     row_heights_map[row_idx] = height / num_rows_spanned
                 else:
@@ -283,7 +299,7 @@ class FABulousFabricMacroFlow(Classic):
                     if row_heights_map[row_idx] != expected_height:
                         raise ValueError(
                             f"Non-uniform tile heights in row {row_idx} "
-                            f"for tile: {tile.name} "
+                            f"for tile: {label} "
                             f"expected {expected_height}, got "
                             f"{row_heights_map[row_idx]}"
                         )
@@ -609,47 +625,46 @@ class FABulousFabricMacroFlow(Classic):
         tile_spacing_x = round_up_decimal(tile_spacing_x, pitch_x)
         tile_spacing_y = round_up_decimal(tile_spacing_y, pitch_y)
 
-        # Place macros
+        placement_bases, covered = _index_super_tile_placements(self.fabric)
+
+        macro_cells: dict[tuple[int, int], tuple[str, str]] = {}
+        for (base_fx, base_fy), name in placement_bases.items():
+            supertile = self.fabric.super_tile_dic[name]
+            anchor_lx, anchor_ly = supertile.get_anchor_tile_coords()
+            macro_cells[(base_fx, base_fy)] = (
+                name,
+                f"Tile_X{base_fx + anchor_lx}Y{base_fy + anchor_ly}_{name}",
+            )
+
         cur_y = 0
-        for y, row in enumerate(reversed(self.fabric.tile)):
+        for y in range(self.fabric.numberOfRows):
             cur_x = 0
-            flipped_y = self.fabric.numberOfRows - 1 - y
 
-            for x, tile in enumerate(row):
-                tile_name = tile.name if tile is not None else None
-                prefix = f"Tile_X{x}Y{flipped_y}_"
-
-                for supertile_name, supertile in self.fabric.super_tile_dic.items():
-                    subtiles = [tile.name for tile in supertile.tiles]
-
-                    # Get the anchor of the supertile (bottom left)
-                    anchor = supertile.tile_at(0, -1)
-
-                    if tile_name in subtiles:
-                        if tile_name == anchor.name:
-                            tile_name = supertile_name
-
-                            # While the physical anchor is at the bottom left,
-                            # the anchor in FABulous is at the top left
-                            prefix = (
-                                f"Tile_X{x}Y{flipped_y - (len(supertile.tileMap) - 1)}_"
-                            )
-                        else:
-                            tile_name = None
-
-                if tile_name is None:
-                    info(f"Skipping Null tile at X{x}Y{flipped_y}")
+            for x, tile in enumerate(self.fabric.tile[y]):
+                placement: tuple[str, str] | None
+                if (x, y) in macro_cells:
+                    placement = macro_cells[(x, y)]
+                elif (x, y) in covered:
+                    info(f"Tile at X{x}Y{y} is covered by a supertile macro")
+                    placement = None
+                elif tile is None:
+                    info(f"Skipping Null tile at X{x}Y{y}")
+                    placement = None
                 else:
-                    if tile_name not in self.macros:
+                    placement = (tile.name, f"Tile_X{x}Y{y}_{tile.name}")
+
+                if placement is not None:
+                    macro_name, instance_name = placement
+                    if macro_name not in self.macros:
                         raise FlowException(
-                            f"No hardened macro available for tile {tile_name!r}. "
+                            f"No hardened macro available for tile {macro_name!r}. "
                             f"Provide it via FABULOUS_TILE_MACROS or ensure a "
                             f"RUN_*/final directory exists for it under "
                             f"FABULOUS_TILE_LIBRARY. Available macros: "
                             f"{sorted(self.macros)}."
                         )
 
-                    self.macros[tile_name].instances[f"{prefix}{tile_name}"] = Instance(
+                    self.macros[macro_name].instances[instance_name] = Instance(
                         location=(
                             halo_left + cur_x,
                             halo_bottom + cur_y,
@@ -661,7 +676,7 @@ class FABulousFabricMacroFlow(Classic):
                 cur_x += column_widths[x] + tile_spacing_x
 
             # Add row height only (spacing is included in DIE_AREA calculation)
-            cur_y += row_heights[flipped_y] + tile_spacing_y
+            cur_y += row_heights[y] + tile_spacing_y
 
         # Validate that no macros overlap before proceeding
         info("Validating macro placements for overlaps...")

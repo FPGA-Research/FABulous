@@ -377,25 +377,25 @@ class TestSerializeSupertilePorts:
         tile_top = _tile()
         tile_bot = _tile()
         # 1-wide, 2-tall layout — tile_top above tile_bot
-        supertile.tileMap = [[tile_top], [tile_bot]]
+        supertile.tileMap = [[tile_bot], [tile_top]]
 
-        # tile_top (0,0): only EAST has routing ports; NORTH and WEST do not
+        # tile_top (0,1): only EAST has routing ports; NORTH and WEST do not
         east_port_top = mocker.MagicMock()
         east_port_top.side_of_tile = Side.EAST
-        east_port_top.get_port_regex.return_value = r"Tile_X0Y0_E1BEG\[\d+\]"
+        east_port_top.get_port_regex.return_value = r"Tile_X0Y1_E1BEG\[\d+\]"
 
-        # tile_bot (0,1): only EAST has routing ports; SOUTH and WEST do not
+        # tile_bot (0,0): only EAST has routing ports; SOUTH and WEST do not
         east_port_bot = mocker.MagicMock()
         east_port_bot.side_of_tile = Side.EAST
-        east_port_bot.get_port_regex.return_value = r"Tile_X0Y1_E1BEG\[\d+\]"
+        east_port_bot.get_port_regex.return_value = r"Tile_X0Y0_E1BEG\[\d+\]"
 
         # get_ports_around_tile() mirrors the real function:
-        #   tile_top (0,0) perimeter: NORTH, EAST, WEST  (SOUTH is interior)
-        #   tile_bot (0,1) perimeter: EAST, SOUTH, WEST  (NORTH is interior)
+        #   tile_top (0,1) perimeter: NORTH, EAST, WEST  (SOUTH is interior)
+        #   tile_bot (0,0) perimeter: EAST, SOUTH, WEST  (NORTH is interior)
         # Empty lists represent perimeter sides with no routing ports.
         supertile.get_ports_around_tile.return_value = {
-            "0,0": [[], [east_port_top], []],  # NORTH=[], EAST=[port], WEST=[]
-            "0,1": [[east_port_bot], [], []],  # EAST=[port], SOUTH=[], WEST=[]
+            "0,1": [[], [east_port_top], []],  # NORTH=[], EAST=[port], WEST=[]
+            "0,0": [[east_port_bot], [], []],  # EAST=[port], SOUTH=[], WEST=[]
         }
 
         result = _serialize_supertile_ports(supertile)
@@ -403,51 +403,51 @@ class TestSerializeSupertilePorts:
         def pins_for(tile_key: str, side: str) -> list[str]:
             return [p for entry in result[tile_key][side] for p in entry["pins"]]
 
-        # ── tile_top (X0Y0) ──────────────────────────────────────────────────
+        # ── tile_top (X0Y1) ──────────────────────────────────────────────────
         # EAST: routing port present + FrameData_O
-        east_top = pins_for("X0Y0", "EAST")
+        east_top = pins_for("X0Y1", "EAST")
         assert any(r"E1BEG" in p for p in east_top), "routing port missing from EAST"
         assert any("FrameData_O" in p for p in east_top), (
             "FrameData_O missing from EAST"
         )
 
         # NORTH: no routing port, but FrameStrobe_O must still be present
-        north_top = pins_for("X0Y0", "NORTH")
+        north_top = pins_for("X0Y1", "NORTH")
         assert any("FrameStrobe_O" in p for p in north_top), (
             "FrameStrobe_O missing from NORTH of top tile (no routing ports there)"
         )
 
         # WEST: no routing port, but FrameData must still be present
-        west_top = pins_for("X0Y0", "WEST")
+        west_top = pins_for("X0Y1", "WEST")
         assert any("FrameData" in p and "FrameData_O" not in p for p in west_top), (
             "FrameData missing from WEST of top tile (no routing ports there)"
         )
 
-        # ── tile_bot (X0Y1) ──────────────────────────────────────────────────
-        east_bot = pins_for("X0Y1", "EAST")
+        # ── tile_bot (X0Y0) ──────────────────────────────────────────────────
+        east_bot = pins_for("X0Y0", "EAST")
         assert any("FrameData_O" in p for p in east_bot), (
             "FrameData_O missing from EAST"
         )
 
         # SOUTH: no routing port, but FrameStrobe must still be present
-        south_bot = pins_for("X0Y1", "SOUTH")
+        south_bot = pins_for("X0Y0", "SOUTH")
         assert any(
             "FrameStrobe" in p and "FrameStrobe_O" not in p for p in south_bot
         ), "FrameStrobe missing from SOUTH of bottom tile (no routing ports there)"
 
         # WEST: no routing port, but FrameData must still be present
-        west_bot = pins_for("X0Y1", "WEST")
+        west_bot = pins_for("X0Y0", "WEST")
         assert any("FrameData" in p and "FrameData_O" not in p for p in west_bot), (
             "FrameData missing from WEST of bottom tile (no routing ports there)"
         )
 
         # ── interior sides must not carry frame signals ───────────────────────
         # tile_top SOUTH and tile_bot NORTH are shared interior sides
-        south_top = pins_for("X0Y0", "SOUTH")
+        south_top = pins_for("X0Y1", "SOUTH")
         assert not any("Frame" in p for p in south_top), (
             "interior SOUTH of top tile must not have frame signals"
         )
-        north_bot = pins_for("X0Y1", "NORTH")
+        north_bot = pins_for("X0Y0", "NORTH")
         assert not any("Frame" in p for p in north_bot), (
             "interior NORTH of bottom tile must not have frame signals"
         )
@@ -887,7 +887,7 @@ def test_abutting_edges_match_regardless_of_csv_row_order(
         )
 
     term, body = tile("N_term", term_rows), tile("Body", rows)
-    fabric = make_fabric_from_grid([[term], [body]])
+    fabric = make_fabric_from_grid([[body], [term]])
 
     def edge(t: Tile, side: Side) -> list[str]:
         generate_IO_pin_order_config(t, tmp_path / f"{t.name}.yaml", fabric=fabric)

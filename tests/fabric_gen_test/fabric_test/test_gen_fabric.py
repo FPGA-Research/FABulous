@@ -82,7 +82,7 @@ def _supertile(tmp_path: Path) -> SuperTile:
         name="DSP",
         tileDir=tmp_path,
         tiles=[top, bot],
-        tileMap=[[top], [bot]],
+        tileMap=[[bot], [top]],
         bels=[bel],
         switch_matrix=SwitchMatrix.from_file(mat, "DSP"),
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
@@ -107,9 +107,9 @@ def test_supertile_configmem_preloaded_from_master_bitstream(
     inst = re.search(r"DSP_ConfigMem.*?Inst_DSP_ConfigMem", rtl, re.DOTALL)
     assert inst is not None, "supertile ConfigMem not instantiated"
     block = inst.group(0)
-    # Master tile is DSP_bot at local (0, 1) -> Tile_X0Y1.
+    # Master tile is DSP_bot at local (0, 0) -> Tile_X0Y0.
     assert "`ifdef EMULATION" in block
-    assert ".Emulate_Bitstream(Tile_X0Y1_Emulate_Bitstream)" in block
+    assert ".Emulate_Bitstream(Tile_X0Y0_Emulate_Bitstream)" in block
 
 
 def _stub_entity(path: Path, name: str) -> None:
@@ -153,7 +153,7 @@ def _vhdl_supertile(tmp_path: Path) -> SuperTile:
         name="DSP",
         tileDir=tmp_path,
         tiles=[top, bot],
-        tileMap=[[top], [bot]],
+        tileMap=[[bot], [top]],
         bels=[bel],
         switch_matrix=SwitchMatrix.from_file(mat, "DSP"),
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
@@ -206,12 +206,12 @@ def test_vhdl_chain_tile_declares_no_config_mem_component(
     assert "component T_ConfigMem" not in writer.outFileName.read_text()
 
 
-def test_iter_supertile_anchors_yields_top_left_anchor(tmp_path: Path) -> None:
-    """Each supertile placement yields one anchor at its top-left child tile.
+def test_iter_supertile_anchors_yields_bottom_left_anchor(tmp_path: Path) -> None:
+    """Each supertile placement yields one anchor at its bottom-left child tile.
 
     `generateFabric` names a supertile's top-level EXTERNAL ports at this
     anchor (matching the wrapper instance `Tile_X{x}Y{y}_DSP`), so the helper
-    must return the top-left child (DSP_top), not the master (DSP_bot below it).
+    must return the bottom-left child (DSP_bot), not DSP_top above it.
     """
     supertile = _supertile(tmp_path)
     top, bot = supertile.tiles
@@ -219,7 +219,7 @@ def test_iter_supertile_anchors_yields_top_left_anchor(tmp_path: Path) -> None:
     bot.partOfSuperTile = True
     fabric = Fabric(
         fabric_dir=tmp_path,
-        tile=[[top], [bot]],
+        tile=[[bot], [top]],
         numberOfRows=2,
         numberOfColumns=1,
         super_tile_dic={"DSP": supertile},
@@ -227,7 +227,7 @@ def test_iter_supertile_anchors_yields_top_left_anchor(tmp_path: Path) -> None:
 
     anchors = list(iter_super_tile_anchors(fabric))
 
-    # One placement; anchor is the top-left child at (0, 0), i.e. DSP_top.
+    # One placement; anchor is the bottom-left child at (0, 0), i.e. DSP_bot.
     assert anchors == [(0, 0, supertile)]
 
 
@@ -332,6 +332,31 @@ def test_flipflop_chain_links_consecutive_tiles(
 
     # CONF_CLK is fanned out to every tile.
     assert rtl.count(".CONF_CLK(CONF_CLK)") == 3
+
+
+@pytest.mark.parametrize(("y", "frame_row"), [(0, 2), (1, 1), (2, 0)])
+def test_frame_data_rows_slice_north_first(
+    y: int,
+    frame_row: int,
+    mk_tile: Callable[[str], Tile],
+    code_generator_factory: Callable[[str, str], CodeGenerator],
+) -> None:
+    """The north row takes FrameData slice 0, the order `bit_gen` writes rows in."""
+    tile = mk_tile("T")
+    fabric = Fabric(
+        fabric_dir=tile.tileDir,
+        tile=[[tile] * 2 for _ in range(3)],
+        numberOfRows=3,
+        numberOfColumns=2,
+    )
+    writer = code_generator_factory(".v", "eFPGA")
+    generateFabric(writer, fabric)
+    rtl = writer.outFileName.read_text()
+
+    assert (
+        f"assign Row_Y{y}_FrameData = FrameData"
+        f"[FrameBitsPerRow*({frame_row}+1)-1:FrameBitsPerRow*{frame_row}];"
+    ) in rtl
 
 
 @pytest.mark.parametrize("side", sorted(USER_CLK_PREDECESSOR))
@@ -454,17 +479,17 @@ def test_neighbour_inputs_wired_by_channel_regardless_of_csv_row_order(
 ) -> None:
     """Each input is driven by the neighbour output of the same channel."""
     fabric = make_fabric_from_grid(
-        [[_tile_from_rows("N_term", _TERM_ROWS)], [_tile_from_rows("Body", rows)]]
+        [[_tile_from_rows("Body", rows)], [_tile_from_rows("N_term", _TERM_ROWS)]]
     )
     writer = code_generator_factory(".v", "eFPGA")
     generateFabric(writer, fabric)
     rtl = writer.outFileName.read_text()
 
-    term = rtl[rtl.index("Tile_X0Y0_N_term") : rtl.index("Tile_X0Y1_Body (")]
-    assert ".N1END(Tile_X0Y1_N1BEG)" in term
-    assert ".Ci(Tile_X0Y1_Co)" in term
-    body = rtl[rtl.index("Tile_X0Y1_Body (") :]
-    assert ".S1END(Tile_X0Y0_S1BEG)" in body
+    body = rtl[rtl.index("Tile_X0Y0_Body (") : rtl.index("Tile_X0Y1_N_term (")]
+    assert ".S1END(Tile_X0Y1_S1BEG)" in body
+    term = rtl[rtl.index("Tile_X0Y1_N_term (") :]
+    assert ".N1END(Tile_X0Y0_N1BEG)" in term
+    assert ".Ci(Tile_X0Y0_Co)" in term
 
 
 def test_neighbour_input_without_matching_output_raises(
@@ -473,7 +498,7 @@ def test_neighbour_input_without_matching_output_raises(
     """An input whose channel the neighbour does not drive is an error."""
     body_rows = ["NORTH,N1BEG,0,-1,N1END,4", "SOUTH,S1BEG,0,1,S1END,4"]
     fabric = make_fabric_from_grid(
-        [[_tile_from_rows("N_term", _TERM_ROWS)], [_tile_from_rows("Body", body_rows)]]
+        [[_tile_from_rows("Body", body_rows)], [_tile_from_rows("N_term", _TERM_ROWS)]]
     )
     writer = code_generator_factory(".v", "eFPGA")
 

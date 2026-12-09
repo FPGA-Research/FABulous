@@ -29,24 +29,21 @@ class TestSuperTileLayout:
     """Geometric properties — independent of the constituent tiles' ports."""
 
     def test_iter_yields_only_non_none_tiles_with_xy(self) -> None:
-        # Layout:
-        #   row0: T00, None
-        #   row1: None, T11
-        # __iter__ uses (row_index, col_index) as (x, y) per the implementation.
         t00 = make_empty_tile("T00")
-        t11 = make_empty_tile("T11")
+        t10 = make_empty_tile("T10")
+        t01 = make_empty_tile("T01")
         st = SuperTile(
             name="ST",
             tileDir=Path(),
-            tiles=[t00, t11],
-            tileMap=[[t00, None], [None, t11]],
+            tiles=[t00, t10, t01],
+            tileMap=[[t00, t10], [t01, None]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
-        assert list(st) == [((0, 0), t00), ((1, 1), t11)]
+        assert list(st) == [((0, 0), t00), ((1, 0), t10), ((0, 1), t01)]
 
     def test_max_width_uses_widest_row(self) -> None:
         t = make_empty_tile("T")
-        # Ragged layout: top row is wider.
+        # Ragged layout: bottom row is wider.
         st = SuperTile(
             name="ST",
             tileDir=Path(),

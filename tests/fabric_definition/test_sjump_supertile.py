@@ -116,19 +116,19 @@ class TestSuperTileHelpers:
             "name": "DSP",
             "tileDir": Path(),
             "tiles": [top, bot],
-            "tileMap": [[top], [bot]],
+            "tileMap": [[bot], [top]],
             "config_mem": empty_config_mem(Path("ConfigMem.csv")),
         }
         defaults.update(overrides)
         return SuperTile(**defaults)
 
-    def test_master_defaults_to_last_non_none_tile(self) -> None:
-        # tileMap [[DSP_top], [DSP_bot]] -> master is DSP_bot at local (0, 1).
-        assert self._supertile().get_master_tile_coords() == (0, 1)
+    def test_master_defaults_to_the_southern_tile(self) -> None:
+        # tileMap [[DSP_bot], [DSP_top]] -> master is DSP_bot at local (0, 0).
+        assert self._supertile().get_master_tile_coords() == (0, 0)
 
     def test_master_explicit_override(self) -> None:
-        st = self._supertile(master_tile_coords=(0, 0))
-        assert st.get_master_tile_coords() == (0, 0)
+        st = self._supertile(master_tile_coords=(0, 1))
+        assert st.get_master_tile_coords() == (0, 1)
 
     @pytest.mark.parametrize(
         ("holes", "expected"),
@@ -166,18 +166,18 @@ class TestSuperTileHelpers:
             name="DSP",
             tileDir=Path(),
             tiles=[top, bot],
-            tileMap=[[top], [bot]],
+            tileMap=[[bot], [top]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         coords = [(x, y, p.name) for x, y, p in st.get_all_sjump_ports()]
         # Only OUTPUT SJUMP ports, with their (local_x, local_y).
-        assert coords == [(0, 0, "top2bot"), (0, 1, "A")]
+        assert coords == [(0, 0, "A"), (0, 1, "top2bot")]
 
 
 class TestFabricSJumpWirePass:
     """`Fabric.__post_init__` adds SJUMP wires in both directions.
 
-    Layout: DSP_top (row 0) over DSP_bot (row 1), single column. DSP_bot is the
+    Layout: DSP_top (row 1) over DSP_bot (row 0), single column. DSP_bot is the
     master tile. Forward wires carry child OUTPUT ports up to the supertile SM;
     reverse wires carry the SM outputs back down to child INPUT ports.
     """
@@ -196,36 +196,36 @@ class TestFabricSJumpWirePass:
             name="DSP",
             tileDir=Path(),
             tiles=[top, bot],
-            tileMap=[[top], [bot]],
+            tileMap=[[bot], [top]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         for t in supertile.tiles:
             t.partOfSuperTile = True
         return make_fabric(
-            tile=[[top], [bot]],
+            tile=[[bot], [top]],
             super_tile_dic={"DSP": supertile},
         )
 
     def test_forward_wires_child_output_to_master(self, fabric: Fabric) -> None:
-        top = fabric.tile[0][0]
-        bot = fabric.tile[1][0]
+        top = fabric.tile[1][0]
+        bot = fabric.tile[0][0]
         assert top is not None
         assert bot is not None
-        # DSP_top OUTPUT port jumps down to the master one row below (offset y=1).
-        assert ("top2bot0", "DSP_top_top2bot0", 0, 1) in _sjump_wires(top)
-        assert ("top2bot1", "DSP_top_top2bot1", 0, 1) in _sjump_wires(top)
+        # DSP_top OUTPUT port jumps down to the master one row below (offset y=-1).
+        assert ("top2bot0", "DSP_top_top2bot0", 0, -1) in _sjump_wires(top)
+        assert ("top2bot1", "DSP_top_top2bot1", 0, -1) in _sjump_wires(top)
         # The master's own OUTPUT port is a zero-offset self-jump.
         assert ("A0", "DSP_bot_A0", 0, 0) in _sjump_wires(bot)
 
     def test_reverse_wires_master_to_child_input(self, fabric: Fabric) -> None:
-        bot = fabric.tile[1][0]
+        bot = fabric.tile[0][0]
         assert bot is not None
         master_wires = _sjump_wires(bot)
         # Master drives its own INPUT port back (zero offset)...
         assert ("DSP_bot_Q0", "Q0", 0, 0) in master_wires
-        # ...and the child tile's INPUT port one row up (offset y=-1).
-        assert ("DSP_top_bot2top0", "bot2top0", 0, -1) in master_wires
-        assert ("DSP_top_bot2top1", "bot2top1", 0, -1) in master_wires
+        # ...and the child tile's INPUT port one row up (offset y=1).
+        assert ("DSP_top_bot2top0", "bot2top0", 0, 1) in master_wires
+        assert ("DSP_top_bot2top1", "bot2top1", 0, 1) in master_wires
 
     def test_no_duplicate_sjump_wires(self, fabric: Fabric) -> None:
         for row in fabric.tile:
@@ -304,27 +304,27 @@ class TestGenNpnrModelSupertile:
             name="DSP",
             tileDir=tmp_path,
             tiles=[top, bot],
-            tileMap=[[top], [bot]],
+            tileMap=[[bot], [top]],
             switch_matrix=SwitchMatrix.from_file(st_mat, "DSP"),
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         for t in supertile.tiles:
             t.partOfSuperTile = True
-        return make_fabric(tile=[[top], [bot]], super_tile_dic={"DSP": supertile})
+        return make_fabric(tile=[[bot], [top]], super_tile_dic={"DSP": supertile})
 
     def test_forward_pip_has_bel_input_as_destination(self, fabric: Fabric) -> None:
         pip_str, *_ = genNextpnrModel(fabric)
         pips = set(pip_str.splitlines())
         # source DSP_bot_A0 -> destination SUPER_A0 (BEL input is the sink).
-        assert "X0Y1,DSP_bot_A0,X0Y1,SUPER_A0,8,DSP_bot_A0.SUPER_A0" in pips
+        assert "X0Y0,DSP_bot_A0,X0Y0,SUPER_A0,8,DSP_bot_A0.SUPER_A0" in pips
         # The reversed form must NOT be present.
-        assert "X0Y1,SUPER_A0,X0Y1,DSP_bot_A0,8,SUPER_A0.DSP_bot_A0" not in pips
+        assert "X0Y0,SUPER_A0,X0Y0,DSP_bot_A0,8,SUPER_A0.DSP_bot_A0" not in pips
 
     def test_reverse_pip_has_bel_output_as_source(self, fabric: Fabric) -> None:
         pip_str, *_ = genNextpnrModel(fabric)
         pips = set(pip_str.splitlines())
         # BEL output SUPER_Q0 -> reverse wire DSP_bot_Q0.
-        assert "X0Y1,SUPER_Q0,X0Y1,DSP_bot_Q0,8,SUPER_Q0.DSP_bot_Q0" in pips
+        assert "X0Y0,SUPER_Q0,X0Y0,DSP_bot_Q0,8,SUPER_Q0.DSP_bot_Q0" in pips
 
     def test_supertile_bel_emitted_in_belv2_and_belv3(
         self, make_fabric: Callable[..., Fabric], tmp_path: Path
@@ -334,7 +334,7 @@ class TestGenNpnrModelSupertile:
         `genNextpnrModel`'s supertile loop only ever emitted `belStr`/`belv2Str`
         blocks; `belv3Str` silently skipped every supertile BEL. Covers a
         supertile BEL of a type nextpnr times (FABULOUS_LC) at the master
-        tile's fabric coordinates (X0Y1, per the module fixture above).
+        tile's fabric coordinates (X0Y0, per the module fixture above).
         """
         bel = make_muladd_bel(
             [("LA_I0", IO.INPUT), ("LA_I1", IO.INPUT), ("LA_O", IO.OUTPUT)],
@@ -352,19 +352,19 @@ class TestGenNpnrModelSupertile:
             name="DSP",
             tileDir=tmp_path,
             tiles=[top, bot],
-            tileMap=[[top], [bot]],
+            tileMap=[[bot], [top]],
             bels=[bel],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         for t in supertile.tiles:
             t.partOfSuperTile = True
-        fabric = make_fabric(tile=[[top], [bot]], super_tile_dic={"DSP": supertile})
+        fabric = make_fabric(tile=[[bot], [top]], super_tile_dic={"DSP": supertile})
 
         _, belv1, belv2, belv3, _ = genNextpnrModel(fabric)
 
-        assert "X0Y1,X0,Y1,A,FABULOUS_LC" in belv1
-        assert "BelBegin,X0Y1,A,FABULOUS_LC,LA_" in belv2
-        assert "BelBegin,X0Y1,A,FABULOUS_LC,LA_" in belv3
+        assert "X0Y0,X0,Y0,A,FABULOUS_LC" in belv1
+        assert "BelBegin,X0Y0,A,FABULOUS_LC,LA_" in belv2
+        assert "BelBegin,X0Y0,A,FABULOUS_LC,LA_" in belv3
         assert "Delay,I0,O,3.0,FF=0" in belv3
         assert "Delay," not in belv2
 
@@ -417,14 +417,14 @@ class TestGenBitstreamSpecSupertileMux:
             # tileDir.parent (here tmp_path, where the ConfigMem CSV is written).
             tileDir=tmp_path / "DSP.csv",
             tiles=[top, bot],
-            tileMap=[[top], [bot]],
+            tileMap=[[bot], [top]],
             switch_matrix=SwitchMatrix.from_file(st_mat, "DSP"),
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         for t in supertile.tiles:
             t.partOfSuperTile = True
         fabric = make_fabric(
-            tile=[[top], [bot]],
+            tile=[[bot], [top]],
             super_tile_dic={"DSP": supertile},
             tileDic={t.name: t for t in (top, bot)},
         )
@@ -437,8 +437,8 @@ class TestGenBitstreamSpecSupertileMux:
         return generate_bitstream_spec(fabric)
 
     def test_mux_select_bits_mapped_at_master_tile(self, spec: dict) -> None:
-        # The master tile is DSP_bot at X0Y1.
-        master_specs = spec["TileSpecs"]["X0Y1"]
+        # The master tile is DSP_bot at X0Y0.
+        master_specs = spec["TileSpecs"]["X0Y0"]
         # All four mux inputs become PIPs into the BEL input.
         for src in ("s0", "s1", "s2", "s3"):
             assert f"{src}.SUPER_A0" in master_specs
