@@ -177,7 +177,7 @@ It is planned to remove these limitations in future versions of FABulous.
 
   - `UserCLKDirection`, `[S2N|N2S|W2E|E2W]` (default `S2N`)
 
-    Direction in which `UserCLK` is chained through the fabric. Every tile has a `UserCLK` input and a buffered `UserCLKo` output; each tile takes its clock from the `UserCLKo` of its neighbour on the entry side (`S2N`: the tile below, `W2E`: the tile to the left, and so on) and tiles with no such neighbour take the fabric-level `UserCLK` directly. The GDS pin placement follows the same sides.
+    Direction in which `UserCLK` is chained through the fabric. Every tile has a `UserCLK` input and a buffered `UserCLKo` output; each tile takes its clock from the `UserCLKo` of its neighbour on the entry side (`S2N`: the tile to its south, `W2E`: the tile to its west, and so on) and tiles with no such neighbour take the fabric-level `UserCLK` directly. The GDS pin placement follows the same sides.
 
     :::{warning}
     Changing the clock direction changes the clock tree topology in the fabric
@@ -234,17 +234,21 @@ FabricEnd
 - The fabric layout is encapsulated between the keywords `FabricBegin` and `FabricEnd`.
 
   The specified tiles are references to tile descriptors (see {ref}`tiles`).
-  The tiles form a coordinate system with the origin in the top-left:
+  Rows are written north first. The origin is the bottom-left tile and `y`
+  counts upwards, so the last row written is `y = 0`:
 
   ```{eval-rst}
   +-------+-------+-------+------+
-  | X0Y0  | X1Y0  | X2Y0  | ...  |
+  | X0Y2  | X1Y2  | X2Y2  | ...  |
   +-------+-------+-------+------+
   | X0Y1  | X1Y1  | X2Y1  | ...  |
   +-------+-------+-------+------+
-  | ...   | ...   | ...   | ...  |
+  | X0Y0  | X1Y0  | X2Y0  | ...  |
   +-------+-------+-------+------+
   ```
+
+  FABulous before 2.4 put `X0Y0` at the top-left tile. To move an existing
+  project to the bottom-left origin, see {ref}`coordinate-origin-upgrade`.
 
   `NULL` tiles are used for padding and no code will be generated for these. `NULL` tiles can be used to build non-rectangular shaped fabrics.
 
@@ -432,7 +436,7 @@ specifying:
   Therefore, in each wire specification, either `X-offset` is `0` or `Y-offset` is `X-offset` or both are `0` (in the case of a JUMP wire).
 
   :::{note}
-  The `direction` field and the sign of the `X-offset` and `Y-offset` values are redundant. FABulous uses internally the absolute `X-offset` and `Y-offset` values and only the `direction` field for specifying the direction of a wire. However, FABulous will throw a warning if there is a mismatch with the sign.
+  The `direction` field and the sign of the `X-offset` and `Y-offset` values are redundant. FABulous takes only the reach from the offsets and derives the sign from the `direction` field, so a mismatched sign is normalised rather than reported. A tile file that gives a `NORTH` wire a negative `Y-offset`, as the template `LUT4AB.csv` does, therefore reads correctly. A non-zero offset on the axis orthogonal to the direction is a diagonal wire and is rejected.
   :::
 
 - `wires`, `unsigned_int`
@@ -1204,7 +1208,7 @@ EndSuperTILE
 
 Supertiles will be instantiated in the fabric (VHDL or Verilog) file, and supertiles themselves instantiate basic tiles (e.g., the ones shown in the figure). Therefore, supertiles define wires and switch matrices through their instantiated basic tiles.
 
-Supertiles have an **anchor tile**, which is used to specify their position in the fabric. The anchor tile is determined by a row-by-row scan over the basic tiles, and it will be the first non-NULL tile found. All other basic tiles will be placed relatively to the anchor tile. The anchor tiles in the figure above have been marked using a bold font. So far, anchor tiles are only used internally in FABulous, but it is planned to allow placing supertiles through their anchor tiles in the fabric layout, rather than through their basic tiles.
+Supertiles have an **anchor tile**, which is used to specify their position in the fabric. The anchor tile is the first non-NULL tile in a row-by-row scan that starts at the south row and runs from west to east. All other basic tiles will be placed relatively to the anchor tile. In the examples above, the anchor tiles are `myZ_12`, `my_bot`, and `myU_02`. So far, anchor tiles are only used internally in FABulous, but it is planned to allow placing supertiles through their anchor tiles in the fabric layout, rather than through their basic tiles.
 
 If a basic tile has a **border to the outside world** (i.e. the surrounding fabric), the interface to that border is exported to the supertile interface (i.e. the Entity in VHDL). Those borders are marked blue in the figure above. Internal edges are connected inside the supertile wrapper according to the entire tile specification.
 
@@ -1367,15 +1371,16 @@ EndTILE
 A supertile has two independent reference tiles, and they are easy to confuse:
 
 - The **anchor tile** ({ref}`above <supertiles>`) is the first non-NULL tile in a
-  row-by-row scan (the top-left tile). It fixes where the supertile is _placed_ in the
-  fabric and is purely structural.
+  row-by-row scan that starts at the south row. It fixes where the supertile is
+  _placed_ in the fabric and is purely structural.
 - The **master tile** is where a supertile BEL and its configuration bits _live_. By
-  default it is the **last** non-NULL tile in row-major order; an explicit `MASTER` token
-  in the supertile CSV overrides this.
+  default it is the **easternmost tile of the southernmost occupied row**; an explicit
+  `MASTER` token in the supertile CSV overrides this.
 
-These are usually **different** tiles. In the DSP example the anchor is `DSP_top` (top)
-while the master is `DSP_bot` (bottom), so the BEL, its ConfigMem, and the supertile
-switch matrix all live in `DSP_bot` even though the wrapper is placed at `DSP_top`.
+In the DSP example both the anchor and the master are `DSP_bot`, so the BEL, its
+ConfigMem, and the supertile switch matrix all live there. In a supertile whose
+southernmost row holds more than one tile, the default master is east of the
+anchor.
 ```
 
 A BEL declared on the supertile (such as the `MULADD` block above) lives in the supertile's **master tile**,
