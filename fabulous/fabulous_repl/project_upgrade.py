@@ -1,24 +1,40 @@
-"""Upgrade a project created before the Yosys `synth_fabulous` rework.
+"""Upgrade a project created by an older FABulous.
 
 Yosys 0.67 stopped shipping the FABulous primitives and technology maps, which a
-project now carries in `yosys/`. The upgrade copies that library into the project
-and rewrites the synthesis invocation of `Test/Taskfile.yml` and `Test/Makefile`
-into the form the current templates ship.
+project now carries in `yosys/`. `upgrade_to_yosys_library` copies that library
+into the project and rewrites the synthesis invocation of `Test/Taskfile.yml` and
+`Test/Makefile` into the form the current templates ship.
+
+`upgrade_to_bottom_left_origin` renames the `BEL` placement constraints of the
+user designs from the top-left tile coordinates of older FABulous to the
+bottom-left ones.
 
 TODO(3.0): remove, together with the rest of the support for Yosys <= 0.66 and
 for projects created before the `yosys/` library folder existed.
 """
 
 import filecmp
+import json
 import shutil
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import NamedTuple
 
+from dotenv import dotenv_values
 from loguru import logger
+from packaging.version import Version
 
 from fabulous.custom_exception import ProjectUpgradeError
+from fabulous.fabric_cad.gen_npnr_model import genNextpnrModel
 from fabulous.fabric_definition.define import HDLType
+from fabulous.fabric_definition.fabric import Fabric
+from fabulous.fabric_definition.yosys_obj import YosysModule
 from fabulous.fabric_files import PACKAGED_YOSYS_LIB, TEMPLATE_DIR
+from fabulous.fabric_generator.parser.parse_csv import parseFabricCSV
 from fabulous.fabulous_settings import get_context
+from fabulous.tools.yosys import YosysTool
+
+BOTTOM_LEFT_ORIGIN_VERSION = Version("2.4.0")
 
 # The run-yosys variable every Taskfile since FABulous 2.0.0 declares; the
 # library probe goes right after it.
@@ -307,3 +323,236 @@ def upgrade_to_yosys_library(project_dir: Path) -> None:
             f"Added the Yosys library to the synthesis invocation of {path}; "
             f"the original is kept as {backup}"
         )
+
+
+class _BelCell(NamedTuple):
+    """A cell with a `BEL` attribute and where Yosys says its instance starts."""
+
+    module: str
+    name: str
+    bel: str
+    line: int
+    column: int
+
+
+def _bel_renames(fabric: Fabric) -> dict[str, str]:
+    """Map each top-left BEL name of `fabric` to its bottom-left name.
+
+    A supertile BEL is named after its master tile, the easternmost tile of the
+    southernmost row under either origin, so every BEL keeps its tile and letter
+    and only the row index is mirrored.
+
+    Parameters
+    ----------
+    fabric : Fabric
+        The project fabric.
+
+    Returns
+    -------
+    dict[str, str]
+        New `X{x}Y{y}.{letter}` name of each BEL keyed by its old name.
+    """
+    _, bels, _, _, _ = genNextpnrModel(fabric)
+    renames: dict[str, str] = {}
+    for line in bels.splitlines():
+        if line.startswith("#"):
+            continue
+        site, x_field, y_field, letter = line.split(",")[:4]
+        old_y = fabric.numberOfRows - 1 - int(y_field.removeprefix("Y"))
+        renames[f"{x_field}Y{old_y}.{letter}"] = f"{site}.{letter}"
+    return renames
+
+
+def _bel_cells(source: Path, *, include_dir: Path) -> list[_BelCell]:
+    """List the cells of `source` that carry a `BEL` attribute, read by Yosys.
+
+    Parameters
+    ----------
+    source : Path
+        Verilog or SystemVerilog file.
+    include_dir : Path
+        Directory searched for `include` files.
+
+    Returns
+    -------
+    list[_BelCell]
+        The constrained cells.
+
+    Raises
+    ------
+    ProjectUpgradeError
+        If Yosys cannot read `source`, or a constrained cell is written in an
+        included file.
+    """
+    sv_flag = " -sv" if source.suffix == ".sv" else ""
+    with TemporaryDirectory() as scratch:
+        netlist = Path(scratch) / "netlist.json"
+        try:
+            YosysTool.run(
+                [
+                    "-q",
+                    "-p",
+                    f'read_verilog{sv_flag} -I "{include_dir}" "{source}"; '
+                    f'write_json "{netlist}"',
+                ]
+            )
+        except RuntimeError as e:
+            raise ProjectUpgradeError(f"Yosys cannot read {source}: {e}") from e
+        modules = json.loads(netlist.read_text())["modules"]
+    cells: list[_BelCell] = []
+    for module_name, module_json in modules.items():
+        for cell_name, cell in YosysModule.from_json(module_json).cells.items():
+            if "BEL" not in cell.attributes:
+                continue
+            src_file, _, span = str(cell.attributes["src"]).rpartition(":")
+            if Path(src_file) != source:
+                raise ProjectUpgradeError(
+                    f"{source}: cell {cell_name} is written in {src_file}; move its "
+                    "BEL attribute into the design file to migrate it"
+                )
+            start = span.partition("-")[0]
+            line, _, column = start.partition(".")
+            cells.append(
+                _BelCell(
+                    module=module_name,
+                    name=cell_name,
+                    bel=str(cell.attributes["BEL"]),
+                    line=int(line),
+                    column=int(column),
+                )
+            )
+    return cells
+
+
+def _renamed_bel_text(
+    text: str, *, cells: list[_BelCell], renames: dict[str, str], source: Path
+) -> str:
+    """Return `text` with the `BEL` value of each of `cells` renamed.
+
+    Each value is the nearest quoted occurrence before the cell's instance.
+
+    Parameters
+    ----------
+    text : str
+        Content of `source`.
+    cells : list[_BelCell]
+        The constrained cells of `source`.
+    renames : dict[str, str]
+        New BEL name keyed by old BEL name.
+    source : Path
+        File the text comes from, named in errors.
+
+    Returns
+    -------
+    str
+        The rewritten text.
+
+    Raises
+    ------
+    ProjectUpgradeError
+        If an attribute value cannot be found before its instance.
+    """
+    line_starts = [0]
+    line_starts.extend(i + 1 for i, char in enumerate(text) if char == "\n")
+    edits: dict[int, tuple[str, str]] = {}
+    for cell in cells:
+        old_value = f'"{cell.bel}"'
+        instance_start = line_starts[cell.line - 1] + cell.column - 1
+        offset = text.rfind(old_value, 0, instance_start)
+        if offset < 0:
+            raise ProjectUpgradeError(
+                f"{source}:{cell.line}: no {old_value} before instance {cell.name}"
+            )
+        edits[offset] = (old_value, f'"{renames[cell.bel]}"')
+    for offset in sorted(edits, reverse=True):
+        old_value, new_value = edits[offset]
+        text = text[:offset] + new_value + text[offset + len(old_value) :]
+    return text
+
+
+def upgrade_to_bottom_left_origin(project_dir: Path) -> None:
+    """Move the user designs of a project to the bottom-left tile coordinates.
+
+    Renames every `BEL="X{x}Y{y}.{letter}"` cell attribute in the Verilog and
+    SystemVerilog files under `user_design/` of a project created before
+    `BOTTOM_LEFT_ORIGIN_VERSION`, keeping each original as `<file>.bak`. Every
+    file is re-read by Yosys and checked before the first write.
+
+    Parameters
+    ----------
+    project_dir : Path
+        Root of the FABulous project.
+
+    Raises
+    ------
+    ProjectUpgradeError
+        If the project sets no `FAB_PROJ_VERSION`, has no `user_design/`, Yosys cannot
+        read a design, a `BEL` names no BEL of the fabric, a rewrite does not
+        read back as expected, or a `.bak` file to be written already exists.
+    """
+    env_file = project_dir / ".FABulous" / ".env"
+    project_version = dotenv_values(env_file).get("FAB_PROJ_VERSION")
+    if project_version is None:
+        raise ProjectUpgradeError(f"{env_file} sets no FAB_PROJ_VERSION")
+    if Version(project_version).release >= BOTTOM_LEFT_ORIGIN_VERSION.release:
+        logger.info(f"{project_dir} already uses the bottom-left origin")
+        return
+    user_design = project_dir / "user_design"
+    if not user_design.is_dir():
+        raise ProjectUpgradeError(f"{user_design} not found")
+
+    fabric_csv = project_dir / "fabric.csv"
+    renames = _bel_renames(parseFabricCSV(fabric_csv))
+
+    rewrites: dict[Path, str] = {}
+    sources = sorted([*user_design.rglob("*.v"), *user_design.rglob("*.sv")])
+    for source in sources:
+        with source.open(newline="") as design:
+            text = design.read()
+        if "BEL" not in text and "`include" not in text:
+            continue
+        cells = _bel_cells(source, include_dir=source.parent)
+        if not cells:
+            continue
+        unknown = sorted({cell.bel for cell in cells} - renames.keys())
+        if unknown:
+            raise ProjectUpgradeError(
+                f"{source}: {unknown} name no BEL of the fabric in {fabric_csv}"
+            )
+        rewritten = _renamed_bel_text(text, cells=cells, renames=renames, source=source)
+        with TemporaryDirectory() as scratch:
+            candidate = Path(scratch) / source.name
+            with candidate.open("w", newline="") as design:
+                design.write(rewritten)
+            read_back = {
+                (cell.module, cell.name): cell.bel
+                for cell in _bel_cells(candidate, include_dir=source.parent)
+            }
+        expected = {(cell.module, cell.name): renames[cell.bel] for cell in cells}
+        if read_back != expected:
+            raise ProjectUpgradeError(
+                f"{source}: the rewritten BEL attributes read back as {read_back}, "
+                f"expected {expected}"
+            )
+        rewrites[source] = rewritten
+
+    for path in rewrites:
+        backup = path.with_name(f"{path.name}.bak")
+        if backup.exists():
+            raise ProjectUpgradeError(
+                f"{backup} already exists; move it away before upgrading {path}"
+            )
+
+    for path, text in rewrites.items():
+        backup = path.with_name(f"{path.name}.bak")
+        shutil.copy2(path, backup)
+        with path.open("w", newline="") as design:
+            design.write(text)
+        logger.info(
+            f"Moved the BEL constraints of {path} to the bottom-left origin; the "
+            f"original is kept as {backup}"
+        )
+    logger.warning(
+        f"Regenerate the fabric of {project_dir} before compiling a design: its "
+        "nextpnr model and bitstream spec still use the top-left origin."
+    )

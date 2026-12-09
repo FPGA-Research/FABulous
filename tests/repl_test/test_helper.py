@@ -83,13 +83,13 @@ def test_update_project_version_success(
 ) -> None:
     """Test successful project version update."""
     env_file = project / ".FABulous" / ".env"
-    set_key(env_file, "FAB_PROJ_VERSION", "1.2.3")
+    set_key(env_file, "FAB_PROJ_VERSION", "2.4.0")
 
     # Patch version() to return compatible version
-    monkeypatch.setattr("fabulous.fabulous_repl.helper.version", lambda _: "1.2.4")
+    monkeypatch.setattr("fabulous.fabulous_repl.helper.version", lambda _: "2.4.1")
 
     assert update_project_version(project) is True
-    assert "FAB_PROJ_VERSION='1.2.4'" in env_file.read_text()
+    assert "FAB_PROJ_VERSION='2.4.1'" in env_file.read_text()
 
 
 @pytest.mark.parametrize(
