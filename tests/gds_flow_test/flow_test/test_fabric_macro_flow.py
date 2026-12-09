@@ -11,6 +11,7 @@ Tests focus on:
 # ruff: noqa: SLF001
 
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -19,11 +20,32 @@ from conftest import create_instance, create_macro
 from librelane.config.variable import Instance, Macro, Orientation
 from pytest_mock import MockerFixture
 
+from fabulous.fabric_definition.configmem import empty_config_mem
+from fabulous.fabric_definition.fabric import Fabric
+from fabulous.fabric_definition.supertile import SuperTile
+from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.gds_generator.flows.fabric_macro_flow import (
     FABulousFabricMacroFlow,
     configs,
     subs,
 )
+from tests.conftest import make_empty_tile
+
+
+def _make_fabric(grid: list[list[Tile | None]]) -> Fabric:
+    """Build a real Fabric from a row-major grid, rows ordered as stored."""
+    tile_dic: dict[str, Tile] = {}
+    for row in grid:
+        for tile in row:
+            if tile is not None:
+                tile_dic.setdefault(tile.name, tile)
+    return Fabric(
+        fabric_dir=Path("/tmp"),
+        tile=grid,
+        numberOfRows=len(grid),
+        numberOfColumns=len(grid[0]),
+        tileDic=tile_dic,
+    )
 
 
 class TestComputeDieArea:
@@ -480,6 +502,89 @@ class TestComputeRowAndColumnSizes:
 
         with pytest.raises(ValueError, match="Non-uniform tile widths"):
             flow._compute_row_and_column_sizes(flow, mock_fabric, tile_sizes)
+
+    def test_non_uniform_supertile_names_the_supertile(self, flow: MagicMock) -> None:
+        """A size clash at a placement base reports the supertile.
+
+        The cell at the base is NULL when the bounding box has a hole there, so
+        reading the name off the grid would raise `AttributeError` instead of
+        the `ValueError` the caller is told to expect.
+        """
+        plain = make_empty_tile("plain")
+        st_low, st_high = make_empty_tile("st_low"), make_empty_tile("st_high")
+        tile_map: list[list[Tile | None]] = [[None, st_low], [st_high, st_high]]
+
+        supertile = SuperTile(
+            name="super1",
+            tileDir=Path(),
+            tiles=[st_low, st_high],
+            tileMap=tile_map,
+            config_mem=empty_config_mem(Path("ConfigMem.csv")),
+        )
+        fabric = _make_fabric([[plain, None], *[list(row) for row in tile_map]])
+        fabric.super_tile_dic = {"super1": supertile}
+
+        tile_sizes: dict[str, tuple[Decimal, Decimal]] = {
+            "plain": (Decimal(150), Decimal(60)),
+            "super1": (Decimal(200), Decimal(120)),
+        }
+
+        with pytest.raises(ValueError, match="for tile: super1"):
+            flow._compute_row_and_column_sizes(flow, fabric, tile_sizes)
+
+    @pytest.mark.parametrize(
+        ("shape", "expected_rows", "expected_cols"),
+        [
+            ("rectangular", [Decimal(60), Decimal(60)], [Decimal(200)]),
+            (
+                "hole_at_bottom_left",
+                [Decimal(60), Decimal(60)],
+                [Decimal(100), Decimal(100)],
+            ),
+        ],
+        ids=["rectangular", "hole-at-bottom-left"],
+    )
+    def test_compute_sizes_supertile_spans_every_row(
+        self,
+        flow: MagicMock,
+        shape: str,
+        expected_rows: list[Decimal],
+        expected_cols: list[Decimal],
+    ) -> None:
+        """A supertile contributes its size to every row of its bounding box.
+
+        A hole at the box's bottom-left corner makes that grid cell NULL, so the
+        supertile cannot be found from the tile sitting there.
+        """
+        st_low, st_high = make_empty_tile("st_low"), make_empty_tile("st_high")
+        tile_map: list[list[Tile | None]] = (
+            [[st_low], [st_high]]
+            if shape == "rectangular"
+            else [[None, st_low], [st_high, st_high]]
+        )
+
+        supertile = SuperTile(
+            name="super1",
+            tileDir=Path(),
+            tiles=[st_low, st_high],
+            tileMap=tile_map,
+            config_mem=empty_config_mem(Path("ConfigMem.csv")),
+        )
+        fabric = _make_fabric([list(row) for row in tile_map])
+        fabric.super_tile_dic = {"super1": supertile}
+
+        tile_sizes: dict[str, tuple[Decimal, Decimal]] = {
+            "super1": (Decimal(200), Decimal(120))
+        }
+
+        row_heights: list[Decimal]
+        col_widths: list[Decimal]
+        row_heights, col_widths = flow._compute_row_and_column_sizes(
+            flow, fabric, tile_sizes
+        )
+
+        assert row_heights == expected_rows
+        assert col_widths == expected_cols
 
 
 class TestFlowConfiguration:

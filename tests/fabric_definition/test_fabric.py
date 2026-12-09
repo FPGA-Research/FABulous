@@ -314,3 +314,28 @@ def test_supertile_cells_need_exactly_one_complete_placement(
             tileDic=tiles,
             super_tile_dic={"ST": super_tile},
         )
+
+
+class TestFabricRepr:
+    """`Fabric.__repr__` must print the grid north-first, matching the CSV."""
+
+    def test_grid_prints_north_row_before_south_row(
+        self, make_fabric: Callable[..., Fabric]
+    ) -> None:
+        """Row 0 is the south row, so the repr prints the last row first."""
+        south = make_empty_tile("SOUTH_TILE", pin_order_config={})
+        north = make_empty_tile("NORTH_TILE", pin_order_config={})
+        fabric = make_fabric(
+            tile=[[south], [north]],
+            numberOfRows=2,
+            numberOfColumns=1,
+            tileDic={"SOUTH_TILE": south, "NORTH_TILE": north},
+        )
+        lines = repr(fabric).splitlines()
+        grid_lines = [
+            line for line in lines if line.startswith(("NORTH_TILE", "SOUTH_TILE"))
+        ]
+
+        assert len(grid_lines) == 2
+        assert grid_lines[0].startswith("NORTH_TILE")
+        assert grid_lines[1].startswith("SOUTH_TILE")

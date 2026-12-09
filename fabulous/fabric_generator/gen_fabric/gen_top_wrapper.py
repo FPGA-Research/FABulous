@@ -48,7 +48,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         -------
         tuple[tuple[int, int], tuple[int, ...], str]
             A tuple containing:
-            - (y, x): Tile coordinates (y is negated for reverse sorting)
+            - (y, x): Tile coordinates
             - indices: Tuple of numeric indices extracted from port name
             - basename: Base port name without coordinates and indices
 
@@ -60,7 +60,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         Examples
         --------
         >>> split_port("Tile_X9Y6_RAM2FAB_D1_I0")
-        ((-6, 9), (1, 0), "RAM2FAB_D_I")
+        ((6, 9), (1, 0), "RAM2FAB_D_I")
         """
         if m := re.match(r"Tile_X(\d+)Y(\d+)_(.*)", p):
             x = int(m.group(1))
@@ -96,8 +96,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
             indices.append(-(ord(basename[0]) - ord("A")))
             basename = basename[2:]
 
-        # Y is in reverse order
-        return ((-y, x), tuple(indices), basename)
+        return ((y, x), tuple(indices), basename)
 
     # determine external ports so we can group them
     externalPorts = []

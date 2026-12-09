@@ -9,8 +9,10 @@ from pytest_mock import MockerFixture
 
 # Mock external dependencies BEFORE importing the module under test
 from fabulous.fabric_definition.define import PinOrderConfig, PinSortMode, Side
+from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_generator.gds_generator.gen_io_pin_config_yaml import (
     GENERATED_HASH_KEY,
+    _serialize_supertile_ports,
 )
 from fabulous.fabric_generator.gds_generator.helper import round_die_dimension
 from fabulous.fabric_generator.gds_generator.script.odb_protocol import odbBTermLike
@@ -618,13 +620,11 @@ class TestPinPlacementPlanPrivateMethods:
         assert index == 2
 
     def test_get_division_index_east_west(self) -> None:
-        """Test _get_division_index for East/West sides."""
-        # For East/West, use inverted Y coordinate
+        """East/West divisions count from the bottom, as Y does."""
         index = PinPlacementPlan._get_division_index(
             Side.EAST, tile_x=0, tile_y=1, tile_idx=0, num_divisions=4
         )
-        # Y=1 should map to index 2 (inverted from 4-1)
-        assert index == 2
+        assert index == 1
 
     def test_get_division_index_clamping(self) -> None:
         """Test division index clamping."""
@@ -1011,15 +1011,15 @@ class TestNormalTileSupertilePinAlignment:
         assert len(normal_tracks) == 1
         assert len(super_tracks) == 2
 
-        # Bottom division (super_tracks[1] = tile_y=1) must match normal tile exactly
-        assert normal_tracks[0] == super_tracks[1], (
+        # Bottom division (super_tracks[0] = tile_y=0) must match normal tile exactly
+        assert normal_tracks[0] == super_tracks[0], (
             f"[{label}] Bottom row tracks differ: "
-            f"normal={normal_tracks[0]} vs super={super_tracks[1]}"
+            f"normal={normal_tracks[0]} vs super={super_tracks[0]}"
         )
         # Top division must have the same track count
-        assert len(normal_tracks[0]) == len(super_tracks[0]), (
+        assert len(normal_tracks[0]) == len(super_tracks[1]), (
             f"[{label}] Track count differs: "
-            f"normal={len(normal_tracks[0])} vs super_top={len(super_tracks[0])}"
+            f"normal={len(normal_tracks[0])} vs super_top={len(super_tracks[1])}"
         )
 
     @pytest.mark.parametrize(
@@ -1080,11 +1080,11 @@ class TestNormalTileSupertilePinAlignment:
         assert len(normal_tracks) == 1
         assert len(super_tracks) == 3
 
-        # super_tracks sorted by tile_y: [Y0(top), Y1(mid), Y2(bottom)]
-        # Bottom division (Y2) must match normal tile coordinates exactly
-        assert normal_tracks[0] == super_tracks[2], (
+        # super_tracks sorted by tile_y: [Y0(bottom), Y1(mid), Y2(top)]
+        # Bottom division (Y0) must match normal tile coordinates exactly
+        assert normal_tracks[0] == super_tracks[0], (
             f"[{label}] Bottom row coordinates differ: "
-            f"normal={normal_tracks[0]} vs super_bottom={super_tracks[2]}"
+            f"normal={normal_tracks[0]} vs super_bottom={super_tracks[0]}"
         )
         # All divisions must have the same track count
         normal_track_count = len(normal_tracks[0])
@@ -1321,9 +1321,9 @@ class TestNormalTileSupertilePinAlignment:
 
         # Total tracks allocated to each division must match normal tile total
         normal_total = sum(len(t) for t in normal_tracks)
-        # super_tracks[0:2] = Y0 (top), super_tracks[2:4] = Y1 (bottom)
-        super_bottom_total = sum(len(t) for t in super_tracks[2:4])
-        super_top_total = sum(len(t) for t in super_tracks[0:2])
+        # super_tracks[0:2] = Y0 (bottom), super_tracks[2:4] = Y1 (top)
+        super_bottom_total = sum(len(t) for t in super_tracks[0:2])
+        super_top_total = sum(len(t) for t in super_tracks[2:4])
 
         assert super_bottom_total == normal_total, (
             f"Bottom division total tracks {super_bottom_total} != "
@@ -1498,8 +1498,8 @@ class TestNormalTileSupertilePinAlignment:
         assert super_errors == [], f"[{label}] super filter errors: {super_errors}"
 
         normal_filtered = normal_pin_tracks[Side.EAST][0]
-        super_top_filtered = super_pin_tracks[Side.WEST][0]  # Y0 = top
-        super_bot_filtered = super_pin_tracks[Side.WEST][1]  # Y1 = bottom
+        super_bot_filtered = super_pin_tracks[Side.WEST][0]  # Y0 = bottom
+        super_top_filtered = super_pin_tracks[Side.WEST][1]  # Y1 = top
 
         # Bottom division must match normal tile exactly
         assert normal_filtered == super_bot_filtered, (
@@ -1634,3 +1634,34 @@ class TestNormalTileSupertilePinAlignment:
                 f"tile_y={tile_y}, num_divisions={num_divisions}: "
                 f"EAST={east_idx} != WEST={west_idx}"
             )
+
+
+class TestGeneratorPlacerContract:
+    """The placer must read a tileMap the same way the generator wrote it."""
+
+    def test_vertical_perimeter_survives_the_round_trip(
+        self, mocker: MockerFixture
+    ) -> None:
+        """Every side the generator calls perimeter is a boundary to the placer."""
+        tile = mocker.MagicMock()
+        tile.pinOrderConfig = {side: PinOrderConfig() for side in Side}
+        tile.bels = []
+
+        supertile = mocker.MagicMock(spec=SuperTile)
+        supertile.bels = []
+        supertile.tileMap = [[tile], [tile]]
+
+        port = mocker.MagicMock()
+        port.side_of_tile = Side.WEST
+        port.get_port_regex.return_value = r"W\[\d+\]"
+        supertile.get_ports_around_tile.return_value = {
+            "0,0": [[port]],
+            "0,1": [[port]],
+        }
+
+        by_side, _counts, _dims = PinPlacementPlan._normalize_config(
+            _serialize_supertile_ports(supertile)
+        )
+
+        assert by_side[Side.NORTH], "no NORTH perimeter reached the placer"
+        assert by_side[Side.SOUTH], "no SOUTH perimeter reached the placer"

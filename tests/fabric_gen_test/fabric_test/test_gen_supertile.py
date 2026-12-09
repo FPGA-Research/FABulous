@@ -11,10 +11,10 @@ signals. The directions:
 - _FrameData_ flows West to East: tile `(x, y)` consumes the `FrameData_O`
   of tile `(x-1, y)`; the first column reads a boundary input port and the
   last column drives a boundary output port.
-- _FrameStrobe_ flows vertically: tile `(x, y)` consumes the `FrameStrobe_O`
-  of tile `(x, y+1)`.
+- _FrameStrobe_ flows vertically: tile `(x, y)` consumes the `FrameStrobe_O` of
+  the tile to its south, `(x, y-1)`.
 - _UserCLK_ chains from the tile on `user_clk_side` (default SOUTH, i.e.
-  `(x, y+1)`), so the ladder direction is configurable.
+  `(x, y-1)`), so the ladder direction is configurable.
 
 A tile's output is wired to a neighbour when that neighbour exists inside the
 grid, otherwise to the matching supertile boundary port. Issue #875 was a
@@ -148,6 +148,17 @@ def _tile_stub(
     )
 
 
+def _bel_stub(bel: Bel) -> str:
+    """Emit a body-less module matching a supertile BEL's wrapper-facing pins.
+
+    Only the pins `generateSuperTile` connects are declared, which for a BEL
+    with no vector ports is just the shared clock.
+    """
+    decls = ["    input UserCLK"] if bel.withUserCLK else []
+    body = ",\n".join(decls)
+    return f"\nmodule {bel.module_name} (\n{body}\n);\nendmodule\n"
+
+
 def supertile_grid(
     netlist: Netlist, tileMap: list[list[Tile | None]]
 ) -> GridConnectivity:
@@ -185,6 +196,8 @@ def supertile_netlist(
 
     def _build(
         tileMap: list[list[Tile | None]],
+        bels: list[Bel] | None = None,
+        master_coords: tuple[int, int] | None = None,
         *,
         disable_user_clk: bool = False,
         config_bit_mode: ConfigBitMode = ConfigBitMode.FRAME_BASED,
@@ -196,6 +209,8 @@ def supertile_netlist(
             tileDir=Path(),
             tiles=tiles,
             tileMap=tileMap,
+            bels=bels or [],
+            master_tile_coords=master_coords,
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         out = tmp_path / "ST.v"
@@ -211,6 +226,8 @@ def supertile_netlist(
         text = out.read_text()
         for tile in {t.name: t for t in tiles}.values():
             text += _tile_stub(tile, config_bit_mode=config_bit_mode)
+        for bel in {b.module_name: b for b in bels or []}.values():
+            text += _bel_stub(bel)
         return supertile_grid(elaborate(text, name="ST"), tileMap)
 
     return _build
@@ -251,16 +268,17 @@ class TestConfigChainConnectivity:
                 else:
                     assert fd_out == net.top_port_net(f"Tile_X{x}Y{y}_FrameData_O")
 
-                # FrameStrobe flows vertically (consumer at y-1).
+                # FrameStrobe climbs from the south edge (producer at y-1).
+                south, north = y - 1, y + 1
                 fs_in = net.cell_net(x, y, "FrameStrobe")
-                if net.exists(x, y + 1):
-                    assert fs_in == net.cell_net(x, y + 1, "FrameStrobe_O")
+                if net.exists(x, south):
+                    assert fs_in == net.cell_net(x, south, "FrameStrobe_O")
                 else:
                     assert fs_in == net.top_port_net(f"Tile_X{x}Y{y}_FrameStrobe")
 
                 fs_out = net.cell_net(x, y, "FrameStrobe_O")
-                if net.exists(x, y - 1):
-                    assert fs_out == net.cell_net(x, y - 1, "FrameStrobe")
+                if net.exists(x, north):
+                    assert fs_out == net.cell_net(x, north, "FrameStrobe")
                 else:
                     assert fs_out == net.top_port_net(f"Tile_X{x}Y{y}_FrameStrobe_O")
 
@@ -327,13 +345,14 @@ class TestCrossBoundaryDriverSinks:
     def test_cross_row_framestrobe_net(
         self, supertile_netlist: Callable[..., GridConnectivity]
     ) -> None:
+        """The strobe climbs from the south row to the north one."""
         net = supertile_netlist(grid(2, 1))
-        fs_out = net.cell_net(0, 1, "FrameStrobe_O")
+        fs_out = net.cell_net(0, 0, "FrameStrobe_O")
         assert len(fs_out) == 20
 
         for bit in fs_out:
-            assert net.driver(bit) == ("Tile_X0Y1_T_X0Y1", "FrameStrobe_O")
-            assert ("Tile_X0Y0_T_X0Y0", "FrameStrobe") in net.sinks(bit)
+            assert net.driver(bit) == ("Tile_X0Y0_T_X0Y0", "FrameStrobe_O")
+            assert ("Tile_X0Y1_T_X0Y1", "FrameStrobe") in net.sinks(bit)
 
 
 class TestNoPhantomCells:
@@ -495,6 +514,54 @@ class TestFlipFlopChainConnectivity:
         self._check(net, tileMap)
 
 
+class TestSupertileBelClock:
+    """A supertile BEL shares the master tile's clock net."""
+
+    def _clock_bel(self) -> Bel:
+        return Bel(
+            src=Path("ClkBel.v"),
+            prefix="",
+            module_name="ClkBel",
+            internal=[],
+            external=[],
+            config_port=[],
+            shared_port=[],
+            configBit=0,
+            bel_map={},
+            user_clk=True,
+            ports_vectors={},
+            carry={},
+            localShared={},
+        )
+
+    @pytest.mark.parametrize("master_row", [0, 1])
+    def test_bel_clock_matches_the_master_tile(
+        self,
+        supertile_netlist: Callable[..., GridConnectivity],
+        master_row: int,
+    ) -> None:
+        """The BEL takes the same clock net the master tile itself takes.
+
+        The master tile's source is its south neighbour's `UserCLKo`, or its own
+        boundary `UserCLK` when it sits on the south edge. Picking the north
+        neighbour instead would hand the BEL a clock one hop further down the
+        chain.
+        """
+        tileMap = grid(2, 1)
+        net = supertile_netlist(
+            tileMap, bels=[self._clock_bel()], master_coords=(0, master_row)
+        )
+
+        bel_clk = net.netlist.cell_net("Inst_ST_ClkBel", "UserCLK")
+        assert bel_clk == net.cell_net(0, master_row, "UserCLK")
+
+        south = master_row - 1
+        if net.exists(0, south):
+            assert bel_clk == net.cell_net(0, south, "UserCLKo")
+        else:
+            assert bel_clk == net.top_port_net(f"Tile_X0Y{master_row}_UserCLK")
+
+
 class TestBelExternalPorts:
     """BEL external IO is wired straight through to the supertile boundary."""
 
@@ -600,11 +667,11 @@ class TestInterTileRouting:
     ) -> None:
         """Subtiles whose CSVs list the shared channels in another order."""
         top, bottom = _tile_from_rows("Top", _ROWS), _tile_from_rows("Bot", bottom_rows)
-        net = supertile_netlist([[top], [bottom]])
+        net = supertile_netlist([[bottom], [top]])
 
-        assert net.cell_net(0, 1, "N1BEG") == net.cell_net(0, 0, "N1END")
-        assert net.cell_net(0, 1, "Co") == net.cell_net(0, 0, "Ci")
-        assert net.cell_net(0, 0, "S1BEG") == net.cell_net(0, 1, "S1END")
+        assert net.cell_net(0, 0, "N1BEG") == net.cell_net(0, 1, "N1END")
+        assert net.cell_net(0, 0, "Co") == net.cell_net(0, 1, "Ci")
+        assert net.cell_net(0, 1, "S1BEG") == net.cell_net(0, 0, "S1END")
 
     def test_inner_edge_channel_named_at_one_end_per_subtile(
         self, supertile_netlist: Callable[..., GridConnectivity]
@@ -612,9 +679,9 @@ class TestInterTileRouting:
         """Each subtile names only its own end, as the DSP subtiles do."""
         top = _tile_from_rows("Top", ["NORTH,NULL,0,-1,bot2top,2"])
         bottom = _tile_from_rows("Bot", ["NORTH,bot2top,0,-1,NULL,2"])
-        net = supertile_netlist([[top], [bottom]])
+        net = supertile_netlist([[bottom], [top]])
 
-        assert net.cell_net(0, 1, "bot2top") == net.cell_net(0, 0, "bot2top")
+        assert net.cell_net(0, 0, "bot2top") == net.cell_net(0, 1, "bot2top")
 
     def test_inner_edge_input_without_matching_output_raises(
         self, tmp_path: Path
@@ -626,7 +693,7 @@ class TestInterTileRouting:
             name="ST",
             tileDir=Path(),
             tiles=[top, bottom],
-            tileMap=[[top], [bottom]],
+            tileMap=[[bottom], [top]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         writer = VerilogCodeGenerator()

@@ -6,7 +6,7 @@ multi-row or multi-column supertile in the legacy flow:
 1. Neighbour-connection guards used anchor-relative indices (``y + 1``,
    ``y - 1``, ``x - 1``, ``x + 1``) instead of child-relative ones
    (``y + j + 1``, ``y + j - 1``, ``x + i - 1``, ``x + i + 1``).
-   For a 2-tall supertile the bottom child (j=1) caused an ``IndexError``
+   For a 2-tall supertile the second-row child (j=1) caused an ``IndexError``
    when the north-neighbour guard was evaluated.
 
 2. The UserCLK boundary check used ``y + 1`` (anchor + 1) instead of
@@ -36,12 +36,6 @@ def test_supertile_bottom_child_usrclk_connects_to_global(
     When a 2-row supertile sits at the bottom of the fabric (no tile below),
     the bottom child's ``UserCLK`` port must wire to the global ``UserCLK``
     signal, not to a phantom ``Tile_X*Y*_UserCLKo`` that is never driven.
-
-    The old code used ``y + 1`` (anchor + 1) to decide whether to fall back to
-    the global clock, but for the bottom child (``j = 1``) the correct check is
-    ``y + j + 1``.  With ``j = 1`` and a 2-row fabric ``y + 1 = 1`` pointed at
-    the other child (present), so the code emitted ``Tile_X0Y2_UserCLKo`` — a
-    wire that does not exist — triggering the OpenROAD GRT-0010 error.
     """
     top = mk_tile("ST_top")
     bot = mk_tile("ST_bot")
@@ -51,12 +45,12 @@ def test_supertile_bottom_child_usrclk_connects_to_global(
         name="ST",
         tileDir=top.tileDir,
         tiles=[top, bot],
-        tileMap=[[top], [bot]],
+        tileMap=[[bot], [top]],
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
     )
     fabric = Fabric(
         fabric_dir=top.tileDir,
-        tile=[[top], [bot]],
+        tile=[[bot], [top]],
         numberOfRows=2,
         numberOfColumns=1,
         super_tile_dic={"ST": supertile},
@@ -66,7 +60,7 @@ def test_supertile_bottom_child_usrclk_connects_to_global(
     generateFabric(writer, fabric)
     rtl = writer.outFileName.read_text()
 
-    # Bottom child (Tile_X0Y1) is at the fabric edge — must connect to global UserCLK.
-    assert ".Tile_X0Y1_UserCLK(UserCLK)" in rtl
+    # Bottom child (Tile_X0Y0) is at the fabric edge — must connect to global UserCLK.
+    assert ".Tile_X0Y0_UserCLK(UserCLK)" in rtl
     # No phantom wire referencing a row that doesn't exist.
-    assert "Tile_X0Y2_UserCLKo" not in rtl
+    assert "Tile_X0Y-1_UserCLKo" not in rtl

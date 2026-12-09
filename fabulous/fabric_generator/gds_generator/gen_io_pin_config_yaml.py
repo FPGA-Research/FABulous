@@ -144,11 +144,11 @@ def _serialize_supertile_ports(
         # the supertile layout instead of relying on the routing-port list.
         all_perimeter_sides: set[Side] = set()
         tm = super_tile.tileMap
-        if y_int == 0 or tm[y_int - 1][x_int] is None:
+        if y_int + 1 >= len(tm) or tm[y_int + 1][x_int] is None:
             all_perimeter_sides.add(Side.NORTH)
         if x_int + 1 >= len(tm[y_int]) or tm[y_int][x_int + 1] is None:
             all_perimeter_sides.add(Side.EAST)
-        if y_int + 1 >= len(tm) or tm[y_int + 1][x_int] is None:
+        if y_int == 0 or tm[y_int - 1][x_int] is None:
             all_perimeter_sides.add(Side.SOUTH)
         if x_int == 0 or tm[y_int][x_int - 1] is None:
             all_perimeter_sides.add(Side.WEST)

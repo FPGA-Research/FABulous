@@ -63,7 +63,7 @@ class TestDirectionalPorts:
             assert port.source_name == "N2BEG"
             assert port.destination_name == "N2END"
             assert port.x_offset == 0
-            assert port.y_offset == -2
+            assert port.y_offset == 2
             assert port.wire_count == 8
 
     def test_null_destination_keeps_name_and_pairs(self) -> None:
@@ -431,3 +431,43 @@ def test_fabric_tile_generate_entry_is_rejected(project: Path) -> None:
 
     with pytest.raises(InvalidFabricDefinition, match="generate_custom_tile_config"):
         parseFabricCSV(str(fabric_csv))
+
+
+class TestSupertileMasterRow:
+    """The master names the south child, `DSP_bot`, of a north-first CSV.
+
+    An explicit `MASTER` records a row index against the authored order, which
+    the parser then reverses; the implicit rule picks the southernmost row.
+    """
+
+    EXPLICIT_CSV = "SuperTILE,DSP\nDSP_top\nDSP_bot,MASTER\nEndSuperTILE\n"
+    IMPLICIT_CSV = "SuperTILE,DSP\nDSP_top\nDSP_bot\nEndSuperTILE\n"
+
+    @pytest.mark.parametrize(
+        "csv_body", [EXPLICIT_CSV, IMPLICIT_CSV], ids=["explicit", "implicit"]
+    )
+    def test_master_names_the_south_child(self, csv_body: str, tmp_path: Path) -> None:
+        csv_path = tmp_path / "DSP.csv"
+        csv_path.write_text(csv_body)
+        tile_dic = {
+            name: make_empty_tile(name, pin_order_config={})
+            for name in ("DSP_top", "DSP_bot")
+        }
+
+        (supertile,) = parseSupertilesCSV(csv_path, tile_dic)
+
+        mx, my = supertile.get_master_tile_coords()
+        assert supertile.tile_at(mx, my).name == "DSP_bot"
+
+
+@pytest.mark.parametrize(("y", "name"), [(0, "S_term_single"), (-1, "N_term_single")])
+def test_fabric_grid_stores_the_south_row_first(
+    project: Path, y: int, name: str
+) -> None:
+    """fabric.csv lists rows north-first, so its last row becomes y = 0."""
+    init_context(project)
+    fabric = parseFabricCSV(project / "fabric.csv")
+
+    tile = fabric.tile[y][1]
+    assert tile is not None
+    assert tile.name == name
