@@ -32,8 +32,7 @@ permissions:
 jobs:
   restore_test_durations:
     name: Restore test durations
-    runs-on: [self-hosted, kcci]
-    container: kcci/fabulous
+    runs-on: k3s-fab-pytest-restore-durations
     steps:
       # It's mandatory to use the exact same path when saving/restoring cache, otherwise it won't work
       - name: Restore test durations
@@ -68,8 +67,7 @@ jobs:
     name: Tests below 3 GiB
     needs: restore_test_durations
     if: github.event_name != 'schedule'
-    runs-on: [self-hosted, kcci-xl]
-    container: kcci/fabulous
+    runs-on: k3s-fab-pytest-light
     timeout-minutes: 60
     env:
       UV_PYTHON_PREFERENCE: only-system
@@ -108,8 +106,7 @@ jobs:
 
   pytest_testing:
     needs: restore_test_durations
-    runs-on: [self-hosted, kcci-xl]
-    container: kcci/fabulous
+    runs-on: k3s-fab-pytest
     # A leg takes about ten minutes. A simulation that never terminates would
     # otherwise hold the runner until the six hour job limit.
     timeout-minutes: 60
@@ -219,8 +216,7 @@ jobs:
     name: Cache test durations
     needs: pytest_testing
     if: github.run_attempt == 1 && github.event_name == 'schedule' && (success() || failure())
-    runs-on: [self-hosted, kcci]
-    container: kcci/fabulous
+    runs-on: k3s-fab-pytest-cache-durations
     steps:
       - name: Download all partial test durations
         uses: actions/download-artifact@v8
@@ -258,8 +254,7 @@ jobs:
     if: >-
       !cancelled() && needs.pytest_testing.result == 'success'
       && contains(fromJSON('["success", "skipped"]'), needs.pytest_light.result)
-    runs-on: [self-hosted, kcci]
-    container: kcci/fabulous
+    runs-on: k3s-fab-pytest-coverage
     permissions:
       id-token: write
       contents: read
@@ -350,8 +345,7 @@ jobs:
     # Only the nightly schedule needs an out-of-band report; push/PR failures
     # are already visible as checks on the triggering commit.
     if: failure() && github.event_name == 'schedule'
-    runs-on: [self-hosted, kcci]
-    container: kcci/fabulous
+    runs-on: k3s-fab-pytest-notify
     permissions:
       contents: read
       issues: write

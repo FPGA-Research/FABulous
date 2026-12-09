@@ -17,8 +17,7 @@ permissions:
 jobs:
   install_check:
     name: Install check (${{ matrix.installer }}, ${{ matrix.source }}, Python ${{ matrix.python }})
-    runs-on: [self-hosted, kcci]
-    container: kcci/fabulous
+    runs-on: k3s-fab-install-check
     strategy:
       fail-fast: false
       matrix:
@@ -91,8 +90,7 @@ jobs:
     name: Tests with unlocked dependencies
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     # ghdl/setup-ghdl reads its OS matrix from the GHDL release inventory.json; v6.0.0 has no Ubuntu 26.04 build.
-    runs-on: [self-hosted, kcci]
-    container: kcci/fabulous
+    runs-on: k3s-fab-install-unlocked-tests
     steps:
       - uses: actions/checkout@v7
 
@@ -115,8 +113,7 @@ jobs:
     needs: [install_check, unlocked_tests]
     # PR failures already show as checks.
     if: failure() && github.event_name == 'schedule'
-    runs-on: [self-hosted, kcci]
-    container: kcci/fabulous
+    runs-on: k3s-fab-install-notify
     permissions:
       contents: read
       issues: write

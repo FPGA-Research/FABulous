@@ -10,8 +10,7 @@ permissions:
 
 jobs:
   pre-commit:
-    runs-on: [self-hosted, kcci]
-    container: kcci/fabulous
+    runs-on: k3s-fab-pre-commit
     steps:
     - uses: actions/checkout@v7
     - name: Install uv
