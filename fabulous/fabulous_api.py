@@ -284,10 +284,10 @@ class FABulous_API:
             Override for the fabric's ``maxFramesPerCol``. If ``None``, the value
             from ``self.fabric`` is used.
         disable_user_clk : bool | None
-            Override for the fabric's ``disableUserCLK``. If ``None``, the value
+            Override for the fabric's ``disable_user_clk``. If ``None``, the value
             from ``self.fabric`` is used.
         config_bit_mode : ConfigBitMode | None
-            Override for the fabric's ``configBitMode``. If ``None``, the value
+            Override for the fabric's ``config_bit_mode``. If ``None``, the value
             from ``self.fabric`` is used.
 
         """
@@ -303,10 +303,10 @@ class FABulous_API:
             else self.fabric.maxFramesPerCol,
             disable_user_clk
             if disable_user_clk is not None
-            else self.fabric.disableUserCLK,
+            else self.fabric.disable_user_clk,
             config_bit_mode
             if config_bit_mode is not None
-            else self.fabric.configBitMode,
+            else self.fabric.config_bit_mode,
         )
 
     def gen_super_tile(
@@ -332,10 +332,10 @@ class FABulous_API:
             Override for the fabric's ``maxFramesPerCol``. If ``None``, the value
             from ``self.fabric`` is used.
         disable_user_clk : bool | None
-            Override for the fabric's ``disableUserCLK``. If ``None``, the value
+            Override for the fabric's ``disable_user_clk``. If ``None``, the value
             from ``self.fabric`` is used.
         config_bit_mode : ConfigBitMode | None
-            Override for the fabric's ``configBitMode``. If ``None``, the value
+            Override for the fabric's ``config_bit_mode``. If ``None``, the value
             from ``self.fabric`` is used.
         """
         tile = self.fabric.getSuperTileByName(tileName)
@@ -350,10 +350,10 @@ class FABulous_API:
             else self.fabric.maxFramesPerCol,
             disable_user_clk
             if disable_user_clk is not None
-            else self.fabric.disableUserCLK,
+            else self.fabric.disable_user_clk,
             config_bit_mode
             if config_bit_mode is not None
-            else self.fabric.configBitMode,
+            else self.fabric.config_bit_mode,
             user_clk_side=self.fabric.userCLKSide,
         )
 
@@ -421,7 +421,7 @@ class FABulous_API:
             self.writer,
             tile,
             master,
-            config_bit_mode=self.fabric.configBitMode,
+            config_bit_mode=self.fabric.config_bit_mode,
         )
 
     def genFabric(self) -> None:

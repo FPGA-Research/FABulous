@@ -102,7 +102,7 @@ def generateTile(
     allJumpWireList = []
 
     writer.addHeader(f"{tile.name}")
-    writer.addParameterStart(indent_level=1)
+    writer.add_parameter_start(indent_level=1)
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
         maxBits = frame_bits_per_row * max_frame_per_col
         writer.addPreprocIfDef("EMULATION")
@@ -120,7 +120,7 @@ def generateTile(
             "NoConfigBits", "integer", tile.globalConfigBits, indentLevel=2
         )
 
-    writer.addParameterEnd(indent_level=1)
+    writer.add_parameter_end(indent_level=1)
     writer.addPortStart(indent_level=1)
 
     # holder for each direction of port string
@@ -198,7 +198,7 @@ def generateTile(
 
     writer.addPortEnd()
     writer.addHeaderEnd(f"{tile.name}")
-    writer.addDesignDescriptionStart(f"{tile.name}")
+    writer.add_design_description_start(f"{tile.name}")
 
     # insert switch matrix and config_mem component declaration
     if isinstance(writer, VHDLCodeGenerator):
@@ -642,7 +642,7 @@ def generateSuperTile(
         neighbouring subtile.
     """
     writer.addHeader(f"{superTile.name}")
-    writer.addParameterStart(indent_level=1)
+    writer.add_parameter_start(indent_level=1)
     if isinstance(writer, VerilogCodeGenerator):
         writer.addPreprocIfDef("EMULATION")
         maxBits = frame_bits_per_row * max_frame_per_col
@@ -660,7 +660,7 @@ def generateSuperTile(
     writer.addParameter("MaxFramesPerCol", "integer", max_frame_per_col, indentLevel=2)
     writer.addParameter("FrameBitsPerRow", "integer", frame_bits_per_row, indentLevel=2)
 
-    writer.addParameterEnd(indent_level=1)
+    writer.add_parameter_end(indent_level=1)
     writer.addPortStart(indent_level=1)
 
     ports_around = superTile.get_ports_around_tile()
@@ -781,7 +781,7 @@ def generateSuperTile(
                     )
     writer.addPortEnd()
     writer.addHeaderEnd(f"{superTile.name}")
-    writer.addDesignDescriptionStart(f"{superTile.name}")
+    writer.add_design_description_start(f"{superTile.name}")
     writer.addNewLine()
 
     if isinstance(writer, VHDLCodeGenerator):

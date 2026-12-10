@@ -229,7 +229,7 @@ def test_gen_tile_aborts_on_sub_command_failure(
 @pytest.fixture
 def chain_cli(cli: FABulousREPL) -> FABulousREPL:
     """A REPL on a FLIPFLOP_CHAIN fabric, with the empty memories the parser gives."""
-    cli.fabulousAPI.fabric.configBitMode = ConfigBitMode.FLIPFLOP_CHAIN
+    cli.fabulousAPI.fabric.config_bit_mode = ConfigBitMode.FLIPFLOP_CHAIN
     for tile in cli.fabulousAPI.fabric.tileDic.values():
         tile.config_mem = empty_config_mem(tile.config_mem.source)
     for super_tile in cli.fabulousAPI.fabric.super_tile_dic.values():

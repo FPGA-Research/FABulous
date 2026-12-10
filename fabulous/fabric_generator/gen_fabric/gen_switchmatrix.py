@@ -130,9 +130,9 @@ def genTileSwitchMatrix(
     writer.addComment(f"NumberOfConfigBits: {noConfigBits}")
     writer.addHeader(f"{tile.name}_switch_matrix")
     if noConfigBits > 0:
-        writer.addParameterStart(indent_level=1)
+        writer.add_parameter_start(indent_level=1)
         writer.addParameter("NoConfigBits", "integer", noConfigBits, indentLevel=2)
-        writer.addParameterEnd(indent_level=1)
+        writer.add_parameter_end(indent_level=1)
     writer.addPortStart(indent_level=1)
 
     # normal wire input (excludes JUMP and SJUMP which are handled separately)
@@ -187,7 +187,7 @@ def genTileSwitchMatrix(
         writer.addPortVector("ConfigBits_N", IO.INPUT, "NoConfigBits-1", indentLevel=2)
     writer.addPortEnd()
     writer.addHeaderEnd(f"{tile.name}_switch_matrix")
-    writer.addDesignDescriptionStart(f"{tile.name}_switch_matrix")
+    writer.add_design_description_start(f"{tile.name}_switch_matrix")
     _gen_switch_matrix_body(
         writer,
         tile.name,
@@ -237,9 +237,9 @@ def _gen_switch_matrix_body(
     vhdl = isinstance(writer, VHDLCodeGenerator)
     for const in SWITCH_MATRIX_CONSTANTS:
         if const.startswith("GND"):
-            writer.addConstant(const, "0" if vhdl else "1'b0")
+            writer.add_constant(const, "0" if vhdl else "1'b0")
         else:
-            writer.addConstant(const, "1" if vhdl else "1'b1")
+            writer.add_constant(const, "1" if vhdl else "1'b1")
     writer.addNewLine()
 
     # signal declaration - one input-concat vector per multi-input mux
@@ -422,9 +422,9 @@ def gen_super_tile_switch_matrix(
     writer.addComment(f"NumberOfConfigBits: {noConfigBits}")
     writer.addHeader(module_name)
     if noConfigBits > 0:
-        writer.addParameterStart(indent_level=1)
+        writer.add_parameter_start(indent_level=1)
         writer.addParameter("NoConfigBits", "integer", noConfigBits, indentLevel=2)
-        writer.addParameterEnd(indent_level=1)
+        writer.add_parameter_end(indent_level=1)
     writer.addPortStart(indent_level=1)
 
     # Inputs: SJUMP OUTPUT signals from each child tile ({tileName}_{portName}{i})
@@ -467,7 +467,7 @@ def gen_super_tile_switch_matrix(
         writer.addPortVector("ConfigBits_N", IO.INPUT, "NoConfigBits-1", indentLevel=2)
     writer.addPortEnd()
     writer.addHeaderEnd(module_name)
-    writer.addDesignDescriptionStart(module_name)
+    writer.add_design_description_start(module_name)
     _gen_switch_matrix_body(
         writer,
         superTile.name,

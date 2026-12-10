@@ -79,7 +79,7 @@ def default_fabric(mocker: MockerFixture) -> Fabric:
     fabric.frameBitsPerRow = 32
     fabric.maxFramesPerCol = 20
     fabric.name = "DefaultFabric"
-    fabric.configBitMode = ConfigBitMode.FRAME_BASED
+    fabric.config_bit_mode = ConfigBitMode.FRAME_BASED
     return fabric
 
 
@@ -229,7 +229,7 @@ def fabric_config(request: pytest.FixtureRequest, mocker: MockerFixture) -> Fabr
     fabric.frameBitsPerRow = config.frame_bits_per_row
     fabric.maxFramesPerCol = config.max_frames_per_col
     fabric.name = config.name
-    fabric.configBitMode = config.config_bit_mode
+    fabric.config_bit_mode = config.config_bit_mode
     return fabric
 
 

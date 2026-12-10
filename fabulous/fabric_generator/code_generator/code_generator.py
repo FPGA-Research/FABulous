@@ -169,7 +169,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addParameterStart(self, indent_level: int = 0) -> None:
+    def add_parameter_start(self, indent_level: int = 0) -> None:
         """Add start of parameters.
 
         Parameters
@@ -187,7 +187,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addParameterEnd(self, indent_level: int = 0) -> None:
+    def add_parameter_end(self, indent_level: int = 0) -> None:
         """Add end of parameters.
 
         Parameters
@@ -337,7 +337,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addDesignDescriptionStart(self, name: str, indent_level: int = 0) -> None:
+    def add_design_description_start(self, name: str, indent_level: int = 0) -> None:
         """Add start of design description. Only useful with VHDL.
 
         Parameters
@@ -372,7 +372,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addConstant(self, name: str, value: str, indent_level: int = 0) -> None:
+    def add_constant(self, name: str, value: str, indent_level: int = 0) -> None:
         """Add a constant.
 
         Parameters

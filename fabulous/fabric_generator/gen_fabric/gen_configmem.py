@@ -63,7 +63,7 @@ def generate_config_mem(
     )
     logger.info(f"Generating {writer.outFileName} for {name}")
     writer.addHeader(f"{name}_ConfigMem")
-    writer.addParameterStart(indent_level=1)
+    writer.add_parameter_start(indent_level=1)
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
         max_bits = memory.frame_bits_per_row * memory.max_frames_per_col
         writer.addPreprocIfDef("EMULATION")
@@ -84,7 +84,7 @@ def generate_config_mem(
                 "FrameBitsPerRow", "integer", memory.frame_bits_per_row, indentLevel=2
             )
     writer.addParameter("NoConfigBits", "integer", memory.config_bits, indentLevel=2)
-    writer.addParameterEnd(indent_level=1)
+    writer.add_parameter_end(indent_level=1)
     writer.addPortStart(indent_level=1)
     match config_bit_mode:
         case ConfigBitMode.FRAME_BASED:
@@ -104,7 +104,7 @@ def generate_config_mem(
     writer.addHeaderEnd(f"{name}_ConfigMem")
     writer.addNewLine()
     # declare architecture
-    writer.addDesignDescriptionStart(f"{name}_ConfigMem")
+    writer.add_design_description_start(f"{name}_ConfigMem")
 
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
         writer.addPreprocIfDef("EMULATION")

@@ -28,7 +28,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
 
     This includes features that are not located inside the fabric such as BRAM.
     """
-    if fabric.configBitMode == ConfigBitMode.FLIPFLOP_CHAIN:
+    if fabric.config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
         logger.info("Notice: Top wrapper generation is skipped for FlipFlopChain mode.")
         return
 
@@ -131,7 +131,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     numberOfRows = fabric.numberOfRows - 2
     numberOfColumns = fabric.numberOfColumns
     writer.addHeader(f"{fabric.name}_top")
-    writer.addParameterStart(indent_level=1)
+    writer.add_parameter_start(indent_level=1)
     writer.addParameter("include_eFPGA", "integer", 1, indentLevel=2)
     writer.addParameter("NumberOfRows", "integer", numberOfRows, indentLevel=2)
     writer.addParameter(
@@ -150,7 +150,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.addParameter(
         "RowSelectWidth", "integer", fabric.row_select_width, indentLevel=2
     )
-    writer.addParameterEnd(indent_level=1)
+    writer.add_parameter_end(indent_level=1)
     writer.addPortStart(indent_level=1)
 
     writer.addComment("External IO port", onNewLine=True, indentLevel=2)
@@ -172,7 +172,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.addPortScalar("s_data", IO.INPUT, indentLevel=2)
     writer.addPortEnd()
     writer.addHeaderEnd(f"{fabric.name}_top")
-    writer.addDesignDescriptionStart(f"{fabric.name}_top")
+    writer.add_design_description_start(f"{fabric.name}_top")
 
     # all the wires/connection with in the design
     if "RAM2FAB_D_I" in portGroups and fabric.numberOfBRAMs > 0:

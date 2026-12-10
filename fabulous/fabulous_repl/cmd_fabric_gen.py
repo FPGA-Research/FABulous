@@ -72,9 +72,9 @@ class FabricGenCommandSet(ReplCommandSet):
         """
         repl = self._cmd
         fabric = repl.fabulousAPI.fabric
-        if fabric.configBitMode is not ConfigBitMode.FRAME_BASED:
+        if fabric.config_bit_mode is not ConfigBitMode.FRAME_BASED:
             raise CommandError(
-                f"A {fabric.configBitMode.value} fabric shifts its configuration "
+                f"A {fabric.config_bit_mode.value} fabric shifts its configuration "
                 "through a daisy chain, so it has no configuration memory to "
                 "generate."
             )
@@ -87,7 +87,7 @@ class FabricGenCommandSet(ReplCommandSet):
                 logger.info(f"Generated configMem for super tile {i}")
                 continue
             generate_tile_config_mem(
-                repl.fabulousAPI.writer, tile, config_bit_mode=fabric.configBitMode
+                repl.fabulousAPI.writer, tile, config_bit_mode=fabric.config_bit_mode
             )
         logger.info("ConfigMem generation complete")
 
@@ -151,7 +151,7 @@ class FabricGenCommandSet(ReplCommandSet):
         """
         repl = self._cmd
         fabric = repl.fabulousAPI.fabric
-        frame_based = fabric.configBitMode is ConfigBitMode.FRAME_BASED
+        frame_based = fabric.config_bit_mode is ConfigBitMode.FRAME_BASED
         logger.info(f"Generating tile {' '.join(tiles)}")
         for t in tiles:
             holder = fabric.getTileByName(t)
@@ -186,7 +186,7 @@ class FabricGenCommandSet(ReplCommandSet):
                         generate_tile_config_mem(
                             repl.fabulousAPI.writer,
                             sub_tile,
-                            config_bit_mode=fabric.configBitMode,
+                            config_bit_mode=fabric.config_bit_mode,
                         )
                         logger.info(f"Generated configMem for {st}")
 

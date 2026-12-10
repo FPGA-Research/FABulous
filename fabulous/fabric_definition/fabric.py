@@ -94,7 +94,7 @@ class Fabric:
         The number of rows of the fabric
     numberOfColumns : int
         The number of columns of the fabric
-    configBitMode : ConfigBitMode
+    config_bit_mode : ConfigBitMode
         The configuration bit mode of the fabric.
         Currently supports frame based or ff chain
     frameBitsPerRow : int
@@ -119,7 +119,7 @@ class Fabric:
         The number of BRAMs in the fabric.
     super_tile_enable : bool
         Whether the fabric has super tile.
-    disableUserCLK : bool
+    disable_user_clk : bool
         Whether to disable UserCLK generation in the fabric.
     userCLKSide : Side
         Side on which UserCLK enters each tile; UserCLKo leaves on the opposite
@@ -154,7 +154,7 @@ class Fabric:
     name: str = DEFAULT_FABRIC_NAME
     numberOfRows: int = DEFAULT_NUMBER_OF_ROWS
     numberOfColumns: int = DEFAULT_NUMBER_OF_COLUMNS
-    configBitMode: ConfigBitMode = DEFAULT_CONFIG_BIT_MODE
+    config_bit_mode: ConfigBitMode = DEFAULT_CONFIG_BIT_MODE
     frameBitsPerRow: int = FRAME_BITS_PER_ROW
     maxFramesPerCol: int = MAX_FRAMES_PER_COL
     package: str = DEFAULT_PACKAGE
@@ -165,7 +165,7 @@ class Fabric:
     desync_flag: int = DESYNC_FLAG
     numberOfBRAMs: int = DEFAULT_NUMBER_OF_BRAMS
     super_tile_enable: bool = DEFAULT_SUPER_TILE_ENABLE
-    disableUserCLK: bool = DEFAULT_DISABLE_USER_CLK
+    disable_user_clk: bool = DEFAULT_DISABLE_USER_CLK
     userCLKSide: Side = DEFAULT_USER_CLK_SIDE
     multiClkDomains: bool = DEFAULT_MULTI_CLK_DOMAINS
     sync_header_hex: str = DEFAULT_SYNC_HEADER_HEX
@@ -597,7 +597,7 @@ class Fabric:
         fabric += "\n"
         fabric += f"numberOfColumns: {self.numberOfColumns}\n"
         fabric += f"numberOfRows: {self.numberOfRows}\n"
-        fabric += f"configBitMode: {self.configBitMode}\n"
+        fabric += f"config_bit_mode: {self.config_bit_mode}\n"
         fabric += f"frameBitsPerRow: {self.frameBitsPerRow}\n"
         fabric += f"maxFramesPerCol: {self.maxFramesPerCol}\n"
         fabric += f"package: {self.package}\n"
@@ -606,7 +606,7 @@ class Fabric:
         )
         fabric += f"multiplexerStyle: {self.multiplexerStyle}\n"
         fabric += f"super_tile_enable: {self.super_tile_enable}\n"
-        fabric += f"disableUserCLK: {self.disableUserCLK}\n"
+        fabric += f"disable_user_clk: {self.disable_user_clk}\n"
         fabric += f"userCLKSide: {self.userCLKSide}\n"
         fabric += f"multiClkDomains: {self.multiClkDomains}\n"
         fabric += f"tileDic: {list(self.tileDic.keys())}\n"

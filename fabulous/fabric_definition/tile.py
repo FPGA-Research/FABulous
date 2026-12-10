@@ -338,7 +338,7 @@ class Tile:
             and p.is_input
         ]
 
-    def getTileOutputNames(self) -> list[str]:
+    def get_tile_output_names(self) -> list[str]:
         """Get all output port source names for the tile.
 
         Returns

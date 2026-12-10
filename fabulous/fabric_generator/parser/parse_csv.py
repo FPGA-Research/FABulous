@@ -1041,14 +1041,14 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
     # parse the parameters
     height = 0
     width = 0
-    configBitMode = DEFAULT_CONFIG_BIT_MODE
+    config_bit_mode = DEFAULT_CONFIG_BIT_MODE
     frameBitsPerRow = FRAME_BITS_PER_ROW
     maxFramesPerCol = MAX_FRAMES_PER_COL
     package = f"{DEFAULT_PACKAGE};"
     generate_delay_in_switch_matrix = DEFAULT_SWITCH_MATRIX_DELAY
     multiplexerStyle = DEFAULT_MULTIPLEXER_STYLE
     super_tile_enable = DEFAULT_SUPER_TILE_ENABLE
-    disableUserCLK = DEFAULT_DISABLE_USER_CLK
+    disable_user_clk = DEFAULT_DISABLE_USER_CLK
     userCLKSide = DEFAULT_USER_CLK_SIDE
     multiClkDomains = DEFAULT_MULTI_CLK_DOMAINS
 
@@ -1082,9 +1082,9 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
             )
         elif i[0].startswith("ConfigBitMode"):
             if i[1] == "frame_based":
-                configBitMode = ConfigBitMode.FRAME_BASED
+                config_bit_mode = ConfigBitMode.FRAME_BASED
             elif i[1] == "FlipFlopChain":
-                configBitMode = ConfigBitMode.FLIPFLOP_CHAIN
+                config_bit_mode = ConfigBitMode.FLIPFLOP_CHAIN
             else:
                 raise InvalidFabricParameter(
                     f"Invalid config bit mode {i[1]} in parameters. "
@@ -1121,7 +1121,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
                     f"Invalid DisableUserCLK {i[1]} in parameters. "
                     "Valid options are TRUE and FALSE."
                 )
-            disableUserCLK = i[1] == "TRUE"
+            disable_user_clk = i[1] == "TRUE"
         elif i[0].startswith("UserCLKDirection"):
             if i[1] not in USER_CLK_DIRECTIONS:
                 raise InvalidFabricParameter(
@@ -1210,7 +1210,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
     for holder in holders:
         holder.config_mem = _read_config_mem(
             holder.config_mem,
-            config_bit_mode=configBitMode,
+            config_bit_mode=config_bit_mode,
             frame_bits_per_row=frameBitsPerRow,
             max_frames_per_col=maxFramesPerCol,
         )
@@ -1220,7 +1220,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
         tile=fabricTiles,
         numberOfColumns=width,
         numberOfRows=height,
-        configBitMode=configBitMode,
+        config_bit_mode=config_bit_mode,
         frameBitsPerRow=frameBitsPerRow,
         maxFramesPerCol=maxFramesPerCol,
         package=package,
@@ -1228,7 +1228,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
         multiplexerStyle=multiplexerStyle,
         numberOfBRAMs=int(height / 2),
         super_tile_enable=super_tile_enable,
-        disableUserCLK=disableUserCLK,
+        disable_user_clk=disable_user_clk,
         userCLKSide=userCLKSide,
         multiClkDomains=multiClkDomains,
         tileDic=tileDic,
