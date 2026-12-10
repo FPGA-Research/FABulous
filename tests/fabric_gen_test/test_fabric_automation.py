@@ -5,11 +5,11 @@ These pin the *current* behaviour of the custom-tile generator
 supertile-split extension cannot silently break the single-tile path.
 
 The switch-matrix / prims logic is exercised with in-memory `Bel` objects (no
-yosys). The `generateCustomTileConfig` cases parse real BEL HDL and are
+yosys). The `generate_custom_tile_config` cases parse real BEL HDL and are
 therefore gated on yosys being available.
 
 ponytail: the NORTH-carry / JUMP-shared *CSV emission* branch of
-`generateCustomTileConfig` is not covered here — no Verilog template BEL
+`generate_custom_tile_config` is not covered here — no Verilog template BEL
 carries the CARRY / SHARED_RESET / SHARED_ENABLE attributes needed to trigger
 it, and the corresponding *wiring* is already locked at the
 `generate_switch_matrix_list` level below. Add a synthetic attributed BEL if that
@@ -27,11 +27,11 @@ from fabulous.fabric_definition.define import IO, ConfigBitMode, Direction, Side
 from fabulous.fabric_definition.port import TilePort
 from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_generator.gen_fabric.fabric_automation import (
-    addBelsToPrim,
+    add_bels_to_prim,
     existing_tile_outputs,
     generate_custom_supertile_config,
+    generate_custom_tile_config,
     generate_switch_matrix_list,
-    generateCustomTileConfig,
     is_supertile_csv,
 )
 from fabulous.fabric_generator.parser.parse_csv import (
@@ -64,7 +64,7 @@ def make_bel(
     shared: tuple[tuple[str, IO], ...] = (),
     carry: dict[str, dict[IO, str]] | None = None,
     local: dict[str, tuple[str, IO]] | None = None,
-    belMap: dict[str, dict] | None = None,
+    bel_map: dict[str, dict] | None = None,
     src: Path | None = None,
 ) -> Bel:
     """Build a minimal in-memory Verilog `Bel` for the automation functions."""
@@ -85,7 +85,7 @@ def make_bel(
         config_port=[],
         shared_port=list(shared),
         config_bit=0,
-        bel_map=belMap or {},
+        bel_map=bel_map or {},
         user_clk=False,
         ports_vectors={},
         carry=carry or {},
@@ -211,7 +211,7 @@ def test_switchmatrix_shared_reset_enable(ctx_project: Path) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# addBelsToPrim
+# add_bels_to_prim
 # --------------------------------------------------------------------------- #
 
 
@@ -220,7 +220,7 @@ def test_prim_stub_emitted(tmp_path: Path) -> None:
     prims = tmp_path / "custom_prims.v"
     bel = make_bel(module_name="MYBEL", inputs=("a", "b"), outputs=("y",))
 
-    addBelsToPrim(prims, [bel])
+    add_bels_to_prim(prims, [bel])
 
     text = prims.read_text()
     assert "(* blackbox, keep *)" in text
@@ -234,8 +234,8 @@ def test_prim_dedup(tmp_path: Path) -> None:
     prims = tmp_path / "custom_prims.v"
     bel = make_bel(module_name="MYBEL", inputs=("a",), outputs=("y",))
 
-    addBelsToPrim(prims, [bel])
-    addBelsToPrim(prims, [bel])
+    add_bels_to_prim(prims, [bel])
+    add_bels_to_prim(prims, [bel])
 
     assert prims.read_text().count("module MYBEL (") == 1
 
@@ -250,7 +250,7 @@ def test_prim_userclk_renamed(tmp_path: Path) -> None:
         shared=(("UserCLK", IO.INPUT),),
     )
 
-    addBelsToPrim(prims, [bel])
+    add_bels_to_prim(prims, [bel])
 
     text = prims.read_text()
     assert "input CLK" in text
@@ -264,10 +264,10 @@ def test_prim_params(tmp_path: Path) -> None:
         module_name="PBEL",
         inputs=("a",),
         outputs=("y",),
-        belMap={"A_reg": {}, "B_reg": {}},
+        bel_map={"A_reg": {}, "B_reg": {}},
     )
 
-    addBelsToPrim(prims, [bel])
+    add_bels_to_prim(prims, [bel])
 
     text = prims.read_text()
     assert "parameter A_reg = 0;" in text
@@ -275,7 +275,7 @@ def test_prim_params(tmp_path: Path) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# generateCustomTileConfig  (needs yosys to parse the BEL HDL)
+# generate_custom_tile_config  (needs yosys to parse the BEL HDL)
 # --------------------------------------------------------------------------- #
 
 
@@ -292,7 +292,7 @@ def test_custom_tile_config_happy(ctx_project: Path) -> None:
     """A tile folder with one BEL produces the expected tile CSV."""
     tile_dir = _custom_tile_dir(ctx_project)
 
-    csv_path = generateCustomTileConfig(tile_dir)
+    csv_path = generate_custom_tile_config(tile_dir)
 
     assert csv_path == tile_dir / "CustomTile.csv"
     lines = csv_path.read_text().splitlines()
@@ -309,7 +309,7 @@ def test_custom_tile_config_happy(ctx_project: Path) -> None:
 def test_switch_matrix_list_regenerated_only_on_request(ctx_project: Path) -> None:
     """Parsing keeps an edited list; only `generate_matrix_list=True` rewrites it."""
     tile_dir = _custom_tile_dir(ctx_project)
-    csv_path = generateCustomTileConfig(tile_dir)
+    csv_path = generate_custom_tile_config(tile_dir)
     matrix = tile_dir / "CustomTile_switch_matrix.list"
     edited = matrix.read_text() + "\n# my edit\n"
     matrix.write_text(edited)
@@ -326,7 +326,7 @@ def test_custom_tile_config_without_switch_matrix(ctx_project: Path) -> None:
     """`switch_matrix=False` references the default list but leaves it to the user."""
     tile_dir = _custom_tile_dir(ctx_project)
 
-    csv_path = generateCustomTileConfig(tile_dir, switch_matrix=False)
+    csv_path = generate_custom_tile_config(tile_dir, switch_matrix=False)
 
     assert "MATRIX,./CustomTile_switch_matrix.list" in csv_path.read_text()
     assert not (tile_dir / "CustomTile_switch_matrix.list").exists()
@@ -339,7 +339,7 @@ def test_custom_tile_config_existing_list(ctx_project: Path, name: str) -> None:
     tile_dir = _custom_tile_dir(ctx_project)
     (tile_dir / name).write_text("# hand-written\n")
 
-    csv_path = generateCustomTileConfig(tile_dir)
+    csv_path = generate_custom_tile_config(tile_dir)
 
     lines = csv_path.read_text().splitlines()
     assert f"MATRIX,./{name}" in lines
@@ -366,10 +366,10 @@ def test_custom_tile_config_replaces_earlier_output_on_request(
     (tile_dir / earlier).write_text("# earlier\n")
 
     with pytest.raises(FileExistsError, match="overwrite"):
-        generateCustomTileConfig(tile_dir)
+        generate_custom_tile_config(tile_dir)
     assert (tile_dir / earlier).read_text() == "# earlier\n"
 
-    csv_path = generateCustomTileConfig(tile_dir, overwrite=True)
+    csv_path = generate_custom_tile_config(tile_dir, overwrite=True)
 
     lines = csv_path.read_text().splitlines()
     assert [line for line in lines if line.startswith("BEL,")] == [f"BEL,./{LUT4C}"]
@@ -385,7 +385,7 @@ def test_custom_tile_config_rejects_path_outside_tile_dir(tmp_path: Path) -> Non
     outside = tmp_path / "outside"
     outside.mkdir()
     with pytest.raises(ValueError, match="not a valid tile path"):
-        generateCustomTileConfig(outside)
+        generate_custom_tile_config(outside)
 
 
 # --------------------------------------------------------------------------- #
@@ -498,7 +498,7 @@ def test_supertile_rejects_carry_and_shared(
     )
 
     with pytest.raises(NotImplementedError, match="not yet supported"):
-        generateCustomTileConfig(tile_dir)
+        generate_custom_tile_config(tile_dir)
 
 
 def test_supertile_bel_path_is_relative_to_tile(ctx_project: Path) -> None:
@@ -519,7 +519,7 @@ def test_regenerated_supertile_drops_stale_output(
     tile_dir = _supertile_dir(ctx_project)
     (tile_dir / "WIDE.v").write_text("module WIDE(); endmodule\n")
     parse = mocker.patch(PARSE, return_value=_wide_bel(tile_dir / "WIDE.v"))
-    generateCustomTileConfig(tile_dir)
+    generate_custom_tile_config(tile_dir)
     # What gen_tile leaves behind.
     (tile_dir / "WideTile.v").touch()
     (tile_dir / "WideTile_switch_matrix.v").touch()
@@ -529,7 +529,7 @@ def test_regenerated_supertile_drops_stale_output(
     (tile_dir / "WideTile_subsystem").mkdir()
 
     parse.return_value = _wide_bel(tile_dir / "WIDE.v", outputs=12)
-    generateCustomTileConfig(tile_dir, overwrite=True)
+    generate_custom_tile_config(tile_dir, overwrite=True)
 
     sub_dirs = sorted(d.name for d in tile_dir.iterdir() if d.is_dir())
     assert sub_dirs == ["WideTile_sub0", "WideTile_sub1", "WideTile_subsystem"]
@@ -550,7 +550,7 @@ def test_regeneration_refreshes_prim_stub(
     tile_dir = _supertile_dir(ctx_project)
     (tile_dir / "WIDE.v").write_text("module WIDE(); endmodule\n")
     parse = mocker.patch(PARSE, return_value=_wide_bel(tile_dir / "WIDE.v"))
-    generateCustomTileConfig(tile_dir)
+    generate_custom_tile_config(tile_dir)
     assert prims_file.read_text() == hand
 
     parse.return_value = _wide_bel(tile_dir / "WIDE.v", outputs=outputs)
@@ -559,7 +559,7 @@ def test_regeneration_refreshes_prim_stub(
         "fabulous.fabric_generator.parser.parse_csv.parse_bel_file",
         return_value=parse.return_value,
     )
-    generateCustomTileConfig(tile_dir, overwrite=True)
+    generate_custom_tile_config(tile_dir, overwrite=True)
 
     prims = prims_file.read_text()
     assert f"out{outputs - 1}" in prims
@@ -575,8 +575,8 @@ def test_regeneration_adds_no_stub_without_switch_matrix(
     tile_dir = _supertile_dir(ctx_project)
     (tile_dir / "WIDE.v").write_text("module WIDE(); endmodule\n")
     mocker.patch(PARSE, return_value=_wide_bel(tile_dir / "WIDE.v", outputs=4))
-    generateCustomTileConfig(tile_dir, switch_matrix=False)
-    generateCustomTileConfig(tile_dir, switch_matrix=False, overwrite=True)
+    generate_custom_tile_config(tile_dir, switch_matrix=False)
+    generate_custom_tile_config(tile_dir, switch_matrix=False, overwrite=True)
 
     assert prims_file.read_text() == "// mine\n"
 
@@ -588,7 +588,7 @@ def test_failed_regeneration_restores_earlier_output(
     tile_dir = _supertile_dir(ctx_project)
     (tile_dir / "WIDE.v").write_text("module WIDE(); endmodule\n")
     mocker.patch(PARSE, return_value=_wide_bel(tile_dir / "WIDE.v"))
-    generateCustomTileConfig(tile_dir)
+    generate_custom_tile_config(tile_dir)
     before = {
         p.relative_to(tile_dir): p.read_bytes()
         for p in tile_dir.rglob("*")
@@ -606,7 +606,7 @@ def test_failed_regeneration_restores_earlier_output(
         side_effect=fail_halfway,
     )
     with pytest.raises(OSError, match="disk full"):
-        generateCustomTileConfig(tile_dir, overwrite=True)
+        generate_custom_tile_config(tile_dir, overwrite=True)
 
     after = {
         p.relative_to(tile_dir): p.read_bytes()
@@ -623,10 +623,10 @@ def test_rejected_regeneration_does_not_ask_first(
     tile_dir = _supertile_dir(ctx_project)
     (tile_dir / "WIDE.v").write_text("module WIDE(); endmodule\n")
     mocker.patch(PARSE, return_value=_wide_bel(tile_dir / "WIDE.v"))
-    generateCustomTileConfig(tile_dir)
+    generate_custom_tile_config(tile_dir)
 
     with pytest.raises(ValueError, match="need a supertile"):
-        generateCustomTileConfig(tile_dir, switch_matrix=False)
+        generate_custom_tile_config(tile_dir, switch_matrix=False)
 
 
 def test_custom_tile_config_counts_ports_per_bel(
@@ -639,7 +639,7 @@ def test_custom_tile_config_counts_ports_per_bel(
     mocker.patch(PARSE, return_value=_wide_bel(tile_dir / "A.v", inputs=20, outputs=1))
 
     with pytest.raises(NotImplementedError, match="exactly one wide BEL"):
-        generateCustomTileConfig(tile_dir)
+        generate_custom_tile_config(tile_dir)
 
     assert not (tile_dir / "WideTile.csv").exists()
 
@@ -653,7 +653,7 @@ def test_supertile_rejects_bel_named_like_tile(
     mocker.patch(PARSE, return_value=_wide_bel(tile_dir / "WideTile.v"))
 
     with pytest.raises(ValueError, match="Rename the BEL file"):
-        generateCustomTileConfig(tile_dir)
+        generate_custom_tile_config(tile_dir)
 
     assert [f.name for f in tile_dir.iterdir()] == ["WideTile.v"]
 
@@ -675,7 +675,7 @@ def test_supertile_needs_overwrite_for_existing_paths(
     user_path.write_text("mine\n")
 
     with pytest.raises(FileExistsError, match=user_file.split("/")[0]):
-        generateCustomTileConfig(tile_dir)
+        generate_custom_tile_config(tile_dir)
 
     assert user_path.read_text() == "mine\n"
     assert not (tile_dir / "WideTile.csv").exists()
@@ -716,7 +716,7 @@ def test_custom_tile_config_rejects_supertile_when_not_allowed(
     mocker.patch(PARSE, return_value=_wide_bel(tile_dir / "WIDE.v"))
 
     with pytest.raises(ValueError, match="need a supertile"):
-        generateCustomTileConfig(tile_dir, switch_matrix=False)
+        generate_custom_tile_config(tile_dir, switch_matrix=False)
 
     assert sorted(p.name for p in tile_dir.iterdir()) == ["WIDE.v"]
 
@@ -730,7 +730,7 @@ def test_custom_tile_config_skips_vhdl_conversion_output(
     (tile_dir / "WIDE.v").write_text("module WIDE(); endmodule\n")
     parse = mocker.patch(PARSE, return_value=_wide_bel(tile_dir / "WIDE.vhdl"))
 
-    generateCustomTileConfig(tile_dir)
+    generate_custom_tile_config(tile_dir)
 
     assert [c.args[0].name for c in parse.call_args_list] == ["WIDE.vhdl"]
 
@@ -760,7 +760,7 @@ def test_rejected_regeneration_keeps_earlier_output(
     tile_dir = _supertile_dir(ctx_project)
     (tile_dir / "WIDE.v").write_text("module WIDE(); endmodule\n")
     parse = mocker.patch(PARSE, return_value=_wide_bel(tile_dir / "WIDE.v"))
-    generateCustomTileConfig(tile_dir)
+    generate_custom_tile_config(tile_dir)
 
     if change == "second-bel":
         (tile_dir / "WIDE2.v").write_text("module WIDE2(); endmodule\n")
@@ -769,7 +769,7 @@ def test_rejected_regeneration_keeps_earlier_output(
             tile_dir / "WIDE.v", carry={"ch": {IO.INPUT: "Ci", IO.OUTPUT: "Co"}}
         )
     with pytest.raises(NotImplementedError):
-        generateCustomTileConfig(tile_dir, overwrite=True)
+        generate_custom_tile_config(tile_dir, overwrite=True)
 
     assert (tile_dir / "WideTile.csv").is_file()
     sub_dirs = sorted(d.name for d in tile_dir.glob("WideTile_sub*"))
@@ -798,7 +798,7 @@ def test_custom_tile_config_ignores_dedicated_ports_for_budget(
     mocker.patch(PARSE, return_value=bel)
 
     # The mocked BEL has no HDL behind it to build a switch matrix from.
-    csv_path = generateCustomTileConfig(tile_dir, switch_matrix=False)
+    csv_path = generate_custom_tile_config(tile_dir, switch_matrix=False)
 
     lines = csv_path.read_text().splitlines()
     assert lines[0] == "TILE,AtBudget"
@@ -812,7 +812,7 @@ def test_generated_supertile_parses_and_validates(ctx_project: Path) -> None:
     tile_dir = ctx_project / "Tile" / "DSPblk"
     tile_dir.mkdir(parents=True)
     shutil.copy(MULADD_SRC, tile_dir / "MULADD.v")
-    assert generateCustomTileConfig(tile_dir) == tile_dir / "DSPblk.csv"
+    assert generate_custom_tile_config(tile_dir) == tile_dir / "DSPblk.csv"
     prims = (ctx_project / "user_design" / "custom_prims.v").read_text()
     assert "module MULADD" in prims
 

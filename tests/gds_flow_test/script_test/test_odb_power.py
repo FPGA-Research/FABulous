@@ -81,10 +81,10 @@ class FakeMPin:
 class FakeMTerm:
     """Fake master terminal with pins."""
 
-    def __init__(self, name: str, mpins: list[FakeMPin], sigType: str) -> None:
+    def __init__(self, name: str, mpins: list[FakeMPin], sig_type: str) -> None:
         self._name = name
         self._mpins = mpins
-        self._mtype = sigType
+        self._mtype = sig_type
 
     def getName(self) -> str:
         return self._name

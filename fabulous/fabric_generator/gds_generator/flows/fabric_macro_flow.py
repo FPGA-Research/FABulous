@@ -247,8 +247,10 @@ class FABulousFabricMacroFlow(Classic):
                 supertile_name = supertile_anchors[tile_key]
                 supertile = fabric.super_tile_dic[supertile_name]
                 width, height = tile_sizes[supertile_name]
-                num_rows_spanned = len(supertile.tileMap)
-                num_cols_spanned = len(supertile.tileMap[0]) if supertile.tileMap else 1
+                num_rows_spanned = len(supertile.tile_map)
+                num_cols_spanned = (
+                    len(supertile.tile_map[0]) if supertile.tile_map else 1
+                )
             elif tile_key in subtile_to_anchor:
                 # This is a non-anchor subtile, skip it but process only
                 # when we hit the anchor
@@ -631,9 +633,8 @@ class FABulousFabricMacroFlow(Classic):
 
                             # While the physical anchor is at the bottom left,
                             # the anchor in FABulous is at the top left
-                            prefix = (
-                                f"Tile_X{x}Y{flipped_y - (len(supertile.tileMap) - 1)}_"
-                            )
+                            top_y = flipped_y - (len(supertile.tile_map) - 1)
+                            prefix = f"Tile_X{x}Y{top_y}_"
                         else:
                             tile_name = None
 

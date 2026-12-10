@@ -164,12 +164,12 @@ class SwitchMatrix:
         # import); the parser itself only depends on custom_exception.
         from fabulous.fabric_generator.parser.parse_switchmatrix import (
             parse_list,
-            parseMatrix,
+            parse_matrix,
         )
 
         match path.suffix:
             case ".csv":
-                connections = parseMatrix(path, preserve_list_order)
+                connections = parse_matrix(path, preserve_list_order)
                 if ports is not None:
                     sources, dests = switch_matrix_signal_order(ports, bels or [])
                     cls._check_signals(connections, sources, dests, path.name)
@@ -224,7 +224,7 @@ class SwitchMatrix:
         """Read a `.list` into canonical `{mux_output: [mux_inputs]}` order.
 
         Reproduces the old `bootstrapSwitchMatrix` + `list2CSV` +
-        `parseMatrix` result without writing a CSV: keys follow the canonical
+        `parse_matrix` result without writing a CSV: keys follow the canonical
         source order, and each key's inputs follow the canonical dest-column
         order (or the reversed `.list` order when `preserve_list_order`).
 
@@ -309,12 +309,12 @@ class SwitchMatrix:
     def to_csv_file(self, path: Path, tile_name: str) -> None:
         """Write the switch matrix connections to a `.csv` file.
 
-        The file is written in the format consumed by `parseMatrix`:
+        The file is written in the format consumed by `parse_matrix`:
         the header row contains mux-input signal names (column headers),
         each data row is `mux_output_port, v0, v1, ...`, and comment
         annotations (`#,count`) are appended for human readability. Each
         mux input is encoded with a 1-based descending index (not a bare
-        `1`) so `parseMatrix` recovers the exact per-mux order regardless of
+        `1`) so `parse_matrix` recovers the exact per-mux order regardless of
         the column arrangement, making a `.list` -> `.csv` -> `.list` round
         trip order-faithful.
 
@@ -349,7 +349,7 @@ class SwitchMatrix:
         mux_outputs = list(self.connections.keys())
 
         # matrix[row][col]: row = mux output, col = mux input signal. The value
-        # is a 1-based descending index (first input = highest) so parseMatrix's
+        # is a 1-based descending index (first input = highest) so parse_matrix's
         # (-value, column) sort recovers this exact order, not the column order.
         matrix: list[list[int]] = [[0] * len(mux_inputs_ordered) for _ in mux_outputs]
         for i, signals in enumerate(self.connections.values()):

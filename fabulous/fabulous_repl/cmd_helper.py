@@ -14,7 +14,7 @@ from cmd2.annotated import Argument, Option
 from loguru import logger
 
 from fabulous.custom_exception import CommandError
-from fabulous.fabric_generator.gen_fabric.fabric_automation import addBelsToPrim
+from fabulous.fabric_generator.gen_fabric.fabric_automation import add_bels_to_prim
 from fabulous.fabric_generator.parser.parse_hdl import parse_bel_file
 from fabulous.fabulous_repl.command_set_base import CMD_HELPER, ReplCommandSet
 
@@ -112,7 +112,7 @@ class HelperCommandSet(ReplCommandSet):
             raise CommandError(f"File(s) not found: {', '.join(map(str, missing))}")
 
         prims_file = repl.projectDir / "user_design" / "custom_prims.v"
-        addBelsToPrim(
+        add_bels_to_prim(
             prims_file,
             [parse_bel_file(f) for f in rtl_files],
             support_vectors,

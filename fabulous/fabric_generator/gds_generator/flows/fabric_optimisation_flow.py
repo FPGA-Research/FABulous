@@ -44,7 +44,7 @@ from fabulous.fabric_generator.gds_generator.flows.tile_macro_flow import (
     FABulousTileVHDLMacroFlow,
 )
 from fabulous.fabric_generator.gds_generator.gen_io_pin_config_yaml import (
-    generate_IO_pin_order_config,
+    generate_io_pin_order_config,
 )
 from fabulous.fabric_generator.gds_generator.registry import register_flow
 from fabulous.fabric_generator.gds_generator.steps.extract_pdk_info import (
@@ -348,7 +348,7 @@ class FABulousFabricOptimisationFlow(Flow):
                 opt_modes, fabric.get_all_unique_tiles()
             ):
                 io_config_path: Path = tile_type.tile_dir.parent / "io_pin_order.yaml"
-                generate_IO_pin_order_config(tile_type, io_config_path, fabric=fabric)
+                generate_io_pin_order_config(tile_type, io_config_path, fabric=fabric)
                 base_config_path: Path = (
                     proj_dir / "Tile" / "include" / "gds_config.yaml"
                 )
@@ -503,7 +503,7 @@ class FABulousFabricOptimisationFlow(Flow):
         # missing or stale; the generator keeps user-edited files.
         for tile_type in fabric.get_all_unique_tiles():
             io_config_path: Path = tile_type.tile_dir.parent / "io_pin_order.yaml"
-            generate_IO_pin_order_config(tile_type, io_config_path, fabric=fabric)
+            generate_io_pin_order_config(tile_type, io_config_path, fabric=fabric)
 
         # Compile tiles with optimal dimensions in parallel
         pdk: str = self.config["PDK"]

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from fabulous.fabric_cad.gen_bitstream_spec import generate_bitstream_spec
-from fabulous.fabric_cad.gen_npnr_model import genNextpnrModel
+from fabulous.fabric_cad.gen_npnr_model import gen_nextpnr_model
 from fabulous.fabric_definition.configmem import ConfigMem, empty_config_mem
 from fabulous.fabric_definition.define import IO, Direction, Side
 from fabulous.fabric_definition.fabric import Fabric
@@ -116,14 +116,14 @@ class TestSuperTileHelpers:
             "name": "DSP",
             "tile_dir": Path(),
             "tiles": [top, bot],
-            "tileMap": [[top], [bot]],
+            "tile_map": [[top], [bot]],
             "config_mem": empty_config_mem(Path("ConfigMem.csv")),
         }
         defaults.update(overrides)
         return SuperTile(**defaults)
 
     def test_master_defaults_to_last_non_none_tile(self) -> None:
-        # tileMap [[DSP_top], [DSP_bot]] -> master is DSP_bot at local (0, 1).
+        # tile_map [[DSP_top], [DSP_bot]] -> master is DSP_bot at local (0, 1).
         assert self._supertile().get_master_tile_coords() == (0, 1)
 
     def test_master_explicit_override(self) -> None:
@@ -139,22 +139,22 @@ class TestSuperTileHelpers:
         self, holes: list[tuple[int, int]], expected: tuple[int, int]
     ) -> None:
         tile = _tile("T", [])
-        tileMap: list[list[Tile | None]] = [[tile, tile], [tile, tile]]
+        tile_map: list[list[Tile | None]] = [[tile, tile], [tile, tile]]
         for x, y in holes:
-            tileMap[y][x] = None
-        st = self._supertile(tiles=[tile], tileMap=tileMap)
+            tile_map[y][x] = None
+        st = self._supertile(tiles=[tile], tile_map=tile_map)
         assert st.get_anchor_tile_coords() == expected
 
     @pytest.mark.parametrize(
-        "tileMap",
+        "tile_map",
         [[], [[None]], [[None, None], [None, None]]],
         ids=["no-rows", "single-hole", "all-holes"],
     )
     def test_construction_rejects_a_map_with_no_tiles(
-        self, tileMap: list[list[Tile | None]]
+        self, tile_map: list[list[Tile | None]]
     ) -> None:
         with pytest.raises(ValueError, match="has no tiles"):
-            self._supertile(tiles=[], tileMap=tileMap)
+            self._supertile(tiles=[], tile_map=tile_map)
 
     def test_get_all_sjump_ports_only_outputs(self) -> None:
         top = _tile("DSP_top", [sjump_port("top2bot", IO.OUTPUT)])
@@ -166,7 +166,7 @@ class TestSuperTileHelpers:
             name="DSP",
             tile_dir=Path(),
             tiles=[top, bot],
-            tileMap=[[top], [bot]],
+            tile_map=[[top], [bot]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         coords = [(x, y, p.name) for x, y, p in st.get_all_sjump_ports()]
@@ -196,7 +196,7 @@ class TestFabricSJumpWirePass:
             name="DSP",
             tile_dir=Path(),
             tiles=[top, bot],
-            tileMap=[[top], [bot]],
+            tile_map=[[top], [bot]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         for t in supertile.tiles:
@@ -254,7 +254,7 @@ class TestSJumpRequiresSupertile:
             name="DSP",
             tile_dir=Path(),
             tiles=[bot],
-            tileMap=[[bot]],
+            tile_map=[[bot]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         # Must not raise.
@@ -266,7 +266,7 @@ class TestGenNpnrModelSupertile:
 
     The `.list` convention is `<destination>,[<sources>]`; the supertile
     callers parse it with the `"source"` collect mode so the dict keys by
-    destination (matching `parseMatrix`). A regression here previously emitted
+    destination (matching `parse_matrix`). A regression here previously emitted
     every supertile-SM PIP reversed.
     """
 
@@ -304,7 +304,7 @@ class TestGenNpnrModelSupertile:
             name="DSP",
             tile_dir=tmp_path,
             tiles=[top, bot],
-            tileMap=[[top], [bot]],
+            tile_map=[[top], [bot]],
             switch_matrix=SwitchMatrix.from_file(st_mat, "DSP"),
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
@@ -313,7 +313,7 @@ class TestGenNpnrModelSupertile:
         return make_fabric(tile=[[top], [bot]], super_tile_dic={"DSP": supertile})
 
     def test_forward_pip_has_bel_input_as_destination(self, fabric: Fabric) -> None:
-        pip_str, *_ = genNextpnrModel(fabric)
+        pip_str, *_ = gen_nextpnr_model(fabric)
         pips = set(pip_str.splitlines())
         # source DSP_bot_A0 -> destination SUPER_A0 (BEL input is the sink).
         assert "X0Y1,DSP_bot_A0,X0Y1,SUPER_A0,8,DSP_bot_A0.SUPER_A0" in pips
@@ -321,7 +321,7 @@ class TestGenNpnrModelSupertile:
         assert "X0Y1,SUPER_A0,X0Y1,DSP_bot_A0,8,SUPER_A0.DSP_bot_A0" not in pips
 
     def test_reverse_pip_has_bel_output_as_source(self, fabric: Fabric) -> None:
-        pip_str, *_ = genNextpnrModel(fabric)
+        pip_str, *_ = gen_nextpnr_model(fabric)
         pips = set(pip_str.splitlines())
         # BEL output SUPER_Q0 -> reverse wire DSP_bot_Q0.
         assert "X0Y1,SUPER_Q0,X0Y1,DSP_bot_Q0,8,SUPER_Q0.DSP_bot_Q0" in pips
@@ -331,7 +331,7 @@ class TestGenNpnrModelSupertile:
     ) -> None:
         """Supertile BELs get bel.v2 blocks and, for timed types, bel.v3 arcs.
 
-        `genNextpnrModel`'s supertile loop only ever emitted `belStr`/`belv2Str`
+        `gen_nextpnr_model`'s supertile loop only ever emitted `belStr`/`belv2Str`
         blocks; `belv3Str` silently skipped every supertile BEL. Covers a
         supertile BEL of a type nextpnr times (FABULOUS_LC) at the master
         tile's fabric coordinates (X0Y1, per the module fixture above).
@@ -352,7 +352,7 @@ class TestGenNpnrModelSupertile:
             name="DSP",
             tile_dir=tmp_path,
             tiles=[top, bot],
-            tileMap=[[top], [bot]],
+            tile_map=[[top], [bot]],
             bels=[bel],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
@@ -360,7 +360,7 @@ class TestGenNpnrModelSupertile:
             t.part_of_super_tile = True
         fabric = make_fabric(tile=[[top], [bot]], super_tile_dic={"DSP": supertile})
 
-        _, belv1, belv2, belv3, _ = genNextpnrModel(fabric)
+        _, belv1, belv2, belv3, _ = gen_nextpnr_model(fabric)
 
         assert "X0Y1,X0,Y1,A,FABULOUS_LC" in belv1
         assert "BelBegin,X0Y1,A,FABULOUS_LC,LA_" in belv2
@@ -383,7 +383,7 @@ class TestGenBitstreamSpecSupertileMux:
     @pytest.fixture
     def spec(self, make_fabric: Callable[..., Fabric], tmp_path: Path) -> dict:
         # Child tiles each need a (header-only) switch-matrix CSV so the main
-        # bitstream-spec loop's parseMatrix() succeeds; neither carries config
+        # bitstream-spec loop's parse_matrix() succeeds; neither carries config
         # bits of its own.
         top_mat = tmp_path / "DSP_top_switch_matrix.csv"
         bot_mat = tmp_path / "DSP_bot_switch_matrix.csv"
@@ -417,7 +417,7 @@ class TestGenBitstreamSpecSupertileMux:
             # tile_dir.parent (here tmp_path, where the ConfigMem CSV is written).
             tile_dir=tmp_path / "DSP.csv",
             tiles=[top, bot],
-            tileMap=[[top], [bot]],
+            tile_map=[[top], [bot]],
             switch_matrix=SwitchMatrix.from_file(st_mat, "DSP"),
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )

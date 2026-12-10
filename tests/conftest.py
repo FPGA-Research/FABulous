@@ -222,7 +222,7 @@ def make_empty_tile(
     frame_bits_per_row: int = FRAME_BITS_PER_ROW,
     max_frames_per_col: int = MAX_FRAMES_PER_COL,
 ) -> Tile:
-    """Build a minimal Tile usable inside a SuperTile.tileMap.
+    """Build a minimal Tile usable inside a SuperTile.tile_map.
 
     Passing `pin_order_config={}` skips the GDS pin-order import; the `None`
     default preserves the original behaviour for callers that don't care.

@@ -18,9 +18,9 @@ from fabulous.fabric_generator.parser.parse_csv import (
     validate_super_tile_matrix,
 )
 from fabulous.fabric_generator.parser.parse_switchmatrix import (
-    expandListPorts,
+    expand_list_ports,
     parse_list,
-    parseMatrix,
+    parse_matrix,
 )
 from tests.conftest import make_empty_tile, make_muladd_bel, sjump_port
 
@@ -59,12 +59,12 @@ from tests.conftest import make_empty_tile, make_muladd_bel, sjump_port
 def test_expand_list_ports(
     case: str, expected_result: list[str] | None, expected_error: str | None
 ) -> None:
-    """Test expandListPorts for valid expansions and error conditions."""
+    """Test expand_list_ports for valid expansions and error conditions."""
     if expected_error:
         with pytest.raises(ValueError, match=expected_error):
-            expandListPorts(case)
+            expand_list_ports(case)
     else:
-        assert expandListPorts(case) == expected_result
+        assert expand_list_ports(case) == expected_result
 
 
 @pytest.mark.parametrize(
@@ -120,7 +120,7 @@ def test_parse_matrix(
     expected_result: dict | None,
     expected_error: type[Exception] | None,
 ) -> None:
-    """Test parseMatrix with preserve_list_order, honouring the cell encoding.
+    """Test parse_matrix with preserve_list_order, honouring the cell encoding.
 
     The parametrized cases encode mux-input positions, so they are read with
     `preserve_list_order=True`; the legacy (treat-as-1, column-order) read is
@@ -131,9 +131,9 @@ def test_parse_matrix(
 
     if expected_error:
         with pytest.raises(expected_error):
-            parseMatrix(f, preserve_list_order=True)
+            parse_matrix(f, preserve_list_order=True)
     else:
-        result = parseMatrix(f, preserve_list_order=True)
+        result = parse_matrix(f, preserve_list_order=True)
         if expected_result is not None:
             assert result == expected_result
         else:
@@ -146,10 +146,12 @@ def test_parse_matrix_legacy_column_order(tmp_path: Path) -> None:
     # Cell magnitudes would put SRC in D3..D0 order, but the legacy read ignores
     # them and returns the mux inputs in CSV-column order instead.
     f.write_text("T,D0,D1,D2,D3\nSRC,1,2,3,4\n")
-    assert parseMatrix(f, preserve_list_order=False) == {
+    assert parse_matrix(f, preserve_list_order=False) == {
         "SRC": ["D0", "D1", "D2", "D3"]
     }
-    assert parseMatrix(f, preserve_list_order=True) == {"SRC": ["D3", "D2", "D1", "D0"]}
+    assert parse_matrix(f, preserve_list_order=True) == {
+        "SRC": ["D3", "D2", "D1", "D0"]
+    }
 
 
 @pytest.mark.parametrize(
@@ -336,7 +338,7 @@ class TestSuperTileMatrixValidation:
             name="DSP",
             tile_dir=Path(),
             tiles=[bot],
-            tileMap=[[bot]],
+            tile_map=[[bot]],
             bels=[bel],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )

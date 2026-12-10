@@ -70,7 +70,7 @@ def gen_io_text(
     style, suffix = request.param
     # Only the generated text is checked, so skip reading it back with Yosys.
     mocker.patch.object(fabric_automation, "parse_bel_file")
-    mocker.patch.object(fabric_automation, "addBelsToPrim")
+    mocker.patch.object(fabric_automation, "add_bels_to_prim")
     context = mocker.patch.object(fabric_automation, "get_context").return_value
     context.proj_dir = tmp_path
     (tmp_path / "user_design").mkdir()

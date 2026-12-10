@@ -8,8 +8,8 @@ from pytest_mock import MockerFixture
 from fabulous.fabric_cad.gen_npnr_model import (
     PLACEMENT_ESTIMATE_TEXT,
     bel_lines,
+    gen_nextpnr_model,
     generate_nextpnr_model,
-    genNextpnrModel,
 )
 from fabulous.fabric_cad.timing_model.models import (
     BelDelayTiming,
@@ -77,12 +77,12 @@ def lut_fabric() -> Fabric:
 
 
 def test_generate_nextpnr_model_emits_the_full_artifact_set(lut_fabric: Fabric) -> None:
-    """The nextpnr backend emits its six model files with `genNextpnrModel`'s text.
+    """The nextpnr backend emits its six model files with `gen_nextpnr_model`'s text.
 
     The CLI writes these out verbatim, so a backend dropping or renaming a file
     breaks downstream nextpnr invocations.
     """
-    pips, bel, bel_v2, bel_v3, constraints = genNextpnrModel(lut_fabric)
+    pips, bel, bel_v2, bel_v3, constraints = gen_nextpnr_model(lut_fabric)
 
     assert generate_nextpnr_model(lut_fabric) == {
         "pips.txt": pips,
@@ -130,7 +130,7 @@ def test_generate_nextpnr_model_returns_bel_v3_with_timing(lut_fabric: Fabric) -
         assert keyword not in belv2
 
 
-def test_belLines_unknown_type_emits_no_timing_arcs() -> None:
+def test_bel_lines_unknown_type_emits_no_timing_arcs() -> None:
     """BEL types that nextpnr does not time produce no timing arcs in bel.v3."""
     bel = Bel.__new__(Bel)
     bel.name = "IO_1_bidirectional_frame_config_pass"
@@ -191,7 +191,7 @@ def test_placement_estimate_text_has_tunables_and_type_blocks() -> None:
     assert "ClkToOut,O0,CLK,2.5" in text
 
 
-def test_genNextpnrModel_bel_timing_unaffected_by_real_pip_delay(
+def test_gen_nextpnr_model_bel_timing_unaffected_by_real_pip_delay(
     lut_fabric: Fabric, mocker: MockerFixture
 ) -> None:
     """bel.v3's BEL-internal timing arcs stay fixed regardless of pip delay.
@@ -203,7 +203,7 @@ def test_genNextpnrModel_bel_timing_unaffected_by_real_pip_delay(
     fake_model = mocker.Mock()
     fake_model.pip_delay.return_value = 6.0
 
-    _, _, _, belv3, _ = genNextpnrModel(
+    _, _, _, belv3, _ = gen_nextpnr_model(
         lut_fabric, fake_model, target=TimingModelTarget.PIPS
     )
 
@@ -218,11 +218,11 @@ def test_timing_model_result_replaces_hardcoded_bel_output(
     lut_fabric: Fabric, mocker: MockerFixture
 ) -> None:
     """An active timing model replaces rather than seeds hardcoded BEL timing."""
-    hardcoded_bel_v3 = genNextpnrModel(lut_fabric)[3]
+    hardcoded_bel_v3 = gen_nextpnr_model(lut_fabric)[3]
     fake_model = mocker.Mock()
     fake_model.bel_timing.return_value = BelTiming()
 
-    characterized_bel_v3 = genNextpnrModel(
+    characterized_bel_v3 = gen_nextpnr_model(
         lut_fabric, fake_model, target=TimingModelTarget.BELS
     )[3]
 
@@ -242,7 +242,7 @@ def test_timing_model_result_replaces_hardcoded_bel_output(
         pytest.param(TimingModelTarget.BOTH, True, True, id="both"),
     ],
 )
-def test_genNextpnrModel_computes_only_selected_timing(
+def test_gen_nextpnr_model_computes_only_selected_timing(
     lut_fabric: Fabric,
     mocker: MockerFixture,
     target: TimingModelTarget,
@@ -254,13 +254,13 @@ def test_genNextpnrModel_computes_only_selected_timing(
     fake_model.pip_delay.return_value = 6.0
     fake_model.bel_timing.return_value = BelTiming()
 
-    genNextpnrModel(lut_fabric, fake_model, target=target)
+    gen_nextpnr_model(lut_fabric, fake_model, target=target)
 
     assert bool(fake_model.pip_delay.call_count) is expect_pips
     assert bool(fake_model.bel_timing.call_count) is expect_bels
 
 
-def test_genNextpnrModel_serializes_timing_returned_by_model(
+def test_gen_nextpnr_model_serializes_timing_returned_by_model(
     lut_fabric: Fabric, mocker: MockerFixture
 ) -> None:
     """BEL values returned by the timing model are written into bel.v3."""
@@ -269,7 +269,7 @@ def test_genNextpnrModel_serializes_timing_returned_by_model(
         arcs=(BelDelayTiming(source="I0", sink="O", delay=9.75, condition="FF=0"),)
     )
 
-    _, _, _, bel_v3, _ = genNextpnrModel(
+    _, _, _, bel_v3, _ = gen_nextpnr_model(
         lut_fabric, fake_model, target=TimingModelTarget.BELS
     )
 
@@ -277,7 +277,7 @@ def test_genNextpnrModel_serializes_timing_returned_by_model(
     fake_model.pip_delay.assert_not_called()
 
 
-def test_genNextpnrModel_dispatches_custom_bels_to_timing_model(
+def test_gen_nextpnr_model_dispatches_custom_bels_to_timing_model(
     lut_fabric: Fabric, mocker: MockerFixture
 ) -> None:
     """Custom BELs are dispatched without requiring a predefined template."""
@@ -322,7 +322,7 @@ def test_genNextpnrModel_dispatches_custom_bels_to_timing_model(
 
     fake_model.bel_timing.side_effect = characterize
 
-    _, _, _, bel_v3, _ = genNextpnrModel(
+    _, _, _, bel_v3, _ = gen_nextpnr_model(
         lut_fabric, fake_model, target=TimingModelTarget.BELS
     )
 
@@ -361,7 +361,7 @@ def test_generate_nextpnr_model_forwards_target(
     assert bool(fake_model.bel_timing.call_count) is expect_bels
 
 
-def test_genNextpnrModel_emits_a_repeated_constant_input_once(
+def test_gen_nextpnr_model_emits_a_repeated_constant_input_once(
     lut_fabric: Fabric,
 ) -> None:
     """A mux padded with repeated `GND0` inputs has one pip per input name."""
@@ -369,7 +369,7 @@ def test_genNextpnrModel_emits_a_repeated_constant_input_once(
     tile.switch_matrix = SwitchMatrix(
         matrix_file=Path(), connections={"J_BEG": ["LA_O", "GND0", "GND0", "VCC0"]}
     )
-    pips = genNextpnrModel(lut_fabric)[0].splitlines()
+    pips = gen_nextpnr_model(lut_fabric)[0].splitlines()
     assert [p.rsplit(",", 1)[1] for p in pips if not p.startswith("#")] == [
         "LA_O.J_BEG",
         "GND0.J_BEG",

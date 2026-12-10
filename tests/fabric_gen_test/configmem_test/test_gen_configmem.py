@@ -657,7 +657,7 @@ class TestGenerateSuperTileConfigMem:
             name="ST",
             tile_dir=tmp_path / "ST.csv",
             tiles=[child],
-            tileMap=[[child]],
+            tile_map=[[child]],
             switch_matrix=SwitchMatrix(
                 matrix_file=tmp_path / "ST_switch_matrix.csv",
                 connections={},
@@ -691,7 +691,7 @@ class TestGenerateSuperTileConfigMem:
             name="ST",
             tile_dir=tmp_path / "fabric.csv",
             tiles=[child],
-            tileMap=[[child]],
+            tile_map=[[child]],
             switch_matrix=SwitchMatrix(
                 matrix_file=st_dir / "ST_switch_matrix.csv",
                 connections={},

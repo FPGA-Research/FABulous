@@ -148,7 +148,7 @@ class TestEmitTileVerilog:
         mock_tile.global_config_bits = 16
 
         actual_paths: list[Path] = []
-        gen_sm = mocker.patch.object(plugin_tile_flow, "genTileSwitchMatrix")
+        gen_sm = mocker.patch.object(plugin_tile_flow, "gen_tile_switch_matrix")
         gen_sm.side_effect = lambda *_args, **_kwargs: actual_paths.append(
             mock_writer.out_file_name
         )
@@ -282,7 +282,7 @@ class TestFABulousTileRunAdapter:
         )
         emit_verilog = mocker.patch.object(plugin_tile_flow, "_emit_tile_verilog")
         gen_pin_yaml = mocker.patch.object(
-            plugin_tile_flow, "generate_IO_pin_order_config"
+            plugin_tile_flow, "generate_io_pin_order_config"
         )
         mocker.patch.object(
             plugin_tile_flow, "get_pitch", return_value=(Decimal(1), Decimal(1))
@@ -421,7 +421,7 @@ class TestFABulousTileRunAdapter:
             plugin_tile_flow, "parse_tile_from_dir", return_value=mock_tile
         )
         mocker.patch.object(plugin_tile_flow, "_emit_tile_verilog")
-        mocker.patch.object(plugin_tile_flow, "generate_IO_pin_order_config")
+        mocker.patch.object(plugin_tile_flow, "generate_io_pin_order_config")
         mocker.patch.object(
             plugin_tile_flow, "get_pitch", return_value=(Decimal(1), Decimal(1))
         )

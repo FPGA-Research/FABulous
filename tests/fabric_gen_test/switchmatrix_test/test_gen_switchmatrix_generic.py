@@ -13,7 +13,7 @@ from collections.abc import Callable
 from fabulous.fabric_definition.define import MultiplexerStyle
 from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.code_generator.code_generator import CodeGenerator
-from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import genTileSwitchMatrix
+from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import gen_tile_switch_matrix
 
 _INPUT_DECL = re.compile(r"\b(\w+)_input\s*;")
 _INPUT_ASSIGN = re.compile(r"assign\s+(\w+)_input\s*=")
@@ -25,7 +25,7 @@ def _generate(
     style: MultiplexerStyle,
 ) -> str:
     """Generate the switch-matrix HDL for `tile` and return it."""
-    genTileSwitchMatrix(writer, tile, False, multiplexer_style=style)
+    gen_tile_switch_matrix(writer, tile, False, multiplexer_style=style)
     return writer.out_file_name.read_text()
 
 

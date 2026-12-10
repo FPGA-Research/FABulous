@@ -33,7 +33,7 @@ from fabulous.fabric_generator.gds_generator.flows.tile_macro_flow import (
     FABulousTileVerilogMacroFlow,
 )
 from fabulous.fabric_generator.gds_generator.gen_io_pin_config_yaml import (
-    generate_IO_pin_order_config,
+    generate_io_pin_order_config,
 )
 from fabulous.fabric_generator.gds_generator.helper import (
     get_pitch,
@@ -45,7 +45,7 @@ from fabulous.fabric_generator.gds_generator.steps.tile_area_opt import OptMode
 from fabulous.fabric_generator.gen_fabric.gen_configmem import (
     generate_tile_config_mem,
 )
-from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import genTileSwitchMatrix
+from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import gen_tile_switch_matrix
 from fabulous.fabric_generator.gen_fabric.gen_tile import (
     generate_super_tile,
     generate_tile,
@@ -186,7 +186,7 @@ class FABulousTile(SequentialFlow):
                 "`gen_all_io_pin_config` in the project to generate it with the "
                 "fabric's channel order."
             )
-            generate_IO_pin_order_config(
+            generate_io_pin_order_config(
                 tile,
                 pin_yaml,
                 external_port_side=external_port_side,
@@ -304,7 +304,7 @@ def _emit_regular_tile_verilog(
     switch_matrix_debug_signal = get_context().switch_matrix_debug_signal
 
     writer.out_file_name = tile_dir / f"{tile.name}_switch_matrix.v"
-    genTileSwitchMatrix(
+    gen_tile_switch_matrix(
         writer,
         tile,
         switch_matrix_debug_signal,

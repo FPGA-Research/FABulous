@@ -51,7 +51,7 @@ def test_supertile_bottom_child_usrclk_connects_to_global(
         name="ST",
         tile_dir=top.tile_dir,
         tiles=[top, bot],
-        tileMap=[[top], [bot]],
+        tile_map=[[top], [bot]],
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
     )
     fabric = Fabric(

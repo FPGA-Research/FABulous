@@ -277,7 +277,7 @@ def generate_fabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         super_tile = fabric.super_tile_dic[k]
                         break
 
-            # The scan lands on the anchor, not the tileMap origin; subtract
+            # The scan lands on the anchor, not the tile_map origin; subtract
             # it to recover the placement base.
             base_x, base_y = x, y
             if super_tile:
@@ -404,7 +404,7 @@ def generate_fabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         ports_pairs.append((p.name, f"Tile_X{x}Y{y}_{p.name}"))
 
             if not fabric.disable_user_clk:
-                dx, dy = USER_CLK_PREDECESSOR[fabric.userCLKSide]
+                dx, dy = USER_CLK_PREDECESSOR[fabric.user_clk_side]
                 if not super_tile:
                     # for userCLK: chain from the neighbour on the entry side,
                     # or the global clock when there is none

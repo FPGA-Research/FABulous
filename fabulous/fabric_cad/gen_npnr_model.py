@@ -268,7 +268,7 @@ def bel_lines(
     return v1_line, v2_lines, v3_lines, constrain_lines
 
 
-def genNextpnrModel(
+def gen_nextpnr_model(
     fabric: Fabric,
     delay_model: FABulousTimingModelInterface | None = None,
     *,
@@ -472,7 +472,7 @@ def generate_nextpnr_model(
         The model's file names, relative to the output directory, mapped to
         their content.
     """
-    pip_str, bel_str, bel_v2_str, bel_v3_str, constrain_str = genNextpnrModel(
+    pip_str, bel_str, bel_v2_str, bel_v3_str, constrain_str = gen_nextpnr_model(
         fabric, delay_model, target=target
     )
     return {

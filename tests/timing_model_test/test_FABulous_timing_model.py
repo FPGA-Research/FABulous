@@ -93,7 +93,7 @@ def make_super_tile(name: str, tile_names: list[str]) -> SuperTile:
         name=name,
         tile_dir=Path(),
         tiles=tiles,
-        tileMap=tile_map,
+        tile_map=tile_map,
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
     )
 

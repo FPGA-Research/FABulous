@@ -35,9 +35,9 @@ DIRECTIONAL_CASES = [
 class TestDirectionalPorts:
     """NORTH/SOUTH/EAST/WEST lines produce an OUTPUT/INPUT port pair."""
 
-    @pytest.mark.parametrize(("kind", "startSide", "endSide"), DIRECTIONAL_CASES)
+    @pytest.mark.parametrize(("kind", "start_side", "end_side"), DIRECTIONAL_CASES)
     def test_two_ports_with_expected_io_and_sides(
-        self, kind: str, startSide: Side, endSide: Side
+        self, kind: str, start_side: Side, end_side: Side
     ) -> None:
         ports, common_wire_pair = parse_port_line(f"{kind},N1BEG,0,-1,N1END,4")
 
@@ -46,11 +46,11 @@ class TestDirectionalPorts:
 
         assert output.io_direction is IO.OUTPUT
         assert output.name == "N1BEG"
-        assert output.side_of_tile is startSide
+        assert output.side_of_tile is start_side
 
         assert input_.io_direction is IO.INPUT
         assert input_.name == "N1END"
-        assert input_.side_of_tile is endSide
+        assert input_.side_of_tile is end_side
 
         assert common_wire_pair == ("N1BEG", "N1END")
 
@@ -146,7 +146,7 @@ class TestPortNameTrailingDigit:
 
 
 class TestUserCLKDirection:
-    """`UserCLKDirection` in the Parameters block sets `Fabric.userCLKSide`."""
+    """`UserCLKDirection` in the Parameters block sets `Fabric.user_clk_side`."""
 
     @staticmethod
     def _set_direction(project: Path, value: str) -> Path:
@@ -172,11 +172,11 @@ class TestUserCLKDirection:
     ) -> None:
         init_context(project)
         fabric = parse_fabric_csv(str(self._set_direction(project, value)))
-        assert fabric.userCLKSide is side
+        assert fabric.user_clk_side is side
 
     def test_default_is_south(self, project: Path) -> None:
         init_context(project)
-        assert parse_fabric_csv(str(project / "fabric.csv")).userCLKSide is Side.SOUTH
+        assert parse_fabric_csv(str(project / "fabric.csv")).user_clk_side is Side.SOUTH
 
     def test_invalid_direction_raises(self, project: Path) -> None:
         init_context(project)
