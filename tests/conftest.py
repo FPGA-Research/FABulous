@@ -215,8 +215,8 @@ def make_empty_tile(
     name: str,
     ports: list[TilePort] | None = None,
     *,
-    tileDir: Path = Path(),
-    matrixDir: Path = Path(),
+    tile_dir: Path = Path(),
+    matrix_dir: Path = Path(),
     pin_order_config: dict | None = None,
     config_bits: int = 0,
     frame_bits_per_row: int = FRAME_BITS_PER_ROW,
@@ -233,12 +233,12 @@ def make_empty_tile(
         name=name,
         ports=ports or [],
         bels=[],
-        tileDir=tileDir,
+        tile_dir=tile_dir,
         switch_matrix=SwitchMatrix(
-            matrix_file=matrixDir, connections={}, hdl_config_bits=config_bits or None
+            matrix_file=matrix_dir, connections={}, hdl_config_bits=config_bits or None
         ),
         gen_ios=[],
-        userCLK=False,
+        user_clk=False,
         pin_order_config=pin_order_config,
         config_mem=ConfigMem.default(
             config_bits,

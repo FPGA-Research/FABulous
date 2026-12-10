@@ -37,7 +37,7 @@ class TestSuperTileLayout:
         t11 = make_empty_tile("T11")
         st = SuperTile(
             name="ST",
-            tileDir=Path(),
+            tile_dir=Path(),
             tiles=[t00, t11],
             tileMap=[[t00, None], [None, t11]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
@@ -49,7 +49,7 @@ class TestSuperTileLayout:
         # Ragged layout: top row is wider.
         st = SuperTile(
             name="ST",
-            tileDir=Path(),
+            tile_dir=Path(),
             tiles=[t],
             tileMap=[[t, t, t], [t, None]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
@@ -60,7 +60,7 @@ class TestSuperTileLayout:
         t = make_empty_tile("T")
         st = SuperTile(
             name="ST",
-            tileDir=Path(),
+            tile_dir=Path(),
             tiles=[t],
             tileMap=[[t], [t], [t]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
@@ -89,7 +89,7 @@ class TestSuperTilePortQueries:
 
         st = SuperTile(
             name="ST",
-            tileDir=Path(),
+            tile_dir=Path(),
             tiles=[tile],
             tileMap=[[tile]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
@@ -124,7 +124,7 @@ class TestSuperTilePortQueries:
 
         st = SuperTile(
             name="ST",
-            tileDir=Path(),
+            tile_dir=Path(),
             tiles=[left, right],
             tileMap=[[left, right]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
@@ -167,7 +167,7 @@ class TestSuperTileMinDieArea:
 
         st = SuperTile(
             name="ST",
-            tileDir=Path(),
+            tile_dir=Path(),
             tiles=[a, b],
             tileMap=[[a, b]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
@@ -194,7 +194,7 @@ class TestSuperTileMinDieArea:
         )
         st = SuperTile(
             name="ST",
-            tileDir=Path(),
+            tile_dir=Path(),
             tiles=[a],
             tileMap=[[a]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),

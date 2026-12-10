@@ -23,7 +23,7 @@ from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import (
     gen_super_tile_switch_matrix,
     genTileSwitchMatrix,
 )
-from fabulous.fabric_generator.parser.parse_csv import parse_port_line, parseFabricCSV
+from fabulous.fabric_generator.parser.parse_csv import parse_fabric_csv, parse_port_line
 from fabulous.fabric_generator.parser.parse_switchmatrix import parseMatrix
 from fabulous.fabulous_settings import init_context
 from tests.conftest import make_empty_tile, make_muladd_bel, sjump_port
@@ -197,7 +197,9 @@ class TestHdlSwitchMatrix:
     def test_generation_skips_hdl_matrix(self, tmp_path: Path) -> None:
         v = tmp_path / "T_switch_matrix.v"
         v.write_text("// NumberOfConfigBits: 0\nmodule T(); endmodule\n")
-        tile = make_empty_tile("T", tileDir=tmp_path, matrixDir=v, pin_order_config={})
+        tile = make_empty_tile(
+            "T", tile_dir=tmp_path, matrix_dir=v, pin_order_config={}
+        )
         # No writer is needed: an HDL matrix returns before any RTL is emitted.
         # (A non-HDL matrix would dereference the None writer and raise.)
         genTileSwitchMatrix(cast("CodeGenerator", None), tile, False)
@@ -208,7 +210,7 @@ class TestPreserveListOrderEndToEnd:
 
     def test_flag_reorders_but_preserves_connectivity(self, project: Path) -> None:
         init_context(project)
-        default = parseFabricCSV(project / "fabric.csv")
+        default = parse_fabric_csv(project / "fabric.csv")
 
         fabric_csv = project / "fabric.csv"
         fabric_csv.write_text(
@@ -216,7 +218,7 @@ class TestPreserveListOrderEndToEnd:
                 "ParametersEnd", "PreserveListOrder,TRUE\nParametersEnd"
             )
         )
-        preserved = parseFabricCSV(project / "fabric.csv")
+        preserved = parse_fabric_csv(project / "fabric.csv")
 
         default_conns = {
             t.name: t.switch_matrix.connections for t in default.tile_dic.values()
@@ -259,7 +261,7 @@ class TestMissingMatrix:
             )
         )
         with pytest.raises(InvalidTileDefinition):
-            parseFabricCSV(project / "fabric.csv")
+            parse_fabric_csv(project / "fabric.csv")
 
 
 _INPUT_ASSIGN = re.compile(r"assign\s+(\w+)_input\s*=\s*\{([^}]*)\};")
@@ -281,12 +283,12 @@ class TestPreserveListOrderGeneration:
     ) -> tuple[Tile, dict[str, list[str]]]:
         """Generate a tile's switch matrix and return its `{port}_input` RHS lists."""
         init_context(fabric_csv.parent)
-        tile = find_switch_matrix_tile(parseFabricCSV(fabric_csv))
+        tile = find_switch_matrix_tile(parse_fabric_csv(fabric_csv))
         writer = code_generator_factory(".v", f"{tile.name}_switch_matrix")
         genTileSwitchMatrix(
             writer, tile, False, multiplexer_style=MultiplexerStyle.CUSTOM
         )
-        rtl = writer.outFileName.read_text()
+        rtl = writer.out_file_name.read_text()
         return tile, {
             m.group(1): m.group(2).split(",") for m in _INPUT_ASSIGN.finditer(rtl)
         }
@@ -350,14 +352,14 @@ class TestSuperTileSwitchMatrixConstants:
         bot = make_empty_tile(
             "DSP_bot",
             [sjump_port("x", IO.OUTPUT, wire_count=1)],
-            tileDir=tmp_path,
-            matrixDir=tmp_path / "DSP_bot_switch_matrix.list",
+            tile_dir=tmp_path,
+            matrix_dir=tmp_path / "DSP_bot_switch_matrix.list",
             pin_order_config={},
         )
         bel = make_muladd_bel([("SUPER_A0", IO.INPUT), ("SUPER_B0", IO.INPUT)])
         supertile = SuperTile(
             name="DSP",
-            tileDir=tmp_path,
+            tile_dir=tmp_path,
             tiles=[bot],
             tileMap=[[bot]],
             bels=[bel],
@@ -366,7 +368,7 @@ class TestSuperTileSwitchMatrixConstants:
         )
         writer = code_generator_factory(".v", "DSP_switch_matrix")
         gen_super_tile_switch_matrix(writer, supertile)
-        return writer.outFileName.read_text()
+        return writer.out_file_name.read_text()
 
     def test_constants_declared(
         self,

@@ -144,19 +144,19 @@ class TestEmitTileVerilog:
         tile_dir.mkdir()
         mock_tile: MagicMock = mocker.MagicMock(spec=Tile)
         mock_tile.name = "LUT4AB"
-        mock_tile.tileDir = tile_dir / "LUT4AB.csv"
-        mock_tile.globalConfigBits = 16
+        mock_tile.tile_dir = tile_dir / "LUT4AB.csv"
+        mock_tile.global_config_bits = 16
 
         actual_paths: list[Path] = []
         gen_sm = mocker.patch.object(plugin_tile_flow, "genTileSwitchMatrix")
         gen_sm.side_effect = lambda *_args, **_kwargs: actual_paths.append(
-            mock_writer.outFileName
+            mock_writer.out_file_name
         )
         # The config-mem module names its own file, from the tile directory.
         gen_cm = mocker.patch.object(plugin_tile_flow, "generate_tile_config_mem")
         gen_tile = mocker.patch.object(plugin_tile_flow, "generate_tile")
         gen_tile.side_effect = lambda *_args, **_kwargs: actual_paths.append(
-            mock_writer.outFileName
+            mock_writer.out_file_name
         )
         mocker.patch.object(
             plugin_tile_flow,
@@ -199,10 +199,10 @@ class TestEmitTileVerilog:
         bot_dir.mkdir()
         top_tile: MagicMock = mocker.MagicMock(spec=Tile)
         top_tile.name = "DSP_top"
-        top_tile.tileDir = top_dir / "DSP_top.csv"
+        top_tile.tile_dir = top_dir / "DSP_top.csv"
         bot_tile: MagicMock = mocker.MagicMock(spec=Tile)
         bot_tile.name = "DSP_bot"
-        bot_tile.tileDir = bot_dir / "DSP_bot.csv"
+        bot_tile.tile_dir = bot_dir / "DSP_bot.csv"
         mock_supertile: MagicMock = mocker.MagicMock(spec=SuperTile)
         mock_supertile.name = "DSP"
         mock_supertile.tiles = [top_tile, bot_tile]
@@ -211,7 +211,7 @@ class TestEmitTileVerilog:
             plugin_tile_flow,
             "_emit_regular_tile_verilog",
         )
-        gen_super = mocker.patch.object(plugin_tile_flow, "generateSuperTile")
+        gen_super = mocker.patch.object(plugin_tile_flow, "generate_super_tile")
 
         _emit_tile_verilog(
             mock_writer,
@@ -225,7 +225,7 @@ class TestEmitTileVerilog:
             top_dir,
             bot_dir,
         ]
-        assert mock_writer.outFileName == tile_dir / "DSP.v"
+        assert mock_writer.out_file_name == tile_dir / "DSP.v"
         gen_super.assert_called_once()
 
 
@@ -266,9 +266,9 @@ class TestFABulousTileRunAdapter:
         mock_tile: MagicMock = mocker.MagicMock(spec=Tile)
         mock_tile.get_min_die_area.return_value = (Decimal(10), Decimal(10))
         mock_tile.name = "LUT4AB"
-        mock_tile.tileDir = tile_dir / "LUT4AB.csv"
+        mock_tile.tile_dir = tile_dir / "LUT4AB.csv"
         mock_tile.bels = []
-        mock_tile.globalConfigBits = 0
+        mock_tile.global_config_bits = 0
 
         init_ctx = mocker.patch.object(plugin_tile_flow, "init_context")
         mocker.patch.object(

@@ -596,11 +596,11 @@ def parse_tiles_csv(
                 name=tile_name,
                 ports=ports,
                 bels=bels,
-                tileDir=file_name,
+                tile_dir=file_name,
                 switch_matrix=switch_matrix,
                 config_mem=empty_config_mem(config_mem_csv),
                 gen_ios=gen_ios,
-                userCLK=with_user_clk,
+                user_clk=with_user_clk,
             )
         )
 
@@ -772,7 +772,7 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
             tileMap.append(row)
 
         with_user_clk = any(bel.with_user_clk for bel in bels)
-        # tileDir is the supertile CSV file path, matching Tile.tileDir.
+        # tile_dir is the supertile CSV file path, matching Tile.tile_dir.
         super_tile_csv = file_name.absolute()
         super_tile = SuperTile(
             name,
@@ -926,7 +926,7 @@ def _add_unique_tiles(tile_dic: dict[str, Tile], new_tiles: list[Tile]) -> None:
         if new_tile.name in tile_dic:
             raise InvalidFabricDefinition(
                 f"Tile {new_tile.name} is defined in both "
-                f"{tile_dic[new_tile.name].tileDir} and {new_tile.tileDir}; "
+                f"{tile_dic[new_tile.name].tile_dir} and {new_tile.tile_dir}; "
                 "rename one or remove a Tile line."
             )
         tile_dic[new_tile.name] = new_tile
@@ -940,13 +940,13 @@ def _add_unique_supertiles(
         if new_supertile.name in super_tile_dic:
             raise InvalidFabricDefinition(
                 f"Supertile {new_supertile.name} is defined in both "
-                f"{super_tile_dic[new_supertile.name].tileDir} and "
-                f"{new_supertile.tileDir}; rename one or remove a Supertile line."
+                f"{super_tile_dic[new_supertile.name].tile_dir} and "
+                f"{new_supertile.tile_dir}; rename one or remove a Supertile line."
             )
         super_tile_dic[new_supertile.name] = new_supertile
 
 
-def parseFabricCSV(file_name: str | Path) -> Fabric:
+def parse_fabric_csv(file_name: str | Path) -> Fabric:
     """Parse a CSV file and returns a fabric object.
 
     Parameters
@@ -1042,8 +1042,8 @@ def parseFabricCSV(file_name: str | Path) -> Fabric:
     height = 0
     width = 0
     config_bit_mode = DEFAULT_CONFIG_BIT_MODE
-    frameBitsPerRow = FRAME_BITS_PER_ROW
-    maxFramesPerCol = MAX_FRAMES_PER_COL
+    frame_bits_per_row = FRAME_BITS_PER_ROW
+    max_frames_per_col = MAX_FRAMES_PER_COL
     package = f"{DEFAULT_PACKAGE};"
     generate_delay_in_switch_matrix = DEFAULT_SWITCH_MATRIX_DELAY
     multiplexer_style = DEFAULT_MULTIPLEXER_STYLE
@@ -1093,9 +1093,9 @@ def parseFabricCSV(file_name: str | Path) -> Fabric:
                     "Valid options are frame_based and FlipFlopChain."
                 )
         elif i[0].startswith("FrameBitsPerRow"):
-            frameBitsPerRow = int(i[1])
+            frame_bits_per_row = int(i[1])
         elif i[0].startswith("MaxFramesPerCol"):
-            maxFramesPerCol = int(i[1])
+            max_frames_per_col = int(i[1])
         elif i[0].startswith("Package"):
             package = i[1]
         elif i[0].startswith("GenerateDelayInSwitchMatrix"):
@@ -1213,8 +1213,8 @@ def parseFabricCSV(file_name: str | Path) -> Fabric:
         holder.config_mem = _read_config_mem(
             holder.config_mem,
             config_bit_mode=config_bit_mode,
-            frame_bits_per_row=frameBitsPerRow,
-            max_frames_per_col=maxFramesPerCol,
+            frame_bits_per_row=frame_bits_per_row,
+            max_frames_per_col=max_frames_per_col,
         )
 
     return Fabric(
@@ -1223,8 +1223,8 @@ def parseFabricCSV(file_name: str | Path) -> Fabric:
         number_of_columns=width,
         number_of_rows=height,
         config_bit_mode=config_bit_mode,
-        frameBitsPerRow=frameBitsPerRow,
-        maxFramesPerCol=maxFramesPerCol,
+        frame_bits_per_row=frame_bits_per_row,
+        max_frames_per_col=max_frames_per_col,
         package=package,
         generate_delay_in_switch_matrix=generate_delay_in_switch_matrix,
         multiplexer_style=multiplexer_style,

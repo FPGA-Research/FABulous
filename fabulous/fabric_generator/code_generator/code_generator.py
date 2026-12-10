@@ -19,7 +19,7 @@ class CodeGenerator(abc.ABC):
     """Suffix of the files this generator emits, including the dot."""
 
     @property
-    def outFileName(self) -> Path:
+    def out_file_name(self) -> Path:
         """Get the output file path.
 
         Returns
@@ -57,16 +57,16 @@ class CodeGenerator(abc.ABC):
             f.write("\n".join(self._content))
         self._content = []
 
-    @outFileName.setter
-    def outFileName(self, outFileName: Path) -> None:
+    @out_file_name.setter
+    def out_file_name(self, out_file_name: Path) -> None:
         """Set the output file path.
 
         Parameters
         ----------
-        outFileName : Path
+        out_file_name : Path
             The output file path to set.
         """
-        self._outFileName = outFileName
+        self._outFileName = out_file_name
 
     def _add(self, line: str, indent_level: int = 0) -> None:
         """Add a line to the content with optional indentation.

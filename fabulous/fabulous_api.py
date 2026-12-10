@@ -54,14 +54,14 @@ from fabulous.fabric_generator.gen_fabric.fabric_automation import gen_io_bel
 from fabulous.fabric_generator.gen_fabric.gen_configmem import (
     generate_super_tile_config_mem,
 )
-from fabulous.fabric_generator.gen_fabric.gen_fabric import generateFabric
+from fabulous.fabric_generator.gen_fabric.gen_fabric import generate_fabric
 from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import (
     gen_super_tile_switch_matrix,
     genTileSwitchMatrix,
 )
 from fabulous.fabric_generator.gen_fabric.gen_tile import (
+    generate_super_tile,
     generate_tile,
-    generateSuperTile,
 )
 from fabulous.fabric_generator.gen_fabric.gen_top_wrapper import generate_top_wrapper
 from fabulous.fabulous_settings import get_context
@@ -155,7 +155,7 @@ class FABulous_API:
             Directory path where output files will be saved.
         """
         logger.info(f"Output file: {output_dir}")
-        self.writer.outFileName = output_dir
+        self.writer.out_file_name = output_dir
 
     def loadFabric(self, fabric_dir: Path) -> None:
         """Load fabric data from a file.
@@ -278,10 +278,10 @@ class FABulous_API:
         tile_name : str
             Name of the tile generated.
         frame_bit_per_row : int | None
-            Override for the fabric's ``frameBitsPerRow``. If ``None``, the value
+            Override for the fabric's ``frame_bits_per_row``. If ``None``, the value
             from ``self.fabric`` is used.
         max_frame_per_col : int | None
-            Override for the fabric's ``maxFramesPerCol``. If ``None``, the value
+            Override for the fabric's ``max_frames_per_col``. If ``None``, the value
             from ``self.fabric`` is used.
         disable_user_clk : bool | None
             Override for the fabric's ``disable_user_clk``. If ``None``, the value
@@ -297,10 +297,10 @@ class FABulous_API:
             tile,
             frame_bit_per_row
             if frame_bit_per_row is not None
-            else self.fabric.frameBitsPerRow,
+            else self.fabric.frame_bits_per_row,
             max_frame_per_col
             if max_frame_per_col is not None
-            else self.fabric.maxFramesPerCol,
+            else self.fabric.max_frames_per_col,
             disable_user_clk
             if disable_user_clk is not None
             else self.fabric.disable_user_clk,
@@ -319,17 +319,17 @@ class FABulous_API:
     ) -> None:
         """Generate a super tile based on its name.
 
-        Using 'generateSuperTile' defined in 'fabric_gen.py'.
+        Using 'generate_super_tile' defined in 'fabric_gen.py'.
 
         Parameters
         ----------
         tile_name : str
             Name of the super tile generated.
         frame_bit_per_row : int | None
-            Override for the fabric's ``frameBitsPerRow``. If ``None``, the value
+            Override for the fabric's ``frame_bits_per_row``. If ``None``, the value
             from ``self.fabric`` is used.
         max_frame_per_col : int | None
-            Override for the fabric's ``maxFramesPerCol``. If ``None``, the value
+            Override for the fabric's ``max_frames_per_col``. If ``None``, the value
             from ``self.fabric`` is used.
         disable_user_clk : bool | None
             Override for the fabric's ``disable_user_clk``. If ``None``, the value
@@ -339,15 +339,15 @@ class FABulous_API:
             from ``self.fabric`` is used.
         """
         tile = self.fabric.get_super_tile_by_name(tile_name)
-        generateSuperTile(
+        generate_super_tile(
             self.writer,
             tile,
             frame_bit_per_row
             if frame_bit_per_row is not None
-            else self.fabric.frameBitsPerRow,
+            else self.fabric.frame_bits_per_row,
             max_frame_per_col
             if max_frame_per_col is not None
-            else self.fabric.maxFramesPerCol,
+            else self.fabric.max_frames_per_col,
             disable_user_clk
             if disable_user_clk is not None
             else self.fabric.disable_user_clk,
@@ -409,11 +409,11 @@ class FABulous_API:
                 "supertile; a supertile cannot be the master of another."
             )
         master = master_type.config_mem
-        if master.config_bits != master_type.globalConfigBits:
+        if master.config_bits != master_type.global_config_bits:
             # An ungenerated master reads as all free crosspoints.
             raise ValueError(
                 f"{master_tile.name}, the master tile of {tile_name}, maps "
-                f"{master.config_bits} of its {master_type.globalConfigBits} "
+                f"{master.config_bits} of its {master_type.global_config_bits} "
                 "configuration bits. Generate its mapping before the "
                 "supertile takes the crosspoints it leaves free."
             )
@@ -427,9 +427,9 @@ class FABulous_API:
     def gen_fabric(self) -> None:
         """Generate the entire fabric layout.
 
-        Via 'generateFabric' defined in 'fabric_gen.py'.
+        Via 'generate_fabric' defined in 'fabric_gen.py'.
         """
-        generateFabric(self.writer, self.fabric)
+        generate_fabric(self.writer, self.fabric)
 
     def gen_geometry(self, geom_padding: int = 8) -> None:
         """Generate geometry based on the fabric data and save it to CSV.
@@ -440,7 +440,7 @@ class FABulous_API:
             Padding value for geometry generation, by default 8.
         """
         self.geometry_generator.generate_geometry(geom_padding)
-        self.geometry_generator.save_to_csv(self.writer.outFileName)
+        self.geometry_generator.save_to_csv(self.writer.out_file_name)
 
     def gen_top_wrapper(self) -> None:
         """Generate the top wrapper for the fabric.
@@ -645,10 +645,10 @@ class FABulous_API:
         gio_config_access = [gio for gio in tile.gen_ios if gio.config_access]
 
         if gios:
-            bel_path = tile.tileDir.parent / f"{tile.name}_GenIO.{suffix}"
+            bel_path = tile.tile_dir.parent / f"{tile.name}_GenIO.{suffix}"
             bels.append(gen_io_bel(gios, bel_path, True))
         if gio_config_access:
-            bel_path = tile.tileDir.parent / f"{tile.name}_ConfigAccess_GenIO.{suffix}"
+            bel_path = tile.tile_dir.parent / f"{tile.name}_ConfigAccess_GenIO.{suffix}"
             bels.append(gen_io_bel(gio_config_access, bel_path, True))
 
         # update fabric tile_dic with generated IO BELs

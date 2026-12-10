@@ -18,7 +18,7 @@ from fabulous.fabric_definition.switch_matrix import SwitchMatrix
 from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_definition.yosys_obj import Bit, BitVector, YosysJson
 from fabulous.fabric_generator.code_generator.code_generator import CodeGenerator
-from fabulous.fabric_generator.parser.parse_csv import parseFabricCSV
+from fabulous.fabric_generator.parser.parse_csv import parse_fabric_csv
 from fabulous.fabulous_settings import get_context, init_context
 
 
@@ -76,8 +76,8 @@ def mk_tile(tmp_path: Path) -> Callable[[str], Tile]:
 def default_fabric(mocker: MockerFixture) -> Fabric:
     """Create a Fabric instance with given parameters."""
     fabric = mocker.create_autospec(Fabric, spec_set=False)
-    fabric.frameBitsPerRow = 32
-    fabric.maxFramesPerCol = 20
+    fabric.frame_bits_per_row = 32
+    fabric.max_frames_per_col = 20
     fabric.name = "DefaultFabric"
     fabric.config_bit_mode = ConfigBitMode.FRAME_BASED
     return fabric
@@ -88,7 +88,7 @@ def default_tile(mocker: MockerFixture) -> Tile:
     """Create a Tile instance with given parameters."""
     tile = mocker.create_autospec(Tile, spec_set=False)
     tile.name = "DefaultTile"
-    tile.globalConfigBits = 127
+    tile.global_config_bits = 127
     return tile
 
 
@@ -138,7 +138,7 @@ def parsed_default_fabric(project: Path) -> Fabric:
         The parsed fabric of the default project.
     """
     init_context(project)
-    return parseFabricCSV(project / "fabric.csv")
+    return parse_fabric_csv(project / "fabric.csv")
 
 
 @pytest.fixture
@@ -226,8 +226,8 @@ def fabric_config(request: pytest.FixtureRequest, mocker: MockerFixture) -> Fabr
     """Parametric fabric configurations for testing different scenarios."""
     config = request.param
     fabric = mocker.create_autospec(Fabric, spec_set=False)
-    fabric.frameBitsPerRow = config.frame_bits_per_row
-    fabric.maxFramesPerCol = config.max_frames_per_col
+    fabric.frame_bits_per_row = config.frame_bits_per_row
+    fabric.max_frames_per_col = config.max_frames_per_col
     fabric.name = config.name
     fabric.config_bit_mode = config.config_bit_mode
     return fabric
@@ -249,7 +249,7 @@ def tile_config(request: pytest.FixtureRequest, mocker: MockerFixture) -> Tile:
     config = request.param
     tile = mocker.create_autospec(Tile, spec_set=False)
     tile.name = config.name
-    tile.globalConfigBits = config.global_config_bits
+    tile.global_config_bits = config.global_config_bits
     return tile
 
 
@@ -416,11 +416,11 @@ def configmem_list(
 
         poss = list(
             itertools.product(
-                range(fabric.maxFramesPerCol), range(fabric.frameBitsPerRow + 1)
+                range(fabric.max_frames_per_col), range(fabric.frame_bits_per_row + 1)
             )
         )
         shuffle(poss)
-        config_final = poss[: tile.globalConfigBits]
+        config_final = poss[: tile.global_config_bits]
 
         def generate_mask(bits_used: int, total_bits: int) -> str:
             """Generate a random bit mask with specified number of '1's and '0's.
@@ -456,13 +456,13 @@ def configmem_list(
                 frame_groups[frame_index] = []
             frame_groups[frame_index].append(bits_in_frame)
 
-        for frame_index in range(fabric.maxFramesPerCol):
+        for frame_index in range(fabric.max_frames_per_col):
             if frame_index not in frame_groups:
                 configmems.append(
                     ConfigMemFrame(
                         frame_name=f"frame{frame_index}",
                         frame_index=frame_index,
-                        width=fabric.frameBitsPerRow,
+                        width=fabric.frame_bits_per_row,
                         bits={},
                     )
                 )
@@ -470,14 +470,14 @@ def configmem_list(
             bits_list = frame_groups[frame_index]
             total_bits_in_frame = len(bits_list)
 
-            bits_used = min(total_bits_in_frame, fabric.frameBitsPerRow)
+            bits_used = min(total_bits_in_frame, fabric.frame_bits_per_row)
 
             if bits_used > 0:
                 bit_ranges = list(
                     range(total_bits_assigned, total_bits_assigned + bits_used)
                 )
                 random.shuffle(bit_ranges)
-                mask = generate_mask(bits_used, fabric.frameBitsPerRow)
+                mask = generate_mask(bits_used, fabric.frame_bits_per_row)
                 lines = [
                     len(mask) - 1 - k for k, char in enumerate(mask) if char == "1"
                 ]
@@ -485,7 +485,7 @@ def configmem_list(
                     ConfigMemFrame(
                         frame_name=f"frame{frame_index}",
                         frame_index=frame_index,
-                        width=fabric.frameBitsPerRow,
+                        width=fabric.frame_bits_per_row,
                         bits=dict(zip(lines, bit_ranges, strict=True)),
                     )
                 )
@@ -511,11 +511,11 @@ def code_generator_factory(tmp_path: Path) -> Callable[[str, str], CodeGenerator
 
         if extension == ".v":
             writer = VerilogCodeGenerator()
-            writer.outFileName = output_file
+            writer.out_file_name = output_file
             return writer
         if extension == ".vhd":
             writer = VHDLCodeGenerator()
-            writer.outFileName = output_file
+            writer.out_file_name = output_file
             return writer
         raise ValueError(f"Unsupported extension: {extension}")
 

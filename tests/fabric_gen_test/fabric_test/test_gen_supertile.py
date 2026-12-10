@@ -1,4 +1,4 @@
-"""Connectivity tests for `generateSuperTile` RTL emission.
+"""Connectivity tests for `generate_super_tile` RTL emission.
 
 Every test here elaborates the generated supertile with Yosys (via
 `YosysJson`) and checks the _netlist_, not the RTL text. Two terminals are
@@ -48,7 +48,7 @@ from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
     VerilogCodeGenerator,
 )
-from fabulous.fabric_generator.gen_fabric.gen_tile import generateSuperTile
+from fabulous.fabric_generator.gen_fabric.gen_tile import generate_super_tile
 from fabulous.fabric_generator.parser.parse_csv import parse_port_line
 from tests.fabric_definition.conftest import make_empty_tile
 from tests.fabric_gen_test.conftest import GridConnectivity, Netlist
@@ -109,7 +109,7 @@ def _tile_stub(
     hierarchy and assign net IDs to every instance port. The body is empty on
     purpose, since the tests check how the wrapper wires instances together, not
     what a tile does internally. Port set / widths mirror what
-    `generateSuperTile` connects (FrameBitsPerRow=32, MaxFramesPerCol=20).
+    `generate_super_tile` connects (FrameBitsPerRow=32, MaxFramesPerCol=20).
     """
     decls: list[str] = []
     for p in (
@@ -193,15 +193,15 @@ def supertile_netlist(
         tiles = [t for row in tileMap for t in row if t is not None]
         st = SuperTile(
             name="ST",
-            tileDir=Path(),
+            tile_dir=Path(),
             tiles=tiles,
             tileMap=tileMap,
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         out = tmp_path / "ST.v"
         writer = VerilogCodeGenerator()
-        writer.outFileName = out
-        generateSuperTile(
+        writer.out_file_name = out
+        generate_super_tile(
             writer,
             st,
             disable_user_clk=disable_user_clk,
@@ -448,7 +448,7 @@ class TestFlipFlopChainConnectivity:
 
     @staticmethod
     def _chain_order(tileMap: list[list[Tile | None]]) -> list[tuple[int, int]]:
-        """Occupied cells in the same row-major order generateSuperTile uses."""
+        """Occupied cells in the same row-major order generate_super_tile uses."""
         return [
             (x, y)
             for y, row in enumerate(tileMap)
@@ -520,11 +520,11 @@ class TestBelExternalPorts:
             name="BelTile",
             ports=[],
             bels=[bel],
-            tileDir=Path(),
+            tile_dir=Path(),
             switch_matrix=SwitchMatrix(matrix_file=Path(), connections={}),
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
             gen_ios=[],
-            userCLK=False,
+            user_clk=False,
         )
         net = supertile_netlist([[tile]])
 
@@ -557,11 +557,11 @@ class TestInterTileRouting:
                 )
             ],
             bels=[],
-            tileDir=Path(),
+            tile_dir=Path(),
             switch_matrix=SwitchMatrix(matrix_file=Path(), connections={}),
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
             gen_ios=[],
-            userCLK=False,
+            user_clk=False,
         )
         right = Tile(
             name="Right",
@@ -580,11 +580,11 @@ class TestInterTileRouting:
                 )
             ],
             bels=[],
-            tileDir=Path(),
+            tile_dir=Path(),
             switch_matrix=SwitchMatrix(matrix_file=Path(), connections={}),
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
             gen_ios=[],
-            userCLK=False,
+            user_clk=False,
         )
         net = supertile_netlist([[left, right]])
 
@@ -624,16 +624,16 @@ class TestInterTileRouting:
         bottom = _tile_from_rows("Bot", _ROWS[:2])
         st = SuperTile(
             name="ST",
-            tileDir=Path(),
+            tile_dir=Path(),
             tiles=[top, bottom],
             tileMap=[[top], [bottom]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         writer = VerilogCodeGenerator()
-        writer.outFileName = tmp_path / "ST.v"
+        writer.out_file_name = tmp_path / "ST.v"
 
         with pytest.raises(InvalidSupertileDefinition, match="Ci"):
-            generateSuperTile(writer, st)
+            generate_super_tile(writer, st)
 
 
 class TestSingleTile:

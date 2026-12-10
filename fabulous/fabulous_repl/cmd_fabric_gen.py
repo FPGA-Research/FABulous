@@ -479,7 +479,7 @@ class FabricGenCommandSet(ReplCommandSet):
 
         output_path = output
         if output_path is None:
-            output_path = tile_obj.tileDir.parent / "io_pin_order.yaml"
+            output_path = tile_obj.tile_dir.parent / "io_pin_order.yaml"
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         repl.fabulous_api.gen_io_pin_order_config(tile_obj, output_path)
@@ -500,7 +500,7 @@ class FabricGenCommandSet(ReplCommandSet):
         """
         repl = self._cmd
         for tile in repl.fabulous_api.fabric.get_all_unique_tiles():
-            output_path = tile.tileDir.parent / "io_pin_order.yaml"
+            output_path = tile.tile_dir.parent / "io_pin_order.yaml"
             repl.fabulous_api.gen_io_pin_order_config(tile, output_path)
             logger.info(f"Generated IO pin config at {output_path}")
         logger.info("IO pin config generation complete")

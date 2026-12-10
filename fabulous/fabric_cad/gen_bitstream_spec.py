@@ -33,7 +33,7 @@ def border_rows_have_config_bits(fabric: Fabric) -> bool:
 
     border_rows = (fabric.tile[0], fabric.tile[-1])
     return any(
-        tile is not None and tile.globalConfigBits > 0
+        tile is not None and tile.global_config_bits > 0
         for row in border_rows
         for tile in row
     )
@@ -57,9 +57,11 @@ def bit_positions(memory: ConfigMem, fabric: Fabric) -> list[int]:
     list[int]
         The position of every bit of the grid, indexed by configuration bit.
     """
-    positions = [-1] * (fabric.maxFramesPerCol * fabric.frameBitsPerRow)
+    positions = [-1] * (fabric.max_frames_per_col * fabric.frame_bits_per_row)
     for crosspoint, bit in memory.bit_at.items():
-        positions[bit] = crosspoint.data_bit + fabric.frameBitsPerRow * crosspoint.frame
+        positions[bit] = (
+            crosspoint.data_bit + fabric.frame_bits_per_row * crosspoint.frame
+        )
     return positions
 
 
@@ -97,8 +99,8 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
         "FrameMap": {},
         "FrameMapEncode": {},
         "ArchSpecs": {
-            "MaxFramesPerCol": fabric.maxFramesPerCol,
-            "FrameBitsPerRow": fabric.frameBitsPerRow,
+            "MaxFramesPerCol": fabric.max_frames_per_col,
+            "FrameBitsPerRow": fabric.frame_bits_per_row,
             "FrameSelectWidth": fabric.frame_select_width,
             "DesyncBit": fabric.desync_flag,
             "SyncHeaderHex": fabric.sync_header_hex,
@@ -128,19 +130,21 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
         for x, tile in enumerate(row):
             if tile is None:
                 continue
-            if tile.globalConfigBits == 0:
+            if tile.global_config_bits == 0:
                 # Every pip of such a tile is single-sink, so no position is read.
                 logger.info(f"No config memory for X{x}Y{y}_{tile.name}.")
                 spec_data["FrameMap"][tile.name] = {}
                 spec_data["FrameMapEncode"][tile.name] = {}
-                positions = [-1] * (fabric.maxFramesPerCol * fabric.frameBitsPerRow)
+                positions = [-1] * (
+                    fabric.max_frames_per_col * fabric.frame_bits_per_row
+                )
             else:
                 # Grid cells are deep copies; the memory lives on the tile type.
                 memory = fabric.tile_dic[tile.name].config_mem
-                if memory.config_bits != tile.globalConfigBits:
+                if memory.config_bits != tile.global_config_bits:
                     raise ValueError(
                         f"{tile.name} holds {memory.config_bits} configuration "
-                        f"bits in {memory} for {tile.globalConfigBits} bits."
+                        f"bits in {memory} for {tile.global_config_bits} bits."
                     )
 
                 positions = bit_positions(memory, fabric)
@@ -207,7 +211,7 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
 
         st_config_bits = super_tile.total_config_bits
 
-        st_positions = [-1] * (fabric.maxFramesPerCol * fabric.frameBitsPerRow)
+        st_positions = [-1] * (fabric.max_frames_per_col * fabric.frame_bits_per_row)
         st_frame_map: dict[int, str] = {}
         if st_config_bits > 0:
             st_memory = super_tile.config_mem
@@ -241,7 +245,7 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
 
             frame_map = spec_data["FrameMap"].setdefault(master_tile.name, {})
             for frame_idx, mask in st_frame_map.items():
-                existing = frame_map.get(frame_idx, "0" * fabric.frameBitsPerRow)
+                existing = frame_map.get(frame_idx, "0" * fabric.frame_bits_per_row)
                 frame_map[frame_idx] = "".join(
                     "1" if a == "1" or b == "1" else "0"
                     for a, b in zip(existing, mask, strict=True)

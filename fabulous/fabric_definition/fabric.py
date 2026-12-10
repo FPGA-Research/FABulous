@@ -97,9 +97,9 @@ class Fabric:
     config_bit_mode : ConfigBitMode
         The configuration bit mode of the fabric.
         Currently supports frame based or ff chain
-    frameBitsPerRow : int
+    frame_bits_per_row : int
         The number of frame bits per row of the fabric
-    maxFramesPerCol : int
+    max_frames_per_col : int
         The maximum number of frames per column of the fabric
     package : str
         The extra package used by the fabric. Only useful for VHDL output.
@@ -155,8 +155,8 @@ class Fabric:
     number_of_rows: int = DEFAULT_NUMBER_OF_ROWS
     number_of_columns: int = DEFAULT_NUMBER_OF_COLUMNS
     config_bit_mode: ConfigBitMode = DEFAULT_CONFIG_BIT_MODE
-    frameBitsPerRow: int = FRAME_BITS_PER_ROW
-    maxFramesPerCol: int = MAX_FRAMES_PER_COL
+    frame_bits_per_row: int = FRAME_BITS_PER_ROW
+    max_frames_per_col: int = MAX_FRAMES_PER_COL
     package: str = DEFAULT_PACKAGE
     generate_delay_in_switch_matrix: int = DEFAULT_SWITCH_MATRIX_DELAY
     multiplexer_style: MultiplexerStyle = DEFAULT_MULTIPLEXER_STYLE
@@ -198,15 +198,15 @@ class Fabric:
                 f"{MAX_FABRIC_COLUMNS}."
             )
 
-        if self.frameBitsPerRow != FRAME_BITS_PER_ROW:
+        if self.frame_bits_per_row != FRAME_BITS_PER_ROW:
             raise ValueError(
-                "Due to bitstream limitations, frameBitsPerRow must be "
+                "Due to bitstream limitations, frame_bits_per_row must be "
                 f"{FRAME_BITS_PER_ROW}."
             )
 
-        if self.maxFramesPerCol != MAX_FRAMES_PER_COL:
+        if self.max_frames_per_col != MAX_FRAMES_PER_COL:
             raise ValueError(
-                "Due to bitstream limitations, maxFramesPerCol must be "
+                "Due to bitstream limitations, max_frames_per_col must be "
                 f"{MAX_FRAMES_PER_COL}."
             )
 
@@ -598,8 +598,8 @@ class Fabric:
         fabric += f"number_of_columns: {self.number_of_columns}\n"
         fabric += f"number_of_rows: {self.number_of_rows}\n"
         fabric += f"config_bit_mode: {self.config_bit_mode}\n"
-        fabric += f"frameBitsPerRow: {self.frameBitsPerRow}\n"
-        fabric += f"maxFramesPerCol: {self.maxFramesPerCol}\n"
+        fabric += f"frame_bits_per_row: {self.frame_bits_per_row}\n"
+        fabric += f"max_frames_per_col: {self.max_frames_per_col}\n"
         fabric += f"package: {self.package}\n"
         fabric += (
             f"generate_delay_in_switch_matrix: {self.generate_delay_in_switch_matrix}\n"

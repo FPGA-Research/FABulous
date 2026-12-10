@@ -9,7 +9,7 @@ from pytest_mock import MockerFixture
 
 from fabulous.custom_exception import PluginError
 from fabulous.fabric_definition.define import HDLType
-from fabulous.fabric_generator.parser.parse_csv import parseFabricCSV
+from fabulous.fabric_generator.parser.parse_csv import parse_fabric_csv
 from fabulous.plugins import PLUGIN_API_VERSION
 from fabulous.plugins import manager as manager_module
 from fabulous.plugins.manager import BuiltinPlugin, PluginManager
@@ -79,7 +79,7 @@ def test_core_only_registers_default_plugins() -> None:
         assert manager.pm.get_plugin(plugin.value) is not None
     assert manager.make_writer(HDLType.VERILOG).file_extension == ".v"
     assert manager.make_writer(HDLType.VHDL).file_extension == ".vhdl"
-    assert manager.make_parser(Path("fabric.csv")) is parseFabricCSV
+    assert manager.make_parser(Path("fabric.csv")) is parse_fabric_csv
 
 
 def test_dir_scan_registers_subpackages(tmp_path: Path, mocker: MockerFixture) -> None:

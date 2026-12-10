@@ -1028,7 +1028,7 @@ def gen_io_bel(
     writer: CodeGenerator = (
         VHDLCodeGenerator() if language == "vhdl" else VerilogCodeGenerator()
     )
-    writer.outFileName = bel_path
+    writer.out_file_name = bel_path
 
     logger.info(f"Generating Gen_IO BEL {bel_name} in {bel_path}")
     if bel_path.exists():
@@ -1286,7 +1286,7 @@ def gen_io_bel(
     writer.add_new_line()
     writer.write_to_file()
 
-    bel: Bel = parse_bel_file(writer.outFileName, "")
+    bel: Bel = parse_bel_file(writer.out_file_name, "")
 
     prims_file = get_context().proj_dir / "user_design" / "custom_prims.v"
     if not prims_file.exists():

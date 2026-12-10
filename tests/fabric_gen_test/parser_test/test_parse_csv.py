@@ -14,11 +14,11 @@ from fabulous.custom_exception import (
 from fabulous.fabric_definition.define import IO, ConfigBitMode, Direction, Side
 from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.parser.parse_csv import (
+    parse_fabric_csv,
     parse_port_line,
     parse_supertiles_csv,
     parse_tile_from_dir,
     parse_tiles_csv,
-    parseFabricCSV,
 )
 from fabulous.fabulous_settings import init_context
 from tests.conftest import make_empty_tile
@@ -171,17 +171,17 @@ class TestUserCLKDirection:
         self, project: Path, value: str, side: Side
     ) -> None:
         init_context(project)
-        fabric = parseFabricCSV(str(self._set_direction(project, value)))
+        fabric = parse_fabric_csv(str(self._set_direction(project, value)))
         assert fabric.userCLKSide is side
 
     def test_default_is_south(self, project: Path) -> None:
         init_context(project)
-        assert parseFabricCSV(str(project / "fabric.csv")).userCLKSide is Side.SOUTH
+        assert parse_fabric_csv(str(project / "fabric.csv")).userCLKSide is Side.SOUTH
 
     def test_invalid_direction_raises(self, project: Path) -> None:
         init_context(project)
         with pytest.raises(InvalidFabricParameter, match="UP"):
-            parseFabricCSV(str(self._set_direction(project, "UP")))
+            parse_fabric_csv(str(self._set_direction(project, "UP")))
 
 
 EMPTY_PREFIX_CUSTOM_PRIM_FIELDS = [
@@ -279,7 +279,7 @@ def test_invalid_fabric_raises(
 
     init_context(project)
     with pytest.raises(InvalidFabricDefinition, match=match):
-        parseFabricCSV(fabric_csv)
+        parse_fabric_csv(fabric_csv)
 
 
 def test_fully_unused_supertile_is_allowed(project: Path) -> None:
@@ -292,7 +292,7 @@ def test_fully_unused_supertile_is_allowed(project: Path) -> None:
     )
 
     init_context(project)
-    fabric = parseFabricCSV(fabric_csv)
+    fabric = parse_fabric_csv(fabric_csv)
 
     assert "DSP" in fabric.unused_super_tile_dic
     assert "DSP" not in fabric.super_tile_dic
@@ -330,7 +330,7 @@ class TestConfigMemLocation:
         tile_csv.write_text(text + "\n")
 
         init_context(project)
-        fabric = parseFabricCSV(str(project / "fabric.csv"))
+        fabric = parse_fabric_csv(str(project / "fabric.csv"))
 
         source = fabric.tile_dic["LUT4AB"].config_mem.source
         assert source is not None
@@ -354,7 +354,7 @@ def test_only_a_frame_based_fabric_maps_its_configuration_bits(
     )
 
     init_context(project)
-    fabric = parseFabricCSV(str(fabric_csv))
+    fabric = parse_fabric_csv(str(fabric_csv))
 
     assert (fabric.tile_dic["LUT4AB"].config_mem.config_bits > 0) is maps_bits
 
@@ -365,7 +365,7 @@ def test_a_supertile_declared_in_the_fabric_csv_maps_into_its_own_directory(
     """A supertile declared in `fabric.csv` expects its mapping beside its children."""
     init_context(project)
     fabric_csv = project / "fabric.csv"
-    fabric = parseFabricCSV(str(fabric_csv))
+    fabric = parse_fabric_csv(str(fabric_csv))
     fabric_csv.write_text(
         fabric_csv.read_text()
         + "\nSuperTILE,DSP_INLINE,\nDSP_top,\nDSP_bot,\nEndSuperTILE,\n"
@@ -430,4 +430,4 @@ def test_fabric_tile_generate_entry_is_rejected(project: Path) -> None:
     )
 
     with pytest.raises(InvalidFabricDefinition, match="generate_custom_tile_config"):
-        parseFabricCSV(str(fabric_csv))
+        parse_fabric_csv(str(fabric_csv))

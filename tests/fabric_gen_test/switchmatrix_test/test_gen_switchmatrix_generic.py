@@ -26,7 +26,7 @@ def _generate(
 ) -> str:
     """Generate the switch-matrix HDL for `tile` and return it."""
     genTileSwitchMatrix(writer, tile, False, multiplexer_style=style)
-    return writer.outFileName.read_text()
+    return writer.out_file_name.read_text()
 
 
 class TestGenericMultiplexerInputVector:

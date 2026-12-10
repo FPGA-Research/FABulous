@@ -23,7 +23,7 @@ def super_tile_directory(name: str, tile_dir: Path, tiles: list[Tile]) -> Path:
     """Return the directory a supertile's wrapper and its child tiles sit in.
 
     A supertile declared inside `fabric.csv` has no CSV of its own, so its
-    directory is the parent of its first child's, where `generateSuperTile`
+    directory is the parent of its first child's, where `generate_super_tile`
     expects it. A free function because the parser needs it before the
     `SuperTile` exists.
 
@@ -32,7 +32,7 @@ def super_tile_directory(name: str, tile_dir: Path, tiles: list[Tile]) -> Path:
     name : str
         The supertile's name.
     tile_dir : Path
-        The CSV the supertile is defined in, which `SuperTile.tileDir` holds.
+        The CSV the supertile is defined in, which `SuperTile.tile_dir` holds.
     tiles : list[Tile]
         The supertile's child tiles.
 
@@ -54,7 +54,7 @@ class SuperTile:
     ----------
     name : str
         The name of the super tile.
-    tileDir : Path
+    tile_dir : Path
         Path to the tile directory.
     tiles : list[Tile]
         The list of tiles that make up the super tile.
@@ -79,7 +79,7 @@ class SuperTile:
     """
 
     name: str
-    tileDir: Path
+    tile_dir: Path
     tiles: list[Tile]
     tileMap: list[list[Tile | None]]
     bels: list[Bel] = field(default_factory=list)
@@ -203,7 +203,7 @@ class SuperTile:
     def get_anchor_tile_coords(self) -> tuple[int, int]:
         """Return the local (x, y) of the first non-None tile in row-major order.
 
-        `generateFabric` scans the grid in the same order, so the anchor is the
+        `generate_fabric` scans the grid in the same order, so the anchor is the
         child it meets first and where it instantiates the supertile wrapper.
 
         Returns
@@ -344,7 +344,7 @@ class SuperTile:
         Path
             What `super_tile_directory` returns for this supertile.
         """
-        return super_tile_directory(self.name, self.tileDir, self.tiles)
+        return super_tile_directory(self.name, self.tile_dir, self.tiles)
 
     @property
     def total_config_bits(self) -> int:

@@ -119,9 +119,9 @@ def generate_tile(
     writer.add_parameter(
         "FrameBitsPerRow", "integer", frame_bits_per_row, indent_level=2
     )
-    if tile.globalConfigBits > 0:
+    if tile.global_config_bits > 0:
         writer.add_parameter(
-            "NoConfigBits", "integer", tile.globalConfigBits, indent_level=2
+            "NoConfigBits", "integer", tile.global_config_bits, indent_level=2
         )
 
     writer.add_parameter_end(indent_level=1)
@@ -218,7 +218,7 @@ def generate_tile(
                 bel_vhdl_riles_processed.append(i.src)
                 writer.add_component_declaration_for_file(i.src)
 
-        base_path = Path(writer.outFileName).parent
+        base_path = Path(writer.out_file_name).parent
 
         if (base_path / f"{tile.name}_switch_matrix.vhdl").exists():
             writer.add_component_declaration_for_file(
@@ -230,7 +230,7 @@ def generate_tile(
                 "Need to run matrix generation first"
             )
 
-        if tile.globalConfigBits > 0 and config_bit_mode == ConfigBitMode.FRAME_BASED:
+        if tile.global_config_bits > 0 and config_bit_mode == ConfigBitMode.FRAME_BASED:
             if (base_path / f"{tile.name}_ConfigMem.vhdl").exists():
                 writer.add_component_declaration_for_file(
                     f"{base_path}/{tile.name}_ConfigMem.vhdl"
@@ -286,7 +286,7 @@ def generate_tile(
     # maybe even useful if we want to add a buffer here
 
     # all the signal wire need to declare first for compatibility with VHDL
-    if tile.globalConfigBits > 0:
+    if tile.global_config_bits > 0:
         writer.add_connection_vector("ConfigBits", "NoConfigBits-1", 0)
         writer.add_connection_vector("ConfigBits_N", "NoConfigBits-1", 0)
 
@@ -354,7 +354,9 @@ def generate_tile(
                 ],
             )
 
-    elif config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN and tile.globalConfigBits == 0:
+    elif (
+        config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN and tile.global_config_bits == 0
+    ):
         writer.add_comment(
             "Passthrough scan chain for unconfigured tile", on_new_line=True
         )
@@ -405,7 +407,7 @@ def generate_tile(
 
     writer.add_new_line()
 
-    if config_bit_mode == ConfigBitMode.FRAME_BASED and tile.globalConfigBits > 0:
+    if config_bit_mode == ConfigBitMode.FRAME_BASED and tile.global_config_bits > 0:
         writer.add_comment("configuration storage latches", on_new_line=True)
         writer.add_instantiation(
             comp_name=f"{tile.name}_ConfigMem",
@@ -419,7 +421,9 @@ def generate_tile(
             emulate_param_pairs=[("Emulate_Bitstream", "Emulate_Bitstream")],
         )
 
-    elif config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN and tile.globalConfigBits > 0:
+    elif (
+        config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN and tile.global_config_bits > 0
+    ):
         writer.add_comment("configuration storage FlipFlop", on_new_line=True)
         writer.add_instantiation(
             comp_name=f"{tile.name}_ConfigMem",
@@ -579,13 +583,13 @@ def generate_tile(
         ports_pairs.append(
             (
                 "ConfigBits",
-                f"ConfigBits[{tile.globalConfigBits}-1:{bel_config_bits_counter}]",
+                f"ConfigBits[{tile.global_config_bits}-1:{bel_config_bits_counter}]",
             )
         )
         ports_pairs.append(
             (
                 "ConfigBits_N",
-                f"ConfigBits_N[{tile.globalConfigBits}-1:{bel_config_bits_counter}]",
+                f"ConfigBits_N[{tile.global_config_bits}-1:{bel_config_bits_counter}]",
             )
         )
 
@@ -599,7 +603,7 @@ def generate_tile(
     writer.write_to_file()
 
 
-def generateSuperTile(
+def generate_super_tile(
     writer: CodeGenerator,
     super_tile: SuperTile,
     frame_bits_per_row: int = 32,
@@ -794,7 +798,7 @@ def generateSuperTile(
     writer.add_new_line()
 
     if isinstance(writer, VHDLCodeGenerator):
-        base_path = Path(writer.outFileName).parent
+        base_path = Path(writer.out_file_name).parent
         for t in super_tile.tiles:
             # This is only relevant to VHDL code generation,
             # will not affect Verilog code generation

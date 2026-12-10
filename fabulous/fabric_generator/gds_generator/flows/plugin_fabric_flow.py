@@ -15,8 +15,8 @@ from fabulous.fabric_generator.gds_generator.flows.fabric_macro_flow import (
     _collect_fabric_verilog,
 )
 from fabulous.fabric_generator.gds_generator.registry import register_flow
-from fabulous.fabric_generator.gen_fabric.gen_fabric import generateFabric
-from fabulous.fabric_generator.parser.parse_csv import parseFabricCSV
+from fabulous.fabric_generator.gen_fabric.gen_fabric import generate_fabric
+from fabulous.fabric_generator.parser.parse_csv import parse_fabric_csv
 
 
 def _discover_tile_macros(
@@ -118,14 +118,14 @@ class FABulousFabric(FABulousFabricMacroFlow):
         fabric_csv = Path(fabric_csv_entries[0])
         if not fabric_csv.is_file():
             raise FlowException(f"FABULOUS_FABRIC_CONFIG={fabric_csv} does not exist")
-        self.fabric = parseFabricCSV(fabric_csv)
+        self.fabric = parse_fabric_csv(fabric_csv)
         design_name = self.config.get("DESIGN_NAME")
         if design_name is not None:
             self.fabric.name = design_name
 
         writer = VerilogCodeGenerator()
-        writer.outFileName = fabric_csv.parent / "fabric.v"
-        generateFabric(writer, self.fabric)
+        writer.out_file_name = fabric_csv.parent / "fabric.v"
+        generate_fabric(writer, self.fabric)
 
         # todo: use yaml instead of csv
         tile_macros_cfg = self.config.get("FABULOUS_TILE_MACROS") or {}

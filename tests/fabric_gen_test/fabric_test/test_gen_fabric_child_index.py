@@ -1,4 +1,4 @@
-"""Regression tests for child-tile index bugs in generateFabric.
+"""Regression tests for child-tile index bugs in generate_fabric.
 
 These bugs existed before the supertile SJUMP feature and affect any
 multi-row or multi-column supertile in the legacy flow:
@@ -24,7 +24,7 @@ from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.code_generator.code_generator import CodeGenerator
-from fabulous.fabric_generator.gen_fabric.gen_fabric import generateFabric
+from fabulous.fabric_generator.gen_fabric.gen_fabric import generate_fabric
 
 
 def test_supertile_bottom_child_usrclk_connects_to_global(
@@ -49,13 +49,13 @@ def test_supertile_bottom_child_usrclk_connects_to_global(
     bot.part_of_super_tile = True
     supertile = SuperTile(
         name="ST",
-        tileDir=top.tileDir,
+        tile_dir=top.tile_dir,
         tiles=[top, bot],
         tileMap=[[top], [bot]],
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
     )
     fabric = Fabric(
-        fabric_dir=top.tileDir,
+        fabric_dir=top.tile_dir,
         tile=[[top], [bot]],
         number_of_rows=2,
         number_of_columns=1,
@@ -63,8 +63,8 @@ def test_supertile_bottom_child_usrclk_connects_to_global(
     )
 
     writer = code_generator_factory(".v", "eFPGA")
-    generateFabric(writer, fabric)
-    rtl = writer.outFileName.read_text()
+    generate_fabric(writer, fabric)
+    rtl = writer.out_file_name.read_text()
 
     # Bottom child (Tile_X0Y1) is at the fabric edge — must connect to global UserCLK.
     assert ".Tile_X0Y1_UserCLK(UserCLK)" in rtl
