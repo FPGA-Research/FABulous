@@ -48,7 +48,7 @@ def test_gl_simulation_demo(
     ``fabulous_project`` override, so the ``Fabric/macro/final_views`` netlists
     in that copy are what ``run_simulation --gl`` resolves.
     """
-    project = cli.projectDir
+    project = cli.project_dir
     user_design_dir = project / "user_design"
     user_design_dir.mkdir(exist_ok=True)
     shutil.copy(_DEMO_DESIGN, user_design_dir / f"{_DEMO_NAME}.v")

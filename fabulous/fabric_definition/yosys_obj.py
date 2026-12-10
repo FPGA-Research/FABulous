@@ -348,7 +348,7 @@ class YosysJson:
                     if "GLOBAL" in p:
                         module.netnames[port_name].attributes["GLOBAL"] = 1
 
-    def getTopModule(self) -> tuple[str, YosysModule]:
+    def get_top_module(self) -> tuple[str, YosysModule]:
         """Find and return the top-level module in the design.
 
         The top module is identified by having a "top" attribute. If no "top"
@@ -395,7 +395,7 @@ class YosysJson:
                     return True
         return False
 
-    def getNetPortSrcSinks(
+    def get_net_port_src_sinks(
         self, net: int
     ) -> tuple[tuple[str, str], list[tuple[str, str]]]:
         """Find the source and sink connections for a given net.

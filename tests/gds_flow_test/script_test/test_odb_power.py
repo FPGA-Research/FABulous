@@ -44,13 +44,13 @@ class FakeGeometry:
         ymin: int,
         xmax: int,
         ymax: int,
-        techLayer: FakeMetalLayersEnum = FakeMetalLayersEnum.METAL1,
+        tech_layer: FakeMetalLayersEnum = FakeMetalLayersEnum.METAL1,
     ) -> None:
         self._xmin = xmin
         self._ymin = ymin
         self._xmax = xmax
         self._ymax = ymax
-        self._techLayer = techLayer
+        self._techLayer = tech_layer
 
     def xMin(self) -> int:
         return self._xmin
@@ -510,9 +510,9 @@ def test_power_handles_multiple_metal_layers(
     monkeypatch.setitem(sys.modules, "odb", fake_odb)
 
     # Create pin with multiple geometry shapes
-    geom1 = FakeGeometry(0, 0, 10, 10, techLayer=FakeMetalLayersEnum.METAL1)
-    geom2 = FakeGeometry(20, 20, 30, 30, techLayer=FakeMetalLayersEnum.METAL2)
-    geom3 = FakeGeometry(40, 40, 50, 50, techLayer=FakeMetalLayersEnum.METAL3)
+    geom1 = FakeGeometry(0, 0, 10, 10, tech_layer=FakeMetalLayersEnum.METAL1)
+    geom2 = FakeGeometry(20, 20, 30, 30, tech_layer=FakeMetalLayersEnum.METAL2)
+    geom3 = FakeGeometry(40, 40, 50, 50, tech_layer=FakeMetalLayersEnum.METAL3)
 
     vpwr_mpin = FakeMPin([geom1, geom2, geom3])
     vpwr_mterm = FakeMTerm("VPWR", [vpwr_mpin], "POWER")
@@ -541,9 +541,9 @@ def test_power_handles_stacked_metal_layers(
     monkeypatch.setitem(sys.modules, "odb", fake_odb)
 
     # Create pin with multiple geometry shapes
-    geom1 = FakeGeometry(0, 0, 10, 10, techLayer=FakeMetalLayersEnum.METAL1)
-    geom2 = FakeGeometry(0, 0, 10, 10, techLayer=FakeMetalLayersEnum.METAL2)
-    geom3 = FakeGeometry(0, 0, 10, 10, techLayer=FakeMetalLayersEnum.METAL3)
+    geom1 = FakeGeometry(0, 0, 10, 10, tech_layer=FakeMetalLayersEnum.METAL1)
+    geom2 = FakeGeometry(0, 0, 10, 10, tech_layer=FakeMetalLayersEnum.METAL2)
+    geom3 = FakeGeometry(0, 0, 10, 10, tech_layer=FakeMetalLayersEnum.METAL3)
 
     vpwr_mpin = FakeMPin([geom1, geom2, geom3])
     vpwr_mterm = FakeMTerm("VPWR", [vpwr_mpin], "POWER")

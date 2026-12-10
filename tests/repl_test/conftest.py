@@ -151,7 +151,7 @@ def simulation_mock(cli: FABulousREPL, mocker: MockerFixture) -> None:
     mocker.patch("subprocess.run", return_value=MOCK_COMPLETED_PROCESS)
     run_cmd(cli, "run_fab")
 
-    user_design = cli.projectDir / "user_design"
+    user_design = cli.project_dir / "user_design"
     for suffix in (".json", ".fasm", ".bin"):
         (user_design / f"sequential_16bit_en{suffix}").touch()
 

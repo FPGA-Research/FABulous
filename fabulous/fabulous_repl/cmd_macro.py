@@ -331,7 +331,7 @@ class MacroFlowCommandSet(ReplCommandSet):
             If the tile directory does not exist.
         """
         repl = self._cmd
-        tile_dir = repl.projectDir / "Tile" / tile
+        tile_dir = repl.project_dir / "Tile" / tile
         pin_order_file = tile_dir / "io_pin_order.yaml"
 
         if not tile_dir.is_dir():
@@ -343,12 +343,12 @@ class MacroFlowCommandSet(ReplCommandSet):
         else:
             pin_order_file = io_pin_config.resolve()
 
-        repl.fabulous_api.genTileMacro(
+        repl.fabulous_api.gen_tile_macro(
             tile_dir,
             pin_order_file,
             tile_dir / "macro",
             optimisation=opt_mode,
-            base_config_path=repl.projectDir / "Tile" / "include" / "gds_config.yaml",
+            base_config_path=repl.project_dir / "Tile" / "include" / "gds_config.yaml",
             config_override_path=tile_dir / "gds_config.yaml",
             custom_config_overrides=custom_overrides,
             frm=resume.frm,
@@ -400,7 +400,7 @@ class MacroFlowCommandSet(ReplCommandSet):
         # Stitch only the tiles the fabric places. `Tile/` can still hold macros
         # hardened for tiles since dropped from the fabric.
         tile_macro_paths: dict[str, Path] = {
-            tile.name: repl.projectDir / "Tile" / tile.name / "macro" / "final_views"
+            tile.name: repl.project_dir / "Tile" / tile.name / "macro" / "final_views"
             for tile in repl.fabulous_api.fabric.get_all_unique_tiles()
         }
         unhardened = sorted(
@@ -412,15 +412,15 @@ class MacroFlowCommandSet(ReplCommandSet):
                 "Run `gen_macro tile <tile>` for each, or `gen_macro all_tile`."
             )
 
-        (repl.projectDir / "gds").mkdir(exist_ok=True)
-        (repl.projectDir / "Fabric" / "macro").mkdir(exist_ok=True)
+        (repl.project_dir / "gds").mkdir(exist_ok=True)
+        (repl.project_dir / "Fabric" / "macro").mkdir(exist_ok=True)
         repl.fabulous_api.fabric_stitching(
             tile_macro_paths,
-            repl.projectDir
+            repl.project_dir
             / "Fabric"
             / f"{repl.fabulous_api.fabric.name}.{repl.extension}",
-            repl.projectDir / "Fabric" / "macro",
-            base_config_path=repl.projectDir / "Fabric" / "gds_config.yaml",
+            repl.project_dir / "Fabric" / "macro",
+            base_config_path=repl.project_dir / "Fabric" / "gds_config.yaml",
             frm=resume.frm,
             run_tag=resume.run_tag,
             last_run=resume.last_run,
@@ -456,12 +456,12 @@ class MacroFlowCommandSet(ReplCommandSet):
     ) -> None:
         """Run the full FABulous eFPGA macro generation flow."""
         repl = self._cmd
-        (repl.projectDir / "Fabric" / "macro").mkdir(exist_ok=True)
+        (repl.project_dir / "Fabric" / "macro").mkdir(exist_ok=True)
         tile_opt_config = Path(tile_opt_info) if tile_opt_info else None
         repl.fabulous_api.full_fabric_automation(
-            repl.projectDir,
-            repl.projectDir / "Fabric" / "macro",
-            base_config_path=repl.projectDir / "Fabric" / "gds_config.yaml",
+            repl.project_dir,
+            repl.project_dir / "Fabric" / "macro",
+            base_config_path=repl.project_dir / "Fabric" / "gds_config.yaml",
             tile_opt_config=tile_opt_config,
             nlp_only=nlp_only,
             nlp_area_margin=nlp_area_margin,

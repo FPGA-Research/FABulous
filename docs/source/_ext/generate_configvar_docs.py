@@ -385,12 +385,12 @@ def extract_cli_settables() -> list:
         # Fall back to hardcoded list
         settables = [
             {
-                "name": "projectDir",
+                "name": "project_dir",
                 "type": "Path",
                 "description": "The directory of the project",
             },
             {
-                "name": "csvFile",
+                "name": "csv_file",
                 "type": "Path",
                 "description": "The fabric CSV definition file",
             },

@@ -154,7 +154,7 @@ def test_switch_matrix_list_csv_conversion_preserve_order(
     recovers the exact per-mux ordering (the bitstream depends on it) even
     though the regenerated .list text may differ from the original.
     """
-    src = cli.projectDir / f"Tile/{TILE}/{TILE}_switch_matrix.list"
+    src = cli.project_dir / f"Tile/{TILE}/{TILE}_switch_matrix.list"
     csv = tmp_path / "sm.csv"
     run_cmd(cli, f"list_to_csv --preserve-list-order {src} {csv}")
     assert csv.exists()
@@ -172,7 +172,7 @@ def test_switch_matrix_list_csv_conversion_default(
     cli: FABulousREPL, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Without the flag, the conversion still preserves connectivity (not order)."""
-    src = cli.projectDir / f"Tile/{TILE}/{TILE}_switch_matrix.list"
+    src = cli.project_dir / f"Tile/{TILE}/{TILE}_switch_matrix.list"
     csv = tmp_path / "sm.csv"
     run_cmd(cli, f"list_to_csv {src} {csv}")
     back = tmp_path / "sm.list"
@@ -314,7 +314,7 @@ def test_a_supertile_will_not_borrow_from_an_ungenerated_master(
 def test_a_tile_generates_into_its_own_directory(cli: FABulousREPL) -> None:
     """A tile outside `Tile/<name>` generates all its files into its own directory."""
     tile = cli.fabulous_api.fabric.tile_dic[TILE]
-    elsewhere = cli.projectDir / "elsewhere"
+    elsewhere = cli.project_dir / "elsewhere"
     elsewhere.mkdir()
     tile.tile_dir = elsewhere / f"{TILE}.csv"
 
@@ -328,12 +328,12 @@ def test_a_stray_directory_does_not_make_a_tile_a_supertile(
     cli: FABulousREPL,
 ) -> None:
     """A stray subdirectory does not make a tile a supertile."""
-    (cli.projectDir / "Tile" / TILE / "stray").mkdir()
+    (cli.project_dir / "Tile" / TILE / "stray").mkdir()
 
     run_cmd(cli, f"gen_tile {TILE}")
 
     assert cli.exit_code == 0
-    assert (cli.projectDir / "Tile" / TILE / f"{TILE}.{cli.extension}").is_file()
+    assert (cli.project_dir / "Tile" / TILE / f"{TILE}.{cli.extension}").is_file()
 
 
 def test_gen_fabric(cli: FABulousREPL, caplog: pytest.LogCaptureFixture) -> None:
@@ -375,7 +375,7 @@ def test_run_fab(cli: FABulousREPL, caplog: pytest.LogCaptureFixture) -> None:
     assert "FABulous fabric flow complete" in log[-1]
 
 
-def test_run_FABulous_fabric_deprecated(
+def test_run_fabulous_fabric_deprecated(
     cli: FABulousREPL, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Test the deprecated `run_FABulous_fabric` alias delegates to `run_fab`."""
@@ -394,7 +394,7 @@ def test_gen_routing_model(cli: FABulousREPL, caplog: pytest.LogCaptureFixture) 
     assert "Generating routing model" in log[0]
     assert "Generated routing model" in log[-1]
 
-    meta_data_dir = cli.projectDir / META_DATA_DIR
+    meta_data_dir = cli.project_dir / META_DATA_DIR
     for name in (
         "pips.txt",
         "bel.txt",
@@ -414,7 +414,7 @@ def test_gen_model_npnr_is_deprecated_alias(
 
     assert cli.exit_code == 0
     assert "'gen_model_npnr' command is deprecated" in caplog.text
-    assert (cli.projectDir / META_DATA_DIR / "pips.txt").exists()
+    assert (cli.project_dir / META_DATA_DIR / "pips.txt").exists()
 
 
 def test_gen_routing_model_unknown_backend(
@@ -429,7 +429,7 @@ def test_gen_routing_model_unknown_backend(
 
 def test_gen_io_pin_config(cli: FABulousREPL, caplog: pytest.LogCaptureFixture) -> None:
     """Test generating an IO pin configuration YAML file for a tile."""
-    output_file = cli.projectDir / "Tile" / TILE / "io_pin_order.yaml"
+    output_file = cli.project_dir / "Tile" / TILE / "io_pin_order.yaml"
 
     assert not output_file.exists()
 
@@ -461,7 +461,7 @@ def test_gen_macro_tile_with_io_pin_config_skips_generation(
 ) -> None:
     """`gen_macro tile --io-pin-config <file>` uses the user-provided pin config."""
     gen_pin_order_spy = mocker.spy(cli.fabulous_api, "gen_io_pin_order_config")
-    gen_tile_macro_mock = mocker.patch.object(cli.fabulous_api, "genTileMacro")
+    gen_tile_macro_mock = mocker.patch.object(cli.fabulous_api, "gen_tile_macro")
 
     user_pin_config = tmp_path / "custom_pin_config.yaml"
     user_pin_config.touch()
@@ -480,17 +480,17 @@ def test_gen_macro_tile_without_io_pin_config_generates_for_tile(
     gen_pin_order_mock = mocker.patch.object(
         cli.fabulous_api, "gen_io_pin_order_config"
     )
-    gen_tile_macro_mock = mocker.patch.object(cli.fabulous_api, "genTileMacro")
+    gen_tile_macro_mock = mocker.patch.object(cli.fabulous_api, "gen_tile_macro")
 
     run_cmd(cli, f"gen_macro tile {TILE}")
 
-    expected_pin_order = cli.projectDir / "Tile" / TILE / "io_pin_order.yaml"
+    expected_pin_order = cli.project_dir / "Tile" / TILE / "io_pin_order.yaml"
     gen_pin_order_mock.assert_called_once()
     assert gen_pin_order_mock.call_args.args[1] == expected_pin_order
     assert gen_tile_macro_mock.call_args.args[1] == expected_pin_order
 
 
-def test_run_FABulous_bitstream_deprecated(
+def test_run_fabulous_bitstream_deprecated(
     cli: FABulousREPL, caplog: pytest.LogCaptureFixture, mocker: MockerFixture
 ) -> None:
     """Test the deprecated `run_FABulous_bitstream` delegates to compile_design."""
@@ -521,7 +521,7 @@ def test_run_simulation_makefile_fallback(
 ) -> None:
     """Test simulation falls back to Makefile with deprecation warning."""
     # Remove Taskfile.yml so it falls back to Makefile
-    (cli.projectDir / "Test" / "Taskfile.yml").unlink()
+    (cli.project_dir / "Test" / "Taskfile.yml").unlink()
 
     caplog.clear()
     run_cmd(cli, SIM_CMD)
@@ -536,7 +536,7 @@ def test_run_simulation_no_taskfile_no_makefile(
 ) -> None:
     """Test simulation errors when neither Taskfile.yml nor Makefile exists."""
     # Remove both Taskfile.yml and Makefile
-    test_dir = cli.projectDir / "Test"
+    test_dir = cli.project_dir / "Test"
     (test_dir / "Taskfile.yml").unlink()
     (test_dir / "Makefile").unlink(missing_ok=True)
 
@@ -700,7 +700,7 @@ def test_exit_code_reset_after_error(cli: FABulousREPL) -> None:
     assert cli.exit_code == 0, "Exit code should be reset after successful command"
 
 
-@pytest.mark.parametrize("command", ["start_FABulator", "start_fabulator", "fabulator"])
+@pytest.mark.parametrize("command", ["start_fabulator", "fabulator"])
 @pytest.mark.parametrize("installed", [True, False])
 def test_start_fabulator_without_load_fabric(
     fabulous_project: Path,
@@ -710,7 +710,7 @@ def test_start_fabulator_without_load_fabric(
     installed: bool,
     command: str,
 ) -> None:
-    """start_FABulator works before any other command and fails with a hint."""
+    """start_fabulator works before any other command and fails with a hint."""
     init_context(fabulous_project)
     use_core_only_plugins(monkeypatch)
     cli = FABulousREPL("verilog", interactive=False)
@@ -859,7 +859,7 @@ class TestGenMacroTileFlags:
 
     def _patch(self, cli: FABulousREPL, mocker: MockerFixture) -> MagicMock:
         mocker.patch.object(cli.fabulous_api, "gen_io_pin_order_config")
-        return mocker.patch.object(cli.fabulous_api, "genTileMacro")
+        return mocker.patch.object(cli.fabulous_api, "gen_tile_macro")
 
     def test_fix_height_sets_mode_and_die_area(
         self, cli: FABulousREPL, mocker: MockerFixture
@@ -975,7 +975,7 @@ class TestGenMacroAllTile:
     def _patch(self, cli: FABulousREPL, mocker: MockerFixture) -> MagicMock:
         mocker.patch("fabulous.fabulous_settings.FABulousSettings.check_pdk")
         mocker.patch.object(cli.fabulous_api, "gen_io_pin_order_config")
-        return mocker.patch.object(cli.fabulous_api, "genTileMacro")
+        return mocker.patch.object(cli.fabulous_api, "gen_tile_macro")
 
     def test_parallel_pdk_failure_stops_before_tile_jobs(
         self, cli: FABulousREPL, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
@@ -1072,8 +1072,8 @@ class TestGenMacroResume:
     """`--from`, `--run-tag` and `--last-run` select the LibreLane run to resume."""
 
     COMMANDS = [
-        (f"gen_macro tile {TILE}", "genTileMacro"),
-        ("gen_macro all_tile", "genTileMacro"),
+        (f"gen_macro tile {TILE}", "gen_tile_macro"),
+        ("gen_macro all_tile", "gen_tile_macro"),
         ("gen_macro stitch", "fabric_stitching"),
     ]
     COMMAND_IDS = ["tile", "all_tile", "stitch"]
@@ -1083,7 +1083,7 @@ class TestGenMacroResume:
     ) -> MagicMock:
         mocker.patch.object(cli.fabulous_api, "gen_io_pin_order_config")
         for tile in cli.fabulous_api.fabric.get_all_unique_tiles():
-            (cli.projectDir / "Tile" / tile.name / "macro" / "final_views").mkdir(
+            (cli.project_dir / "Tile" / tile.name / "macro" / "final_views").mkdir(
                 parents=True, exist_ok=True
             )
         return mocker.patch.object(cli.fabulous_api, api_method)
@@ -1194,13 +1194,13 @@ def test_gen_macro_tile_completer_offers_tile_names(cli: FABulousREPL) -> None:
         (
             "gen_tile_macro",
             f"{TILE} --optimise",
-            "genTileMacro",
+            "gen_tile_macro",
             {"optimisation": OptMode.BALANCE},
         ),
         (
             "gen_all_tile_macros",
             "--optimise",
-            "genTileMacro",
+            "gen_tile_macro",
             {"optimisation": OptMode.BALANCE},
         ),
         ("gen_fabric_macro", "", "fabric_stitching", {}),
@@ -1233,7 +1233,7 @@ def test_deprecated_macro_commands_forward(
     api_mock = mocker.patch.object(cli.fabulous_api, api_method)
     # `gen_macro stitch` raises unless every tile in the fabric is hardened.
     for tile in cli.fabulous_api.fabric.get_all_unique_tiles():
-        (cli.projectDir / "Tile" / tile.name / "macro" / "final_views").mkdir(
+        (cli.project_dir / "Tile" / tile.name / "macro" / "final_views").mkdir(
             parents=True
         )
     command = f"{deprecated} {arguments}".strip()
@@ -1257,7 +1257,7 @@ def test_deprecated_macro_command_propagates_failure(
     """A failing replacement stops a REPL script and raises in TCL."""
     mocker.patch.object(cli.fabulous_api, "gen_io_pin_order_config")
     mocker.patch.object(
-        cli.fabulous_api, "genTileMacro", side_effect=RuntimeError("flow failed")
+        cli.fabulous_api, "gen_tile_macro", side_effect=RuntimeError("flow failed")
     )
 
     if through_tcl:
@@ -1288,7 +1288,7 @@ def test_gen_macro_stitch_hands_over_exactly_the_fabric_tiles(
     api_mock = mocker.patch.object(cli.fabulous_api, "fabric_stitching")
     used = {tile.name for tile in cli.fabulous_api.fabric.get_all_unique_tiles()}
     for name in (used - unhardened) | stale:
-        (cli.projectDir / "Tile" / name / "macro" / "final_views").mkdir(parents=True)
+        (cli.project_dir / "Tile" / name / "macro" / "final_views").mkdir(parents=True)
 
     run_cmd(cli, "gen_macro stitch")
 
@@ -1310,7 +1310,7 @@ HAND_WRITTEN_PRIM = "\nmodule keep_me (\n    input a\n);\nendmodule\n"
 
 def custom_prims_file(cli: FABulousREPL) -> str:
     """Return the content of the project's custom primitives file."""
-    return (cli.projectDir / "user_design" / "custom_prims.v").read_text()
+    return (cli.project_dir / "user_design" / "custom_prims.v").read_text()
 
 
 @pytest.mark.parametrize("absolute", [True, False], ids=["absolute", "relative"])
@@ -1322,7 +1322,9 @@ def test_add_as_custom_prim_adds_blackbox_prims(
     Relative paths are resolved against the project directory, like the other
     REPL commands do.
     """
-    paths = [str(cli.projectDir / bel) if absolute else bel for bel in CUSTOM_PRIM_BELS]
+    paths = [
+        str(cli.project_dir / bel) if absolute else bel for bel in CUSTOM_PRIM_BELS
+    ]
     before = custom_prims_file(cli)
 
     run_cmd(cli, f"add_as_custom_prim {' '.join(paths)}")
@@ -1336,7 +1338,7 @@ def test_add_as_custom_prim_adds_blackbox_prims(
 
 def test_add_as_custom_prim_is_idempotent(cli: FABulousREPL) -> None:
     """A primitive already present in the file is not appended again."""
-    path = str(cli.projectDir / CUSTOM_PRIM_BELS[0])
+    path = str(cli.project_dir / CUSTOM_PRIM_BELS[0])
     run_cmd(cli, f"add_as_custom_prim {path}")
     first = custom_prims_file(cli)
 
@@ -1354,11 +1356,11 @@ def test_add_as_custom_prim_overwrite(
     target, neighbour = CUSTOM_PRIM_BELS
     module = target.rsplit("/", 1)[-1].removesuffix(".v")
     neighbour_module = neighbour.rsplit("/", 1)[-1].removesuffix(".v")
-    paths = [str(cli.projectDir / bel) for bel in CUSTOM_PRIM_BELS]
+    paths = [str(cli.project_dir / bel) for bel in CUSTOM_PRIM_BELS]
     run_cmd(cli, f"add_as_custom_prim {' '.join(paths)}")
 
     # make the already present definition differ from what the command generates
-    prims_path = cli.projectDir / "user_design" / "custom_prims.v"
+    prims_path = cli.project_dir / "user_design" / "custom_prims.v"
     prims_path.write_text(
         custom_prims_file(cli).replace(
             f"module {module} (", f"module {module} (\n    input stale_port,"
@@ -1382,11 +1384,11 @@ def test_add_as_custom_prim_overwrite_keeps_content_between_duplicates(
     target, neighbour = CUSTOM_PRIM_BELS
     module = target.rsplit("/", 1)[-1].removesuffix(".v")
     neighbour_module = neighbour.rsplit("/", 1)[-1].removesuffix(".v")
-    paths = [str(cli.projectDir / bel) for bel in CUSTOM_PRIM_BELS]
+    paths = [str(cli.project_dir / bel) for bel in CUSTOM_PRIM_BELS]
     run_cmd(cli, f"add_as_custom_prim {' '.join(paths)}")
 
     # a second definition of the same module, with content to preserve in between
-    prims_path = cli.projectDir / "user_design" / "custom_prims.v"
+    prims_path = cli.project_dir / "user_design" / "custom_prims.v"
     generated = custom_prims_file(cli)
     prims_path.write_text(generated + HAND_WRITTEN_PRIM + generated)
 
@@ -1404,14 +1406,14 @@ def test_add_as_custom_prim_overwrite_removes_indented_definition(
     """Hand-written formatting (indentation, trailing comment) is still matched."""
     target = CUSTOM_PRIM_BELS[0]
     module = target.rsplit("/", 1)[-1].removesuffix(".v")
-    prims_path = cli.projectDir / "user_design" / "custom_prims.v"
+    prims_path = cli.project_dir / "user_design" / "custom_prims.v"
     prims_path.write_text(
         f"  (* blackbox *)\n"
         f"  module {module} (\n    input stale_port\n  );\n"
         f"  endmodule // {module}\n"
     )
 
-    run_cmd(cli, f"add_as_custom_prim --overwrite {cli.projectDir / target}")
+    run_cmd(cli, f"add_as_custom_prim --overwrite {cli.project_dir / target}")
 
     prims = custom_prims_file(cli)
     assert "stale_port" not in prims
@@ -1443,9 +1445,9 @@ def test_generate_custom_tile_config_roundtrip(
     `generate_switch_matrix_list` rebuilds the list from the edited tile CSV.
     """
     bel = "LUT4c_frame_config_dffesr.v"
-    tile_dir = cli.projectDir / "Tile" / "CustomTile"
+    tile_dir = cli.project_dir / "Tile" / "CustomTile"
     tile_dir.mkdir(parents=True)
-    shutil.copy(cli.projectDir / "Tile" / "LUT4AB" / bel, tile_dir / bel)
+    shutil.copy(cli.project_dir / "Tile" / "LUT4AB" / bel, tile_dir / bel)
 
     run_cmd(cli, f"generate_custom_tile_config {tile_dir}")
 
@@ -1453,7 +1455,7 @@ def test_generate_custom_tile_config_roundtrip(
     tile_csv = tile_dir / "CustomTile.csv"
     matrix = tile_dir / "CustomTile_switch_matrix.list"
     assert matrix.is_file()
-    prims = (cli.projectDir / "user_design" / "custom_prims.v").read_text()
+    prims = (cli.project_dir / "user_design" / "custom_prims.v").read_text()
     assert "LUT4c_frame_config_dffesr" in prims
 
     # A second, prefixed BEL only reaches the list on request.
@@ -1481,9 +1483,9 @@ def test_generate_switch_matrix_list_asks_before_overwriting(
 ) -> None:
     """In the interactive shell, an existing list is only replaced on a yes."""
     bel = "LUT4c_frame_config_dffesr.v"
-    tile_dir = cli.projectDir / "Tile" / "CustomTile"
+    tile_dir = cli.project_dir / "Tile" / "CustomTile"
     tile_dir.mkdir(parents=True)
-    shutil.copy(cli.projectDir / "Tile" / "LUT4AB" / bel, tile_dir / bel)
+    shutil.copy(cli.project_dir / "Tile" / "LUT4AB" / bel, tile_dir / bel)
     run_cmd(cli, f"generate_custom_tile_config {tile_dir}")
     matrix = tile_dir / "CustomTile_switch_matrix.list"
     matrix.write_text("# mine\n")
@@ -1531,17 +1533,17 @@ def test_generate_supertile_rtl(
     as a tile definition but not placed in the fabric grid.
     """
     cli, ext = dsp_cli, dsp_cli.extension
-    tile_dir = cli.projectDir / "Tile" / "DSPblk"
+    tile_dir = cli.project_dir / "Tile" / "DSPblk"
     # An entry from when the tile was a single tile cannot load a supertile, so
     # registration replaces it.
-    text = cli.csvFile.read_text()
+    text = cli.csv_file.read_text()
     entry = "Tile,./Tile/DSPblk/DSPblk.csv\n"
-    cli.csvFile.write_text(text.replace("ParametersEnd", f"{entry}ParametersEnd", 1))
+    cli.csv_file.write_text(text.replace("ParametersEnd", f"{entry}ParametersEnd", 1))
 
     # Running twice must not register the supertile in fabric.csv twice.
     run_cmd(cli, f"generate_custom_tile_config {tile_dir}")
     run_cmd(cli, f"generate_custom_tile_config --overwrite {tile_dir}")
-    fabric_csv = cli.csvFile.read_text().splitlines()
+    fabric_csv = cli.csv_file.read_text().splitlines()
     assert "Tile,./Tile/DSPblk/DSPblk.csv" not in fabric_csv
     assert sum("DSPblk/DSPblk.csv" in ln for ln in fabric_csv) == 1
     assert sum("DSPblk_sub0.csv" in ln for ln in fabric_csv) == 1
@@ -1550,7 +1552,7 @@ def test_generate_supertile_rtl(
     # Regenerating after gen_tile replaces the earlier output, tile RTL included.
     run_cmd(cli, f"generate_custom_tile_config --overwrite {tile_dir}")
     assert not (tile_dir / f"DSPblk.{ext}").exists()
-    fabric_csv = cli.csvFile.read_text().splitlines()
+    fabric_csv = cli.csv_file.read_text().splitlines()
     assert sum("DSPblk/DSPblk.csv" in ln for ln in fabric_csv) == 1
     run_cmd(cli, "load_fabric")
     run_cmd(cli, "gen_tile DSPblk")
@@ -1587,7 +1589,7 @@ def test_generated_supertile_elaborates(
     tool = shutil.which("iverilog" if ext == "v" else "ghdl")
     if tool is None:
         pytest.skip(f"no simulator for .{ext} on PATH")
-    tile_dir = cli.projectDir / "Tile" / "DSPblk"
+    tile_dir = cli.project_dir / "Tile" / "DSPblk"
 
     run_cmd(cli, f"generate_custom_tile_config {tile_dir}")
     run_cmd(cli, "load_fabric")
@@ -1595,7 +1597,7 @@ def test_generated_supertile_elaborates(
     normalize_and_check_for_errors(caplog.text)
 
     sources = [
-        cli.projectDir / "Fabric" / f"models_pack.{ext}",
+        cli.project_dir / "Fabric" / f"models_pack.{ext}",
         tile_dir / f"MULADD.{ext}",
         tile_dir / f"DSPblk_ConfigMem.{ext}",
         tile_dir / f"DSPblk_switch_matrix.{ext}",

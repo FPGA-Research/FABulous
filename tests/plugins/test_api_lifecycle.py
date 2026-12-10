@@ -20,7 +20,7 @@ def test_loadfabric_unknown_suffix_raises(tmp_path: Path) -> None:
     bad = tmp_path / "fabric.unknown"
     bad.write_text("")
     with pytest.raises(PluginError):
-        api.loadFabric(bad)
+        api.load_fabric(bad)
 
 
 def test_loadfabric_fires_after_fabric_loaded(
@@ -41,6 +41,6 @@ def test_loadfabric_fires_after_fabric_loaded(
     fabric_file = tmp_path / "fabric.csv"
     mocker.patch.object(manager, "make_parser", return_value=lambda _path: "FABRIC")
     mocker.patch("fabulous.fabulous_api.GeometryGenerator", return_value=object())
-    api.loadFabric(fabric_file)
+    api.load_fabric(fabric_file)
     assert seen == [api]
     assert api.fabric == "FABRIC"

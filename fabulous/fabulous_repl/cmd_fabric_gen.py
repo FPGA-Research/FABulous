@@ -265,7 +265,8 @@ class FabricGenCommandSet(ReplCommandSet):
         if repl.exit_code != 0:
             raise CommandError("Tile generation failed")
         repl.fabulous_api.set_writer_output_file(
-            repl.projectDir / f"Fabric/{repl.fabulous_api.fabric.name}.{repl.extension}"
+            repl.project_dir
+            / f"Fabric/{repl.fabulous_api.fabric.name}.{repl.extension}"
         )
         repl.fabulous_api.gen_fabric()
         logger.info("Fabric generation complete")
@@ -293,7 +294,7 @@ class FabricGenCommandSet(ReplCommandSet):
         """
         repl = self._cmd
         logger.info(f"Generating geometry for {repl.fabulous_api.fabric.name}")
-        geom_file = repl.projectDir / f"{repl.fabulous_api.fabric.name}_geometry.csv"
+        geom_file = repl.project_dir / f"{repl.fabulous_api.fabric.name}_geometry.csv"
         repl.fabulous_api.set_writer_output_file(geom_file)
 
         repl.fabulous_api.gen_geometry(padding)
@@ -312,14 +313,18 @@ class FabricGenCommandSet(ReplCommandSet):
         logger.info("Generating bitstream specification")
         spec_object = repl.fabulous_api.gen_bitstream_spec()
 
-        logger.info(f"output file: {repl.projectDir}/{META_DATA_DIR}/bitStreamSpec.bin")
-        with Path(f"{repl.projectDir}/{META_DATA_DIR}/bitStreamSpec.bin").open(
+        logger.info(
+            f"output file: {repl.project_dir}/{META_DATA_DIR}/bitStreamSpec.bin"
+        )
+        with Path(f"{repl.project_dir}/{META_DATA_DIR}/bitStreamSpec.bin").open(
             "wb"
         ) as out_file:
             pickle.dump(spec_object, out_file)
 
-        logger.info(f"output file: {repl.projectDir}/{META_DATA_DIR}/bitStreamSpec.csv")
-        with Path(f"{repl.projectDir}/{META_DATA_DIR}/bitStreamSpec.csv").open(
+        logger.info(
+            f"output file: {repl.project_dir}/{META_DATA_DIR}/bitStreamSpec.csv"
+        )
+        with Path(f"{repl.project_dir}/{META_DATA_DIR}/bitStreamSpec.csv").open(
             "w", encoding="utf-8", newline="\n"
         ) as f:
             w = csv.writer(f)
@@ -334,7 +339,7 @@ class FabricGenCommandSet(ReplCommandSet):
         repl = self._cmd
         logger.info("Generating top wrapper")
         repl.fabulous_api.set_writer_output_file(
-            repl.projectDir
+            repl.project_dir
             / f"Fabric/{repl.fabulous_api.fabric.name}_top.{repl.extension}"
         )
         repl.fabulous_api.gen_top_wrapper()
@@ -391,7 +396,7 @@ class FabricGenCommandSet(ReplCommandSet):
         """Generate the place-and-route routing model of the fabric.
 
         The selected backend decides which files it emits; every one of them is
-        written to the directory specified by `metaDataDir` within `projectDir`.
+        written to the directory specified by `metaDataDir` within `project_dir`.
         For nextpnr these are `pips.txt`, `bel.txt`, `bel.v2.txt`, `bel.v3.txt`,
         `template.pcf` and `placement_estimate.txt`.
 
@@ -400,7 +405,7 @@ class FabricGenCommandSet(ReplCommandSet):
         repl = self._cmd
         logger.info("Generating routing model")
         artifacts = repl.fabulous_api.gen_routing_model(tool=backend)
-        write_pnr_model(artifacts, repl.projectDir / META_DATA_DIR)
+        write_pnr_model(artifacts, repl.project_dir / META_DATA_DIR)
         logger.info("Generated routing model")
 
     def do_gen_model_npnr(self, *_ignored: str) -> None:
@@ -562,10 +567,10 @@ class FabricGenCommandSet(ReplCommandSet):
             )
         # A regenerated tile may have fewer subtiles, or none, than before, or
         # have become a supertile.
-        registered = unregister_tile_in_fabric_csv(self._cmd.csvFile, tile_path)
+        registered = unregister_tile_in_fabric_csv(self._cmd.csv_file, tile_path)
         supertile = is_supertile_csv(tile_csv)
         if supertile or registered:
-            register_tile_in_fabric_csv(self._cmd.csvFile, tile_path)
+            register_tile_in_fabric_csv(self._cmd.csv_file, tile_path)
             kind = "supertile" if supertile else "tile"
             logger.info(
                 f"Registered {kind} {tile_path.stem} in fabric.csv. "

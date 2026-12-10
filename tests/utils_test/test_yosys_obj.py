@@ -157,9 +157,9 @@ def test_yosys_json_file_not_exists(
 ) -> None:
     """Test YosysJson with unsupported file type."""
     setup_mocks(monkeypatch, {}, tmp_path)
-    fakePath = tmp_path / "file.txt"
+    fake_path = tmp_path / "file.txt"
     with pytest.raises(FileNotFoundError, match="does not exist"):
-        YosysJson(fakePath)
+        YosysJson(fake_path)
 
 
 def test_yosys_json_unsupported_file_type(
@@ -167,14 +167,14 @@ def test_yosys_json_unsupported_file_type(
 ) -> None:
     """Test YosysJson with unsupported file type."""
     setup_mocks(monkeypatch, {}, tmp_path)
-    fakePath = tmp_path / "file.txt"
-    fakePath.touch()
+    fake_path = tmp_path / "file.txt"
+    fake_path.touch()
     with pytest.raises(InvalidFileType, match="Unsupported HDL file type"):
-        YosysJson(fakePath)
+        YosysJson(fake_path)
 
 
 def test_get_top_module(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Test getTopModule method."""
+    """Test get_top_module method."""
     json_data = {
         "creator": "Yosys 0.33",
         "modules": {
@@ -191,11 +191,11 @@ def test_get_top_module(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
     }
 
     setup_mocks(monkeypatch, json_data, tmp_path)
-    fakePath = tmp_path / "test_file.v"
-    fakePath.touch()
-    fakePath.with_suffix(".json").touch()
-    yosys_json = YosysJson(fakePath)
-    module_name, top_module = yosys_json.getTopModule()
+    fake_path = tmp_path / "test_file.v"
+    fake_path.touch()
+    fake_path.with_suffix(".json").touch()
+    yosys_json = YosysJson(fake_path)
+    module_name, top_module = yosys_json.get_top_module()
 
     assert "top" in top_module.attributes
     assert top_module.attributes["top"] == 1
@@ -203,7 +203,7 @@ def test_get_top_module(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
 
 
 def test_get_top_module_no_top(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Test getTopModule method."""
+    """Test get_top_module method."""
     json_data = {
         "creator": "Yosys 0.33",
         "modules": {
@@ -220,18 +220,18 @@ def test_get_top_module_no_top(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
     }
 
     setup_mocks(monkeypatch, json_data, tmp_path)
-    fakePath = tmp_path / "test_file.v"
-    fakePath.touch()
-    fakePath.with_suffix(".json").touch()
-    yosys_json = YosysJson(fakePath)
+    fake_path = tmp_path / "test_file.v"
+    fake_path.touch()
+    fake_path.with_suffix(".json").touch()
+    yosys_json = YosysJson(fake_path)
     with pytest.raises(ValueError, match="No top module found"):
-        _ = yosys_json.getTopModule()
+        _ = yosys_json.get_top_module()
 
 
 def test_get_top_module_blackbox_fallback(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Test getTopModule falls back to blackbox module when no top module exists."""
+    """Test get_top_module falls back to blackbox module when no top module exists."""
     json_data = {
         "creator": "Yosys 0.33",
         "modules": {
@@ -248,11 +248,11 @@ def test_get_top_module_blackbox_fallback(
     }
 
     setup_mocks(monkeypatch, json_data, tmp_path)
-    fakePath = tmp_path / "test_file.v"
-    fakePath.touch()
-    fakePath.with_suffix(".json").touch()
-    yosys_json = YosysJson(fakePath)
-    module_name, module = yosys_json.getTopModule()
+    fake_path = tmp_path / "test_file.v"
+    fake_path.touch()
+    fake_path.with_suffix(".json").touch()
+    yosys_json = YosysJson(fake_path)
+    module_name, module = yosys_json.get_top_module()
 
     assert module_name == "blackbox_mod"
     assert "blackbox" in module.attributes
@@ -261,7 +261,7 @@ def test_get_top_module_blackbox_fallback(
 def test_get_top_module_prefers_top_over_blackbox(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Test getTopModule prefers a top module over a blackbox module."""
+    """Test get_top_module prefers a top module over a blackbox module."""
     json_data = {
         "creator": "Yosys 0.33",
         "modules": {
@@ -286,18 +286,20 @@ def test_get_top_module_prefers_top_over_blackbox(
     }
 
     setup_mocks(monkeypatch, json_data, tmp_path)
-    fakePath = tmp_path / "test_file.v"
-    fakePath.touch()
-    fakePath.with_suffix(".json").touch()
-    yosys_json = YosysJson(fakePath)
-    module_name, module = yosys_json.getTopModule()
+    fake_path = tmp_path / "test_file.v"
+    fake_path.touch()
+    fake_path.with_suffix(".json").touch()
+    yosys_json = YosysJson(fake_path)
+    module_name, module = yosys_json.get_top_module()
 
     assert module_name == "top_mod"
     assert "top" in module.attributes
 
 
-def test_getNetPortSrcSinks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Test getNetPortSrcSinks method."""
+def test_get_net_port_src_sinks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Test get_net_port_src_sinks method."""
     json_data = {
         "creator": "Yosys 0.33",
         "modules": {
@@ -337,9 +339,9 @@ def test_getNetPortSrcSinks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     }
 
     setup_mocks(monkeypatch, json_data, tmp_path)
-    fakePath = tmp_path / "test_file.v"
-    fakePath.touch()
-    fakePath.with_suffix(".json").touch()
-    yosys_json = YosysJson(fakePath)
+    fake_path = tmp_path / "test_file.v"
+    fake_path.touch()
+    fake_path.with_suffix(".json").touch()
+    yosys_json = YosysJson(fake_path)
 
-    assert yosys_json.getNetPortSrcSinks(2) == (("A", "Y"), [("B", "A")])
+    assert yosys_json.get_net_port_src_sinks(2) == (("A", "Y"), [("B", "A")])

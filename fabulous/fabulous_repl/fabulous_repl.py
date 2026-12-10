@@ -145,11 +145,11 @@ class FABulousREPL(Cmd):
         Command prompt string displayed to users
     fabulous_api : FABulous_API
         Instance of the FABulous API for fabric operations
-    projectDir : Path
+    project_dir : Path
         Current project directory path
     all_tile : list[str]
         List of all tile names in the current fabric
-    csvFile : Path
+    csv_file : Path
         Path to the fabric CSV definition file
     plugin_manager : PluginManager
         Manager owning plugin discovery, registries and lifecycle hooks
@@ -175,9 +175,9 @@ class FABulousREPL(Cmd):
     intro: str = INTO_STRING
     prompt: str = "FABulous> "
     fabulous_api: FABulous_API
-    projectDir: Path
+    project_dir: Path
     all_tile: list[str]
-    csvFile: Path
+    csv_file: Path
     plugin_manager: PluginManager
     extension: str = "v"
     fabric_loaded: bool = False
@@ -218,8 +218,8 @@ class FABulousREPL(Cmd):
         self.self_in_py = True
         self.aliases["quit"] = "exit"
         self.aliases["q"] = "exit"
-        self.aliases["start_fabulator"] = "start_FABulator"
-        self.aliases["fabulator"] = "start_FABulator"
+        self.aliases["start_fabulator"] = "start_fabulator"
+        self.aliases["fabulator"] = "start_fabulator"
         logger.info(f"Running at: {get_context().proj_dir}")
 
         if max_job == -1:
@@ -239,15 +239,15 @@ class FABulousREPL(Cmd):
             sys.exit(1)
         self.fabulous_api = FABulous_API(writer, plugin_manager=self.plugin_manager)
 
-        self.projectDir = get_context().proj_dir
+        self.project_dir = get_context().proj_dir
         self.add_settable(
-            Settable("projectDir", Path, "The directory of the project", self)
+            Settable("project_dir", Path, "The directory of the project", self)
         )
 
-        self.csvFile = Path(self.projectDir / "fabric.csv").resolve()
+        self.csv_file = Path(self.project_dir / "fabric.csv").resolve()
         self.add_settable(
             Settable(
-                "csvFile", Path, "The fabric file ", self, completer=Cmd.path_complete
+                "csv_file", Path, "The fabric file ", self, completer=Cmd.path_complete
             )
         )
 

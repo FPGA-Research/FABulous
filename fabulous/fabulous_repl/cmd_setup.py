@@ -80,7 +80,7 @@ class SetupCommandSet(ReplCommandSet):
         )
 
         # The global .env is only read at startup, so update the live setting too
-        # for start_FABulator to work without restarting the shell.
+        # for start_fabulator to work without restarting the shell.
         get_context().fabulator_root = install_fabulator(
             dest_dir, verbose=get_context().verbose >= 1
         )
@@ -105,24 +105,24 @@ class SetupCommandSet(ReplCommandSet):
 
         logger.info("Loading fabric")
         if file is None:
-            if repl.csvFile.exists():
+            if repl.csv_file.exists():
                 logger.info(
                     "Found fabric.csv in the project directory loading that file as "
                     "the definition of the fabric"
                 )
-                repl.fabulous_api.loadFabric(repl.csvFile)
+                repl.fabulous_api.load_fabric(repl.csv_file)
             else:
                 raise FileNotFoundError(
-                    f"No argument is given and the csv file is set at {repl.csvFile}, "
+                    f"No argument is given and the csv file is set at {repl.csv_file}, "
                     "but the file does not exist"
                 )
         else:
-            repl.fabulous_api.loadFabric(file)
-            repl.csvFile = file
+            repl.fabulous_api.load_fabric(file)
+            repl.csv_file = file
 
         repl.fabric_loaded = True
         tile_by_path = [
-            f.stem for f in (repl.projectDir / "Tile/").iterdir() if f.is_dir()
+            f.stem for f in (repl.project_dir / "Tile/").iterdir() if f.is_dir()
         ]
         tile_by_fabric = list(repl.fabulous_api.fabric.tile_dic.keys())
         super_tile_by_fabric = list(repl.fabulous_api.fabric.super_tile_dic.keys())
@@ -186,7 +186,7 @@ class SetupCommandSet(ReplCommandSet):
         `LUT4AB_switch_matrix.list`).
         """
         repl = self._cmd
-        tile_dir = repl.projectDir / "Tile"
+        tile_dir = repl.project_dir / "Tile"
         src_dir = resolve_tile(src_tile, tile_dir)
         dst_dir = resolve_tile(dst_tile, tile_dir)
 
@@ -209,8 +209,8 @@ class SetupCommandSet(ReplCommandSet):
         logger.info(f"Cloned tile '{src_tile}' -> '{dst_tile}'")
 
         if not no_register:
-            register_tile_in_fabric_csv(repl.csvFile, dst_dir)
-            logger.info(f"Updated {repl.csvFile} with entries for '{dst_tile}'")
+            register_tile_in_fabric_csv(repl.csv_file, dst_dir)
+            logger.info(f"Updated {repl.csv_file} with entries for '{dst_tile}'")
 
     @with_annotated
     def do_list_to_csv(
