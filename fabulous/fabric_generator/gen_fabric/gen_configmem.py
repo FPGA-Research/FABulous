@@ -62,7 +62,7 @@ def generate_config_mem(
         f"{len(memory.used_frames)} frames"
     )
     logger.info(f"Generating {writer.outFileName} for {name}")
-    writer.addHeader(f"{name}_ConfigMem")
+    writer.add_header(f"{name}_ConfigMem")
     writer.add_parameter_start(indent_level=1)
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
         max_bits = memory.frame_bits_per_row * memory.max_frames_per_col
@@ -100,9 +100,9 @@ def generate_config_mem(
             writer.addPortScalar("CONFout", IO.OUTPUT, indentLevel=2)
     writer.addPortVector("ConfigBits", IO.OUTPUT, "NoConfigBits - 1", indentLevel=2)
     writer.addPortVector("ConfigBits_N", IO.OUTPUT, "NoConfigBits - 1", indentLevel=2)
-    writer.addPortEnd(indent_level=1)
-    writer.addHeaderEnd(f"{name}_ConfigMem")
-    writer.addNewLine()
+    writer.add_port_end(indent_level=1)
+    writer.add_header_end(f"{name}_ConfigMem")
+    writer.add_new_line()
     # declare architecture
     writer.add_design_description_start(f"{name}_ConfigMem")
 
@@ -114,15 +114,15 @@ def generate_config_mem(
                 f"ConfigBits[{bit}]", f"Emulate_Bitstream[{index}]"
             )
         writer.add_preproc_else()
-    writer.addNewLine()
-    writer.addNewLine()
-    writer.addLogicStart()
+    writer.add_new_line()
+    writer.add_new_line()
+    writer.add_logic_start()
     match config_bit_mode:
         case ConfigBitMode.FRAME_BASED:
             writer.add_comment("instantiate frame latches", end="")
             for crosspoint, bit in memory.bit_at.items():
                 frame_name = memory.frame_names[crosspoint.frame]
-                writer.addInstantiation(
+                writer.add_instantiation(
                     compName="config_latch",
                     compInsName=f"Inst_{frame_name}_bit{crosspoint.data_bit}",
                     portsPairs=[
@@ -137,7 +137,7 @@ def generate_config_mem(
             chain = list(memory.bit_at.values())
             d_source = "CONFin"
             for bit in chain:
-                writer.addInstantiation(
+                writer.add_instantiation(
                     compName="config_dff",
                     compInsName=f"Inst_ConfigBit_FF{bit}",
                     portsPairs=[
@@ -151,7 +151,7 @@ def generate_config_mem(
             writer.add_assign_scalar("CONFout", f"ConfigBits[{chain[-1]}]")
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
         writer.addPreprocEndif()
-    writer.addDesignDescriptionEnd()
+    writer.add_design_description_end()
     writer.writeToFile()
 
 

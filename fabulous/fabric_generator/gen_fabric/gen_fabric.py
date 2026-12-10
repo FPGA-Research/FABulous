@@ -78,7 +78,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
     # the order of this scan is later maintained when instantiating the actual tiles
     # header
     fabric_name = fabric.name
-    writer.addHeader(fabric_name)
+    writer.add_header(fabric_name)
     writer.add_parameter_start(indent_level=1)
     writer.addParameter(
         "MaxFramesPerCol", "integer", fabric.maxFramesPerCol, indentLevel=2
@@ -145,10 +145,10 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
     if not fabric.disable_user_clk:
         writer.addPortScalar("UserCLK", IO.INPUT, indentLevel=2)
 
-    writer.addPortEnd()
-    writer.addHeaderEnd(fabric_name)
+    writer.add_port_end()
+    writer.add_header_end(fabric_name)
     writer.add_design_description_start(fabric_name)
-    writer.addNewLine()
+    writer.add_new_line()
 
     if isinstance(writer, VHDLCodeGenerator):
         # Declare a component per entity the fabric body instantiates: regular
@@ -186,7 +186,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
             for t in row:
                 if t is not None:
                     tile_counter += 1
-        writer.addConnectionVector("conf_data", tile_counter)
+        writer.add_connection_vector("conf_data", tile_counter)
 
     if fabric.config_bit_mode == ConfigBitMode.FRAME_BASED:
         # FrameData       =>     Tile_Y3_FrameData,
@@ -194,22 +194,22 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         # MaxFramesPerCol : integer := 20;
         # FrameBitsPerRow : integer := 32;
         for y in range(fabric.numberOfRows):
-            writer.addConnectionVector(f"Row_Y{y}_FrameData", "FrameBitsPerRow -1")
+            writer.add_connection_vector(f"Row_Y{y}_FrameData", "FrameBitsPerRow -1")
 
         for x in range(fabric.numberOfColumns):
-            writer.addConnectionVector(
+            writer.add_connection_vector(
                 f"Column_X{x}_FrameStrobe", "MaxFramesPerCol - 1"
             )
 
         for y in range(fabric.numberOfRows):
             for x in range(fabric.numberOfColumns):
-                writer.addConnectionVector(
+                writer.add_connection_vector(
                     f"Tile_X{x}Y{y}_FrameData_O", "FrameBitsPerRow - 1"
                 )
 
         for y in range(fabric.numberOfRows + 1):
             for x in range(fabric.numberOfColumns):
-                writer.addConnectionVector(
+                writer.add_connection_vector(
                     f"Tile_X{x}Y{y}_FrameStrobe_O", "MaxFramesPerCol - 1"
                 )
 
@@ -230,12 +230,12 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                     if p.source_name in seen_ports:
                         continue
                     seen_ports.add(p.source_name)
-                    writer.addConnectionVector(
+                    writer.add_connection_vector(
                         f"Tile_X{x}Y{y}_{p.source_name}", wire_length
                     )
-    writer.addNewLine()
+    writer.add_new_line()
     # VHDL architecture body
-    writer.addLogicStart()
+    writer.add_logic_start()
 
     if fabric.config_bit_mode == ConfigBitMode.FRAME_BASED:
         for y in range(len(fabric.tile)):
@@ -371,7 +371,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                 for i in tile.get_tile_output_names():
                     ports_pairs.append((i, f"Tile_X{x}Y{y}_{i}"))
 
-            writer.addNewLine()
+            writer.add_new_line()
             writer.add_comment(
                 "tile IO port will get directly connected to top-level tile module",
                 onNewLine=True,
@@ -589,7 +589,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                     emulate_param_pairs.append(
                         ("Emulate_Bitstream", f"`Tile_X{x}Y{y}_Emulate_Bitstream")
                     )
-            writer.addInstantiation(
+            writer.add_instantiation(
                 compName=name,
                 compInsName=f"Tile_X{x}Y{y}_{name}",
                 portsPairs=ports_pairs,
@@ -598,12 +598,12 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
             )
 
     if fabric.config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
-        writer.addNewLine()
+        writer.add_new_line()
         writer.add_comment("FlipFlop chain endpoint tie-offs", onNewLine=True)
         # Head of the chain: fabric-level CONFin drives conf_data[0].
         writer.add_assign_scalar("conf_data[0]", "CONFin")
         # Tail of the chain: last tile's CONFout drives fabric-level CONFout.
         writer.add_assign_scalar("CONFout", f"conf_data[{chain_counter}]")
 
-    writer.addDesignDescriptionEnd()
+    writer.add_design_description_end()
     writer.writeToFile()

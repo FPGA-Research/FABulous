@@ -93,7 +93,7 @@ class CodeGenerator(abc.ABC):
         """
         return self._content.pop()
 
-    def addNewLine(self) -> None:
+    def add_new_line(self) -> None:
         """Add an empty line to the content."""
         self._add("")
 
@@ -124,7 +124,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addHeader(self, name: str, package: str = "", indent_level: int = 0) -> None:
+    def add_header(self, name: str, package: str = "", indent_level: int = 0) -> None:
         """Add a header to the code.
 
         Parameters
@@ -152,7 +152,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addHeaderEnd(self, name: str, indent_level: int = 0) -> None:
+    def add_header_end(self, name: str, indent_level: int = 0) -> None:
         """Add end to header. Only useful with VHDL.
 
         Parameters
@@ -250,7 +250,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPortEnd(self, indent_level: int = 0) -> None:
+    def add_port_end(self, indent_level: int = 0) -> None:
         """Add end of ports.
 
         Parameters
@@ -354,7 +354,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addDesignDescriptionEnd(self, indent_level: int = 0) -> None:
+    def add_design_description_end(self, indent_level: int = 0) -> None:
         """Add end of design description.
 
         Parameters
@@ -417,7 +417,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addConnectionVector(
+    def add_connection_vector(
         self,
         name: str,
         start_index: str | int,
@@ -449,7 +449,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addLogicStart(self, indent_level: int = 0) -> None:
+    def add_logic_start(self, indent_level: int = 0) -> None:
         """Add start of logic. Only useful with VHDL.
 
         Parameters
@@ -481,7 +481,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addInstantiation(
+    def add_instantiation(
         self,
         compName: str,
         compInsName: str,

@@ -130,7 +130,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     # header
     numberOfRows = fabric.numberOfRows - 2
     numberOfColumns = fabric.numberOfColumns
-    writer.addHeader(f"{fabric.name}_top")
+    writer.add_header(f"{fabric.name}_top")
     writer.add_parameter_start(indent_level=1)
     writer.addParameter("include_eFPGA", "integer", 1, indentLevel=2)
     writer.addParameter("NumberOfRows", "integer", numberOfRows, indentLevel=2)
@@ -170,29 +170,29 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.addPortScalar("ReceiveLED", IO.OUTPUT, indentLevel=2)
     writer.addPortScalar("s_clk", IO.INPUT, indentLevel=2)
     writer.addPortScalar("s_data", IO.INPUT, indentLevel=2)
-    writer.addPortEnd()
-    writer.addHeaderEnd(f"{fabric.name}_top")
+    writer.add_port_end()
+    writer.add_header_end(f"{fabric.name}_top")
     writer.add_design_description_start(f"{fabric.name}_top")
 
     # all the wires/connection with in the design
     if "RAM2FAB_D_I" in portGroups and fabric.numberOfBRAMs > 0:
         writer.add_comment("BlockRAM ports", onNewLine=True)
-        writer.addNewLine()
-        writer.addConnectionVector("RAM2FAB_D_I", f"{numberOfRows * 4 * 4}-1")
-        writer.addConnectionVector("FAB2RAM_D_O", f"{numberOfRows * 4 * 4}-1")
-        writer.addConnectionVector("FAB2RAM_A_O", f"{numberOfRows * 4 * 2}-1")
-        writer.addConnectionVector("FAB2RAM_C_O", f"{numberOfRows * 4}-1")
+        writer.add_new_line()
+        writer.add_connection_vector("RAM2FAB_D_I", f"{numberOfRows * 4 * 4}-1")
+        writer.add_connection_vector("FAB2RAM_D_O", f"{numberOfRows * 4 * 4}-1")
+        writer.add_connection_vector("FAB2RAM_A_O", f"{numberOfRows * 4 * 2}-1")
+        writer.add_connection_vector("FAB2RAM_C_O", f"{numberOfRows * 4}-1")
 
-    writer.addNewLine()
+    writer.add_new_line()
     writer.add_comment("Signal declarations", onNewLine=True)
-    writer.addConnectionVector("FrameRegister", "(NumberOfRows*FrameBitsPerRow)-1")
-    writer.addConnectionVector("FrameSelect", "(MaxFramesPerCol*NumberOfCols)-1")
-    writer.addConnectionVector("FrameData", "(FrameBitsPerRow*(NumberOfRows+2))-1")
-    writer.addConnectionVector("FrameAddressRegister", "FrameBitsPerRow-1")
+    writer.add_connection_vector("FrameRegister", "(NumberOfRows*FrameBitsPerRow)-1")
+    writer.add_connection_vector("FrameSelect", "(MaxFramesPerCol*NumberOfCols)-1")
+    writer.add_connection_vector("FrameData", "(FrameBitsPerRow*(NumberOfRows+2))-1")
+    writer.add_connection_vector("FrameAddressRegister", "FrameBitsPerRow-1")
     writer.add_connection_scalar("LongFrameStrobe")
-    writer.addConnectionVector("LocalWriteData", 31)
+    writer.add_connection_vector("LocalWriteData", 31)
     writer.add_connection_scalar("LocalWriteStrobe")
-    writer.addConnectionVector("RowSelect", "RowSelectWidth-1")
+    writer.add_connection_vector("RowSelect", "RowSelectWidth-1")
 
     if isinstance(writer, VHDLCodeGenerator):
         basePath = Path(writer.outFileName).parent
@@ -221,14 +221,14 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         writer.add_component_declaration_for_file(f"{basePath}/{fabric.name}.vhdl")
         writer.add_component_declaration_for_file(f"{basePath}/BlockRAM_1KB.vhdl")
 
-    writer.addLogicStart()
+    writer.add_logic_start()
 
     if isinstance(writer, VerilogCodeGenerator):
         writer.add_preproc_if_not_def("EMULATION")
 
     # the config module
-    writer.addNewLine()
-    writer.addInstantiation(
+    writer.add_new_line()
+    writer.add_instantiation(
         compName="eFPGA_Config",
         compInsName="eFPGA_Config_inst",
         portsPairs=[
@@ -254,11 +254,11 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
             ("FrameBitsPerRow", "FrameBitsPerRow"),
         ],
     )
-    writer.addNewLine()
+    writer.add_new_line()
 
     # the frame data reg module
     for row in range(numberOfRows):
-        writer.addInstantiation(
+        writer.add_instantiation(
             compName="Frame_Data_Reg",
             compInsName=f"inst_Frame_Data_Reg_{row}",
             portsPairs=[
@@ -276,11 +276,11 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
                 ("Row", str(row + 1)),
             ],
         )
-    writer.addNewLine()
+    writer.add_new_line()
 
     # the frame select module
     for col in range(numberOfColumns):
-        writer.addInstantiation(
+        writer.add_instantiation(
             compName="Frame_Select",
             compInsName=f"inst_Frame_Select_{col}",
             portsPairs=[
@@ -301,7 +301,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
                 ("Col", str(col)),
             ],
         )
-    writer.addNewLine()
+    writer.add_new_line()
 
     if isinstance(writer, VerilogCodeGenerator):
         writer.addPreprocEndif()
@@ -326,13 +326,13 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     signal.append("FrameSelect")
 
     assert len(portList) == len(signal)
-    writer.addInstantiation(
+    writer.add_instantiation(
         compName=fabric.name,
         compInsName=f"{fabric.name}_inst",
         portsPairs=list(zip(portList, signal, strict=True)),
     )
 
-    writer.addNewLine()
+    writer.add_new_line()
 
     # the BRAM module
     if "RAM2FAB_D_I" in portGroups and fabric.numberOfBRAMs > 0:
@@ -356,7 +356,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
                 ("C4", f"FAB2RAM_C_O[{config_cap * i + 4}]"),
                 ("C5", f"FAB2RAM_C_O[{config_cap * i + 5}]"),
             ]
-            writer.addInstantiation(
+            writer.add_instantiation(
                 compName="BlockRAM_1KB",
                 compInsName=f"Inst_BlockRAM_{i}",
                 portsPairs=portsPairs,
@@ -369,5 +369,5 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         writer.add_assign_scalar(
             "FrameData", ["32'h12345678", "FrameRegister", "32'h12345678"]
         )
-    writer.addDesignDescriptionEnd()
+    writer.add_design_description_end()
     writer.writeToFile()
