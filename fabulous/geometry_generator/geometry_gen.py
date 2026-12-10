@@ -34,12 +34,12 @@ class GeometryGenerator:
     ----------
     fabric : Fabric
         The fabric object passed from the CSV definition files
-    fabricGeometry : FabricGeometry
+    fabric_geometry : FabricGeometry
         The generated geometry object; set by `generateGeometry`
     """
 
     fabric: Fabric
-    fabricGeometry: FabricGeometry
+    fabric_geometry: FabricGeometry
 
     def __init__(self, fabric: Fabric) -> None:
         self.fabric = fabric
@@ -56,9 +56,9 @@ class GeometryGenerator:
         padding : int
             Padding used throughout the geometry, by default 8
         """
-        self.fabricGeometry = FabricGeometry(self.fabric, padding)
+        self.fabric_geometry = FabricGeometry(self.fabric, padding)
 
-    def saveToCSV(self, fileName: Path) -> None:
+    def saveToCSV(self, file_name: Path) -> None:
         """Save the generated geometry into a file specified by the given file name.
 
         Exports the complete fabric geometry data to a CSV file that can be
@@ -66,7 +66,7 @@ class GeometryGenerator:
 
         Parameters
         ----------
-        fileName : Path
+        file_name : Path
             The path of the CSV file to create
         """
-        self.fabricGeometry.saveToCSV(fileName)
+        self.fabric_geometry.saveToCSV(file_name)

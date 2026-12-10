@@ -34,11 +34,11 @@ class FabricGeometry:
     ----------
     fabric : Fabric
         The fabric object passed from the CSV definition files
-    tileNames : set[str]
-        Set of unique tileNames in the fabric
+    tile_names : set[str]
+        Set of unique tile_names in the fabric
     tile_geom_map : dict[str, TileGeometry]
         Map of the geometry of each tile by name
-    tileLocs : list[list[Location | None]]
+    tile_locs : list[list[Location | None]]
         Locations of all tiles in the fabric
     padding : int
         Padding used throughout the geometry, in multiples of the width between wires
@@ -49,18 +49,18 @@ class FabricGeometry:
     """
 
     fabric: Fabric
-    tileNames: set[str]
+    tile_names: set[str]
     tile_geom_map: dict[str, TileGeometry]
-    tileLocs: list[list[Location | None]]
+    tile_locs: list[list[Location | None]]
     padding: int
     width: int
     height: int
 
     def __init__(self, fabric: Fabric, padding: int = 8) -> None:
         self.fabric = fabric
-        self.tileNames = set()
+        self.tile_names = set()
         self.tile_geom_map = {}
-        self.tileLocs = []
+        self.tile_locs = []
         self.padding = padding
         self.width = 0
         self.height = 0
@@ -87,11 +87,11 @@ class FabricGeometry:
                 tile = self.fabric.tile[i][j]
                 if tile is None:
                     continue
-                tileName = tile.name
-                tileGeom = self.tile_geom_map[tileName]
+                tile_name = tile.name
+                tile_geom = self.tile_geom_map[tile_name]
 
-                if tileGeom is queried:
-                    searchedTile = None
+                if tile_geom is queried:
+                    searched_tile = None
                     # Pick the in-fabric neighbour on the relevant axis:
                     # for NORTHSOUTH borders that means the tile above or
                     # below (whichever is non-NULL); for EASTWEST it's the
@@ -100,25 +100,25 @@ class FabricGeometry:
                     # bounds, so we fall back to the opposite direction.
                     if queried.border == Border.NORTHSOUTH:
                         if i + 1 < self.fabric.number_of_rows:
-                            searchedTile = self.fabric.tile[i + 1][j]
-                        if searchedTile is None and i - 1 >= 0:
-                            searchedTile = self.fabric.tile[i - 1][j]
+                            searched_tile = self.fabric.tile[i + 1][j]
+                        if searched_tile is None and i - 1 >= 0:
+                            searched_tile = self.fabric.tile[i - 1][j]
 
                     elif queried.border == Border.EASTWEST:
                         if j + 1 < self.fabric.number_of_columns:
-                            searchedTile = self.fabric.tile[i][j + 1]
-                        if searchedTile is None and j - 1 >= 0:
-                            searchedTile = self.fabric.tile[i][j - 1]
+                            searched_tile = self.fabric.tile[i][j + 1]
+                        if searched_tile is None and j - 1 >= 0:
+                            searched_tile = self.fabric.tile[i][j - 1]
 
                     if (
-                        searchedTile is not None
-                        and searchedTile.name in wired_tile_names
+                        searched_tile is not None
+                        and searched_tile.name in wired_tile_names
                     ):
-                        searchedTileName = searchedTile.name
+                        searched_tile_name = searched_tile.name
                         queried.neighbourConstraints = self.tile_geom_map[
-                            searchedTileName
+                            searched_tile_name
                         ].wireConstraints
-                        queried.neighbour_name = searchedTileName
+                        queried.neighbour_name = searched_tile_name
 
     def generateGeometry(self) -> None:
         """Generate the geometric information from the given fabric object.
@@ -138,139 +138,139 @@ class FabricGeometry:
                 tile = self.fabric.tile[i][j]
 
                 if tile is not None:
-                    self.tileNames.add(tile.name)
+                    self.tile_names.add(tile.name)
 
                     if tile.name not in self.tile_geom_map:
                         self.tile_geom_map[tile.name] = TileGeometry()
 
-                    tileGeom = self.tile_geom_map[tile.name]
+                    tile_geom = self.tile_geom_map[tile.name]
                     # A tile sits on a north/south border if it is on the
                     # top/bottom row OR the cell above/below is NULL — the
                     # latter case lets termination tiles on the inner edge
                     # of T-shaped fabrics be classified correctly.
-                    northSouth = (
+                    north_south = (
                         i == 0
                         or i + 1 == self.fabric.number_of_rows
                         or self.fabric.tile[i - 1][j] is None
                         or self.fabric.tile[i + 1][j] is None
                     )
-                    eastWest = (
+                    east_west = (
                         j == 0
                         or j + 1 == self.fabric.number_of_columns
                         or self.fabric.tile[i][j - 1] is None
                         or self.fabric.tile[i][j + 1] is None
                     )
 
-                    if northSouth and eastWest:
-                        tileGeom.border = Border.CORNER
-                    elif northSouth:
-                        tileGeom.border = Border.NORTHSOUTH
-                    elif eastWest:
-                        tileGeom.border = Border.EASTWEST
+                    if north_south and east_west:
+                        tile_geom.border = Border.CORNER
+                    elif north_south:
+                        tile_geom.border = Border.NORTHSOUTH
+                    elif east_west:
+                        tile_geom.border = Border.EASTWEST
 
         # generate geometry for central tiles first
         # to avoid conflicts at outer tiles:
         # with the geometry of inner tiles already
         # generated, outer tiles can simply generate
         # their wires such that everything lines up.
-        innerTileNames = []
-        outerTileNames = []
+        inner_tile_names = []
+        outer_tile_names = []
 
-        for tileName in self.tileNames:
-            tileGeom = self.tile_geom_map[tileName]
-            if tileGeom.border == Border.NONE:
-                innerTileNames.append(tileName)
+        for tile_name in self.tile_names:
+            tile_geom = self.tile_geom_map[tile_name]
+            if tile_geom.border == Border.NONE:
+                inner_tile_names.append(tile_name)
             else:
-                outerTileNames.append(tileName)
+                outer_tile_names.append(tile_name)
 
         # A supertile-level BEL is drawn in the supertile's master tile, so map
         # each master tile name to the supertile BELs it hosts.
         master_bels: dict[str, list[Bel]] = {}
-        for superTile in self.fabric.super_tile_dic.values():
-            mx, my = superTile.get_master_tile_coords()
-            master_tile = superTile.tile_at(mx, my)
-            master_bels.setdefault(master_tile.name, []).extend(superTile.bels)
+        for super_tile in self.fabric.super_tile_dic.values():
+            mx, my = super_tile.get_master_tile_coords()
+            master_tile = super_tile.tile_at(mx, my)
+            master_bels.setdefault(master_tile.name, []).extend(super_tile.bels)
 
-        for tileName in self.tileNames:
-            named_tile = self.fabric.get_tile_by_name(tileName)
+        for tile_name in self.tile_names:
+            named_tile = self.fabric.get_tile_by_name(tile_name)
             if not isinstance(named_tile, Tile):
-                raise TypeError(f"{tileName!r} is a supertile, not a tile.")
-            tileGeom = self.tile_geom_map[tileName]
-            tileGeom.generateGeometry(
-                named_tile, self.padding, extra_bels=master_bels.get(tileName, [])
+                raise TypeError(f"{tile_name!r} is a supertile, not a tile.")
+            tile_geom = self.tile_geom_map[tile_name]
+            tile_geom.generateGeometry(
+                named_tile, self.padding, extra_bels=master_bels.get(tile_name, [])
             )
 
         # This step is for figuring out, which tile
         # is the widest/tallest in each column/row
         # All tiles are resized to those dimensions
         # in order to form a regular grid.
-        tileGeometries: list[list[TileGeometry]] = []
+        tile_geometries: list[list[TileGeometry]] = []
         for i in range(self.fabric.number_of_rows):
-            tileGeometries.append([])
+            tile_geometries.append([])
             for j in range(self.fabric.number_of_columns):
                 tile = self.fabric.tile[i][j]
 
                 if tile is None:
-                    tileGeometries[i].append(TileGeometry())
+                    tile_geometries[i].append(TileGeometry())
                 else:
-                    tileGeometries[i].append(self.tile_geom_map[tile.name])
+                    tile_geometries[i].append(self.tile_geom_map[tile.name])
 
-        maxWidths = []
-        maxSmRelXValues = []
-        maxSmWidths = []
+        max_widths = []
+        max_sm_rel_x_values = []
+        max_sm_widths = []
         for j in range(self.fabric.number_of_columns):
-            maxWidth = 0
-            maxSmRelX = 0
-            maxSmWidth = 0
+            max_width = 0
+            max_sm_rel_x = 0
+            max_sm_width = 0
             for i in range(self.fabric.number_of_rows):
-                maxWidth = max(maxWidth, tileGeometries[i][j].width)
-                maxSmRelX = max(maxSmRelX, tileGeometries[i][j].smGeometry.relX)
-                maxSmWidth = max(maxSmWidth, tileGeometries[i][j].smGeometry.width)
-            maxWidths.append(maxWidth)
-            maxSmRelXValues.append(maxSmRelX)
-            maxSmWidths.append(maxSmWidth)
+                max_width = max(max_width, tile_geometries[i][j].width)
+                max_sm_rel_x = max(max_sm_rel_x, tile_geometries[i][j].smGeometry.relX)
+                max_sm_width = max(max_sm_width, tile_geometries[i][j].smGeometry.width)
+            max_widths.append(max_width)
+            max_sm_rel_x_values.append(max_sm_rel_x)
+            max_sm_widths.append(max_sm_width)
 
-        lowestSmYCoords = []
-        maxHeights = []
+        lowest_sm_y_coords = []
+        max_heights = []
         for i in range(self.fabric.number_of_rows):
-            lowestSmYCoord = 0
-            maxHeight = 0
+            lowest_sm_y_coord = 0
+            max_height = 0
             for j in range(self.fabric.number_of_columns):
-                smRelY = tileGeometries[i][j].smGeometry.relY
-                smHeight = tileGeometries[i][j].smGeometry.height
-                lowestSmYCoord = max(lowestSmYCoord, smRelY + smHeight)
-                maxHeight = max(maxHeight, tileGeometries[i][j].height)
-            lowestSmYCoords.append(lowestSmYCoord)
-            maxHeights.append(maxHeight)
+                sm_rel_y = tile_geometries[i][j].smGeometry.relY
+                sm_height = tile_geometries[i][j].smGeometry.height
+                lowest_sm_y_coord = max(lowest_sm_y_coord, sm_rel_y + sm_height)
+                max_height = max(max_height, tile_geometries[i][j].height)
+            lowest_sm_y_coords.append(lowest_sm_y_coord)
+            max_heights.append(max_height)
 
         for i in range(self.fabric.number_of_rows):
             for j in range(self.fabric.number_of_columns):
                 tile = self.fabric.tile[i][j]
 
                 if tile is not None:
-                    maxWidthInColumn = maxWidths[j]
-                    maxSmWidthInColumn = maxSmWidths[j]
-                    maxSmRelXInColumn = maxSmRelXValues[j]
-                    maxHeightInRow = maxHeights[i]
-                    tileGeom = self.tile_geom_map[tile.name]
+                    max_width_in_column = max_widths[j]
+                    max_sm_width_in_column = max_sm_widths[j]
+                    max_sm_rel_x_in_column = max_sm_rel_x_values[j]
+                    max_height_in_row = max_heights[i]
+                    tile_geom = self.tile_geom_map[tile.name]
 
-                    tileGeom.adjust_dimensions(
-                        maxWidthInColumn,
-                        maxHeightInRow,
-                        maxSmWidthInColumn,
-                        maxSmRelXInColumn,
+                    tile_geom.adjust_dimensions(
+                        max_width_in_column,
+                        max_height_in_row,
+                        max_sm_width_in_column,
+                        max_sm_rel_x_in_column,
                     )
 
         for i in range(self.fabric.number_of_rows):
-            self.tileLocs.append([])
+            self.tile_locs.append([])
             for j in range(self.fabric.number_of_columns):
                 tile = self.fabric.tile[i][j]
                 if tile is None:
-                    self.tileLocs[i].append(None)
+                    self.tile_locs[i].append(None)
                 else:
-                    tileX = sum([maxWidths[k] for k in range(j)])
-                    tileY = sum([maxHeights[k] for k in range(i)])
-                    self.tileLocs[i].append(Location(tileX, tileY))
+                    tile_x = sum([max_widths[k] for k in range(j)])
+                    tile_y = sum([max_heights[k] for k in range(i)])
+                    self.tile_locs[i].append(Location(tile_x, tile_y))
 
         # this step is for figuring out the fabric dimensions
         # as tile dimensions are fixed by now.
@@ -278,66 +278,66 @@ class FabricGeometry:
         # the origin (0, 0), the fabrics dimensions can be
         # figured out by determining the rightmost and
         # bottommost points of the fabric.
-        rightMostX = 0
-        bottomMostY = 0
+        right_most_x = 0
+        bottom_most_y = 0
         for i in range(self.fabric.number_of_rows):
             tile = self.fabric.tile[i][-1]
-            tileLoc = self.tileLocs[i][-1]
-            if tile is not None and tileLoc is not None:
-                tileGeom = self.tile_geom_map[tile.name]
-                tileRightmostX = tileLoc.x + tileGeom.width
-                rightMostX = max(rightMostX, tileRightmostX)
+            tile_loc = self.tile_locs[i][-1]
+            if tile is not None and tile_loc is not None:
+                tile_geom = self.tile_geom_map[tile.name]
+                tile_rightmost_x = tile_loc.x + tile_geom.width
+                right_most_x = max(right_most_x, tile_rightmost_x)
 
         for j in range(self.fabric.number_of_columns):
             tile = self.fabric.tile[-1][j]
-            tileLoc = self.tileLocs[-1][j]
-            if tile is not None and tileLoc is not None:
-                tileGeom = self.tile_geom_map[tile.name]
-                tileBottommostY = tileLoc.y + tileGeom.height
-                bottomMostY = max(bottomMostY, tileBottommostY)
+            tile_loc = self.tile_locs[-1][j]
+            if tile is not None and tile_loc is not None:
+                tile_geom = self.tile_geom_map[tile.name]
+                tile_bottommost_y = tile_loc.y + tile_geom.height
+                bottom_most_y = max(bottom_most_y, tile_bottommost_y)
 
-        self.width = rightMostX
-        self.height = bottomMostY
+        self.width = right_most_x
+        self.height = bottom_most_y
 
         # this step is for rearranging the switch matrices by setting
         # the relX/relY appropriately. This is done to ensure that
         # all inter-tile wires line up correctly.
-        adjustedTileNames = set()
+        adjusted_tile_names = set()
 
         for i in range(self.fabric.number_of_rows):
             for j in range(self.fabric.number_of_columns):
                 tile = self.fabric.tile[i][j]
 
-                if tile is not None and tile.name not in adjustedTileNames:
-                    lowestSmYInRow = lowestSmYCoords[i]
-                    tileGeom = self.tile_geom_map[tile.name]
-                    tileGeom.adjustSmPos(lowestSmYInRow, self.padding)
-                    adjustedTileNames.add(tile.name)
+                if tile is not None and tile.name not in adjusted_tile_names:
+                    lowest_sm_y_in_row = lowest_sm_y_coords[i]
+                    tile_geom = self.tile_geom_map[tile.name]
+                    tile_geom.adjustSmPos(lowest_sm_y_in_row, self.padding)
+                    adjusted_tile_names.add(tile.name)
 
         # all tiles should now be adjusted
-        assert adjustedTileNames == self.tileNames
+        assert adjusted_tile_names == self.tile_names
 
         # By now, the geometry of the whole fabric is fixed,
         # hence we can start generating the inter-tile wires.
-        for tileName in innerTileNames:
-            tileGeom = self.tile_geom_map[tileName]
-            tileGeom.generate_wires(self.padding)
+        for tile_name in inner_tile_names:
+            tile_geom = self.tile_geom_map[tile_name]
+            tile_geom.generate_wires(self.padding)
 
-        wired_tile_names = set(innerTileNames)
-        for tileName in outerTileNames:
-            tileGeom = self.tile_geom_map[tileName]
-            self.gen_neighbour_constraints(tileGeom, wired_tile_names)
-            tileGeom.generate_wires(self.padding)
-            wired_tile_names.add(tileName)
+        wired_tile_names = set(inner_tile_names)
+        for tile_name in outer_tile_names:
+            tile_geom = self.tile_geom_map[tile_name]
+            self.gen_neighbour_constraints(tile_geom, wired_tile_names)
+            tile_geom.generate_wires(self.padding)
+            wired_tile_names.add(tile_name)
 
-    def totalWireLines(self) -> int:
+    def total_wire_lines(self) -> int:
         """Return the total amount of lines (segments) of wires of the fabrics routing.
 
         Can, for instance, be used to initialize the size of datastructures in the
         frontend.
         """
-        lineGeomMap = {}
-        totalWireLines = 0
+        line_geom_map = {}
+        total_wire_lines = 0
 
         for i in range(self.fabric.number_of_rows):
             for j in range(self.fabric.number_of_columns):
@@ -345,30 +345,30 @@ class FabricGeometry:
                 if tile is None:
                     continue
 
-                if tile.name not in lineGeomMap:
-                    tileGeom = self.tile_geom_map[tile.name]
-                    tileLines = tileGeom.totalWireLines()
-                    lineGeomMap[tile.name] = tileLines
-                    totalWireLines += tileLines
+                if tile.name not in line_geom_map:
+                    tile_geom = self.tile_geom_map[tile.name]
+                    tile_lines = tile_geom.total_wire_lines()
+                    line_geom_map[tile.name] = tile_lines
+                    total_wire_lines += tile_lines
                 else:
-                    totalWireLines += lineGeomMap[tile.name]
+                    total_wire_lines += line_geom_map[tile.name]
 
-        return totalWireLines
+        return total_wire_lines
 
-    def saveToCSV(self, fileName: Path) -> None:
+    def saveToCSV(self, file_name: Path) -> None:
         """Save geometric information of the given fabric for the graphical frontend.
 
         Parameters
         ----------
-        fileName : Path
+        file_name : Path
             The path of the csv file
         """
         logger.info(
             f"Generating geometry csv file for {self.fabric.name} # file name: "
-            f"{fileName}"
+            f"{file_name}"
         )
 
-        with fileName.open("w", newline="", encoding="utf-8") as file:
+        with file_name.open("w", newline="", encoding="utf-8") as file:
             writer = csvWriter(file)
 
             writer.writerows(
@@ -380,7 +380,7 @@ class FabricGeometry:
                     ["Columns"] + [str(self.fabric.number_of_columns)],
                     ["Width"] + [str(self.width)],
                     ["Height"] + [str(self.height)],
-                    ["Lines"] + [str(self.totalWireLines())],
+                    ["Lines"] + [str(self.total_wire_lines())],
                     [],
                 ]
             )
@@ -398,13 +398,13 @@ class FabricGeometry:
             writer.writerow(["FABRIC_LOCS"])
             for i in range(self.fabric.number_of_rows):
                 writer.writerow(
-                    [loc if loc is not None else "Null" for loc in self.tileLocs[i]]
+                    [loc if loc is not None else "Null" for loc in self.tile_locs[i]]
                 )
             writer.writerows([[], []])
 
-            for tileName in sorted(self.tileNames):
-                tileGeometry = self.tile_geom_map[tileName]
-                tileGeometry.saveToCSV(writer)
+            for tile_name in sorted(self.tile_names):
+                tile_geometry = self.tile_geom_map[tile_name]
+                tile_geometry.saveToCSV(writer)
 
     def __repr__(self) -> str:
         """Return the string representation of the fabric geometry.
@@ -431,7 +431,7 @@ class FabricGeometry:
 
         for i in range(self.fabric.number_of_rows):
             for j in range(self.fabric.number_of_columns):
-                loc = self.tileLocs[i][j]
+                loc = self.tile_locs[i][j]
                 if loc is None:
                     geometry += "Null".ljust(8) + "\t"
                 else:
