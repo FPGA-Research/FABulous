@@ -1045,8 +1045,8 @@ def genIOBel(
 
     bel_map: list[tuple[str, int]] = [("INIT", config_bits)]
 
-    writer.add_comment(f"Generative IO BEL for {bel_name}", onNewLine=True)
-    writer.add_comment("This is a generated file, please don't edit!", onNewLine=True)
+    writer.add_comment(f"Generative IO BEL for {bel_name}", on_new_line=True)
+    writer.add_comment("This is a generated file, please don't edit!", on_new_line=True)
     writer.add_new_line()
 
     if config_bits > 0:
@@ -1054,7 +1054,7 @@ def genIOBel(
 
     writer.add_header(f"{bel_name}")
     writer.add_parameter_start(indent_level=1)
-    writer.addParameter("NoConfigBits", "integer", config_bits, indentLevel=2)
+    writer.add_parameter("NoConfigBits", "integer", config_bits, indent_level=2)
     writer.add_parameter_end(indent_level=1)
     writer.add_port_start(indent_level=1)
 
@@ -1069,7 +1069,7 @@ def genIOBel(
     clocked = False
 
     for gio in gen_ios:
-        if gio.clocked or gio.clockedComb or gio.clockedMux:
+        if gio.clocked or gio.clocked_comb or gio.clocked_mux:
             clocked = True
         for i in range(gio.pins):
             # for single pins we kick out the index
@@ -1080,7 +1080,7 @@ def genIOBel(
                         "Generative IO cannot be an INPUT with config access!"
                     )
                 internal_ports.append((f"{gio.prefix}{j}", IO.INPUT, False))
-                if gio.clockedComb:  # clocked combinatorial also has a Q signal
+                if gio.clocked_comb:  # clocked combinatorial also has a Q signal
                     # But only inputs produce a Q signal to the fabric top
                     external_ports.append((f"{gio.prefix}_Q_top{j}", IO.OUTPUT, True))
                     external_ports.append((f"{gio.prefix}_top{j}", IO.OUTPUT, False))
@@ -1091,7 +1091,7 @@ def genIOBel(
             elif gio.IO == IO.OUTPUT:
                 if not gio.config_access:
                     external_ports.append((f"{gio.prefix}_top{j}", IO.INPUT, False))
-                    if gio.clockedComb:
+                    if gio.clocked_comb:
                         # clocked combinatorial also has a Q signal
                         internal_ports.append((f"{gio.prefix}_Q{j}", IO.OUTPUT, True))
                         internal_ports.append((f"{gio.prefix}{j}", IO.OUTPUT, False))
@@ -1123,7 +1123,7 @@ def genIOBel(
         if language == "vhdl":
             writer.add_comment("GLOBAL", True, indent_level=2)
             writer.add_port_vector(
-                "ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2
+                "ConfigBits", IO.INPUT, "NoConfigBits-1", indent_level=2
             )
         else:  #  Verilog
             writer.add_port_vector(
@@ -1131,7 +1131,7 @@ def genIOBel(
                 IO.INPUT,
                 "NoConfigBits -1",
                 attribute="GLOBAL",
-                indentLevel=2,
+                indent_level=2,
             )
 
     writer.add_port_end(indent_level=1)
@@ -1144,7 +1144,7 @@ def genIOBel(
     # gen_io config bit access
     if any(gio.config_access for gio in gen_ios):
         writer.add_new_line()
-        writer.add_comment("gen_io config access", onNewLine=True)
+        writer.add_comment("gen_io config access", on_new_line=True)
         if len(config_access_ports) != config_bits:
             raise SpecMissMatch(
                 f"Config access ports ({len(config_access_ports)}) do not match the "
@@ -1182,7 +1182,7 @@ def genIOBel(
                         f"{gio.prefix}_top{j}",
                         inverted=gio.inverted,
                     )
-        elif gio.clockedComb:
+        elif gio.clocked_comb:
             # clocked combinatorial also has a Q signal and the original signal
             for i in range(gio.pins):
                 # for single pins we kick out the index
@@ -1211,7 +1211,7 @@ def genIOBel(
                         inverted=gio.inverted,
                     )
         else:
-            if gio.clockedMux:
+            if gio.clocked_mux:
                 for i in range(gio.pins):
                     # for single pins we kick out the index
                     j = "" if gio.pins == 1 else f"{i}"
@@ -1249,7 +1249,7 @@ def genIOBel(
                         writer.add_instantiation(
                             comp_name="cus_mux21",
                             comp_ins_name=f"inst_cus_mux21_{gio.prefix}{j}",
-                            portsPairs=ports_pairs,
+                            ports_pairs=ports_pairs,
                         )
                     else:
                         # generic multiplexer

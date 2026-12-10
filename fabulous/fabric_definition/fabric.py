@@ -115,7 +115,7 @@ class Fabric:
     desync_flag : int
         The flag indicating desynchronization status,
         used to manage timing issues within the fabric.
-    numberOfBRAMs : int
+    number_of_brams : int
         The number of BRAMs in the fabric.
     super_tile_enable : bool
         Whether the fabric has super tile.
@@ -124,7 +124,7 @@ class Fabric:
     userCLKSide : Side
         Side on which UserCLK enters each tile; UserCLKo leaves on the opposite
         side and feeds the next tile in that direction. Default SOUTH (S->N ladder).
-    multiClkDomains : bool
+    multi_clk_domains : bool
         Whether the fabric uses multiple clock domains. When True, CLK features
         are kept in the bitstream instead of being filtered out.
     sync_header_hex : str
@@ -163,11 +163,11 @@ class Fabric:
     frame_select_width: int = FRAME_SELECT_WIDTH
     row_select_width: int = ROW_SELECT_WIDTH
     desync_flag: int = DESYNC_FLAG
-    numberOfBRAMs: int = DEFAULT_NUMBER_OF_BRAMS
+    number_of_brams: int = DEFAULT_NUMBER_OF_BRAMS
     super_tile_enable: bool = DEFAULT_SUPER_TILE_ENABLE
     disable_user_clk: bool = DEFAULT_DISABLE_USER_CLK
     userCLKSide: Side = DEFAULT_USER_CLK_SIDE
-    multiClkDomains: bool = DEFAULT_MULTI_CLK_DOMAINS
+    multi_clk_domains: bool = DEFAULT_MULTI_CLK_DOMAINS
     sync_header_hex: str = DEFAULT_SYNC_HEADER_HEX
 
     tileDic: dict[str, Tile] = field(default_factory=dict)
@@ -608,7 +608,7 @@ class Fabric:
         fabric += f"super_tile_enable: {self.super_tile_enable}\n"
         fabric += f"disable_user_clk: {self.disable_user_clk}\n"
         fabric += f"userCLKSide: {self.userCLKSide}\n"
-        fabric += f"multiClkDomains: {self.multiClkDomains}\n"
+        fabric += f"multi_clk_domains: {self.multi_clk_domains}\n"
         fabric += f"tileDic: {list(self.tileDic.keys())}\n"
         return fabric
 
@@ -689,7 +689,7 @@ class Fabric:
 
         return ret
 
-    def getAllUniqueBels(self) -> list[Bel]:
+    def get_all_unique_bels(self) -> list[Bel]:
         """Get all unique BELs from all tiles and supertiles in the fabric.
 
         Returns

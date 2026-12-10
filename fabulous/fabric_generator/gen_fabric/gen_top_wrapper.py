@@ -100,31 +100,31 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         return ((-y, x), tuple(indices), basename)
 
     # determine external ports so we can group them
-    externalPorts = []
-    portGroups = dict()
+    external_ports = []
+    port_groups = dict()
     for y, row in enumerate(fabric.tile):
         for x, tile in enumerate(row):
             if tile is not None:
                 for bel in tile.bels:
                     for p in bel.external_input_ports:
-                        externalPorts.append((IO.INPUT, f"Tile_X{x}Y{y}_{p.name}"))
+                        external_ports.append((IO.INPUT, f"Tile_X{x}Y{y}_{p.name}"))
                     for p in bel.external_output_ports:
-                        externalPorts.append((IO.OUTPUT, f"Tile_X{x}Y{y}_{p.name}"))
+                        external_ports.append((IO.OUTPUT, f"Tile_X{x}Y{y}_{p.name}"))
     # supertile-level BEL external ports, named at the wrapper anchor so they
     # match the eFPGA module's top-level ports.
-    for ax, ay, superTile in iter_super_tile_anchors(fabric):
-        for bel in superTile.bels:
+    for ax, ay, super_tile in iter_super_tile_anchors(fabric):
+        for bel in super_tile.bels:
             for p in bel.external_input_ports:
-                externalPorts.append((IO.INPUT, f"Tile_X{ax}Y{ay}_{p.name}"))
+                external_ports.append((IO.INPUT, f"Tile_X{ax}Y{ay}_{p.name}"))
             for p in bel.external_output_ports:
-                externalPorts.append((IO.OUTPUT, f"Tile_X{ax}Y{ay}_{p.name}"))
-    for iodir, name in externalPorts:
+                external_ports.append((IO.OUTPUT, f"Tile_X{ax}Y{ay}_{p.name}"))
+    for iodir, name in external_ports:
         _yx, _indices, port = split_port(name)
-        if port not in portGroups:
-            portGroups[port] = (iodir, [])
-        portGroups[port][1].append(name)
+        if port not in port_groups:
+            port_groups[port] = (iodir, [])
+        port_groups[port][1].append(name)
     # sort port groups according to vectorisation order
-    for _name, g in portGroups.items():
+    for _name, g in port_groups.items():
         g[1].sort(key=lambda x: split_port(x))
 
     # header
@@ -132,38 +132,38 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     numberOfColumns = fabric.numberOfColumns
     writer.add_header(f"{fabric.name}_top")
     writer.add_parameter_start(indent_level=1)
-    writer.addParameter("include_eFPGA", "integer", 1, indentLevel=2)
-    writer.addParameter("NumberOfRows", "integer", numberOfRows, indentLevel=2)
-    writer.addParameter(
-        "NumberOfCols", "integer", fabric.numberOfColumns, indentLevel=2
+    writer.add_parameter("include_eFPGA", "integer", 1, indent_level=2)
+    writer.add_parameter("NumberOfRows", "integer", numberOfRows, indent_level=2)
+    writer.add_parameter(
+        "NumberOfCols", "integer", fabric.numberOfColumns, indent_level=2
     )
-    writer.addParameter(
-        "FrameBitsPerRow", "integer", fabric.frameBitsPerRow, indentLevel=2
+    writer.add_parameter(
+        "FrameBitsPerRow", "integer", fabric.frameBitsPerRow, indent_level=2
     )
-    writer.addParameter(
-        "MaxFramesPerCol", "integer", fabric.maxFramesPerCol, indentLevel=2
+    writer.add_parameter(
+        "MaxFramesPerCol", "integer", fabric.maxFramesPerCol, indent_level=2
     )
-    writer.addParameter("desync_flag", "integer", fabric.desync_flag, indentLevel=2)
-    writer.addParameter(
-        "FrameSelectWidth", "integer", fabric.frame_select_width, indentLevel=2
+    writer.add_parameter("desync_flag", "integer", fabric.desync_flag, indent_level=2)
+    writer.add_parameter(
+        "FrameSelectWidth", "integer", fabric.frame_select_width, indent_level=2
     )
-    writer.addParameter(
-        "RowSelectWidth", "integer", fabric.row_select_width, indentLevel=2
+    writer.add_parameter(
+        "RowSelectWidth", "integer", fabric.row_select_width, indent_level=2
     )
     writer.add_parameter_end(indent_level=1)
     writer.add_port_start(indent_level=1)
 
-    writer.add_comment("External IO port", onNewLine=True, indent_level=2)
-    for name, group in sorted(portGroups.items(), key=lambda x: x[0]):
-        if fabric.numberOfBRAMs > 0 and ("RAM2FAB" in name or "FAB2RAM" in name):
+    writer.add_comment("External IO port", on_new_line=True, indent_level=2)
+    for name, group in sorted(port_groups.items(), key=lambda x: x[0]):
+        if fabric.number_of_brams > 0 and ("RAM2FAB" in name or "FAB2RAM" in name):
             continue
-        writer.add_port_vector(name, group[0], len(group[1]) - 1, indentLevel=2)
-    writer.add_comment("Config related ports", onNewLine=True, indent_level=2)
+        writer.add_port_vector(name, group[0], len(group[1]) - 1, indent_level=2)
+    writer.add_comment("Config related ports", on_new_line=True, indent_level=2)
     writer.add_port_scalar("CLK", IO.INPUT, indent_level=2)
     writer.add_port_scalar("resetn", IO.INPUT, indent_level=2)
     writer.add_port_scalar("SelfWriteStrobe", IO.INPUT, indent_level=2)
     writer.add_port_vector(
-        "SelfWriteData", IO.INPUT, fabric.frameBitsPerRow - 1, indentLevel=2
+        "SelfWriteData", IO.INPUT, fabric.frameBitsPerRow - 1, indent_level=2
     )
     writer.add_port_scalar("Rx", IO.INPUT, indent_level=2)
     writer.add_port_scalar("ComActive", IO.OUTPUT, indent_level=2)
@@ -175,8 +175,8 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_design_description_start(f"{fabric.name}_top")
 
     # all the wires/connection with in the design
-    if "RAM2FAB_D_I" in portGroups and fabric.numberOfBRAMs > 0:
-        writer.add_comment("BlockRAM ports", onNewLine=True)
+    if "RAM2FAB_D_I" in port_groups and fabric.number_of_brams > 0:
+        writer.add_comment("BlockRAM ports", on_new_line=True)
         writer.add_new_line()
         writer.add_connection_vector("RAM2FAB_D_I", f"{numberOfRows * 4 * 4}-1")
         writer.add_connection_vector("FAB2RAM_D_O", f"{numberOfRows * 4 * 4}-1")
@@ -184,7 +184,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         writer.add_connection_vector("FAB2RAM_C_O", f"{numberOfRows * 4}-1")
 
     writer.add_new_line()
-    writer.add_comment("Signal declarations", onNewLine=True)
+    writer.add_comment("Signal declarations", on_new_line=True)
     writer.add_connection_vector("FrameRegister", "(NumberOfRows*FrameBitsPerRow)-1")
     writer.add_connection_vector("FrameSelect", "(MaxFramesPerCol*NumberOfCols)-1")
     writer.add_connection_vector("FrameData", "(FrameBitsPerRow*(NumberOfRows+2))-1")
@@ -195,31 +195,31 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_connection_vector("RowSelect", "RowSelectWidth-1")
 
     if isinstance(writer, VHDLCodeGenerator):
-        basePath = Path(writer.outFileName).parent
-        if not (basePath / "Frame_Data_Reg.vhdl").exists():
+        base_path = Path(writer.outFileName).parent
+        if not (base_path / "Frame_Data_Reg.vhdl").exists():
             raise FileExistsError(
                 "Frame_Data_Reg.vhdl not found in the 'Fabric' directory."
             )
-        if not (basePath / "Frame_Select.vhdl").exists():
+        if not (base_path / "Frame_Select.vhdl").exists():
             raise FileExistsError(
                 "Frame_Select.vhdl not found in the 'Fabric' directory."
             )
-        if not (basePath / "eFPGA_Config.vhdl").exists():
+        if not (base_path / "eFPGA_Config.vhdl").exists():
             raise FileExistsError("Config.vhdl not found in the 'Fabric' directory.")
-        if not (basePath / f"{fabric.name}.vhdl").exists():
+        if not (base_path / f"{fabric.name}.vhdl").exists():
             raise FileExistsError(
                 f"{fabric.name}.vhdl not found in the 'Fabric' directory, "
                 f"need to generate the {fabric.name} first."
             )
-        if not (basePath / "BlockRAM_1KB.vhdl").exists():
+        if not (base_path / "BlockRAM_1KB.vhdl").exists():
             raise FileExistsError(
                 "BlockRAM_1KB.vhdl not found in the 'Fabric' directory."
             )
-        writer.add_component_declaration_for_file(f"{basePath}/Frame_Data_Reg.vhdl")
-        writer.add_component_declaration_for_file(f"{basePath}/Frame_Select.vhdl")
-        writer.add_component_declaration_for_file(f"{basePath}/eFPGA_Config.vhdl")
-        writer.add_component_declaration_for_file(f"{basePath}/{fabric.name}.vhdl")
-        writer.add_component_declaration_for_file(f"{basePath}/BlockRAM_1KB.vhdl")
+        writer.add_component_declaration_for_file(f"{base_path}/Frame_Data_Reg.vhdl")
+        writer.add_component_declaration_for_file(f"{base_path}/Frame_Select.vhdl")
+        writer.add_component_declaration_for_file(f"{base_path}/eFPGA_Config.vhdl")
+        writer.add_component_declaration_for_file(f"{base_path}/{fabric.name}.vhdl")
+        writer.add_component_declaration_for_file(f"{base_path}/BlockRAM_1KB.vhdl")
 
     writer.add_logic_start()
 
@@ -231,7 +231,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_instantiation(
         comp_name="eFPGA_Config",
         comp_ins_name="eFPGA_Config_inst",
-        portsPairs=[
+        ports_pairs=[
             ("CLK", "CLK"),
             ("resetn", "resetn"),
             ("Rx", "Rx"),
@@ -261,7 +261,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         writer.add_instantiation(
             comp_name="Frame_Data_Reg",
             comp_ins_name=f"inst_Frame_Data_Reg_{row}",
-            portsPairs=[
+            ports_pairs=[
                 ("FrameData_I", "LocalWriteData"),
                 (
                     "FrameData_O",
@@ -283,7 +283,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         writer.add_instantiation(
             comp_name="Frame_Select",
             comp_ins_name=f"inst_Frame_Select_{col}",
-            portsPairs=[
+            ports_pairs=[
                 ("FrameStrobe_I", "FrameAddressRegister[MaxFramesPerCol-1:0]"),
                 (
                     "FrameStrobe_O",
@@ -307,40 +307,40 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         writer.add_preproc_endif()
 
     # the fabric module
-    portList = []
+    port_list = []
     signal = []
 
     # external ports (IO, config access, BRAM, etc)
-    for name, group in sorted(portGroups.items(), key=lambda x: x[0]):
+    for name, group in sorted(port_groups.items(), key=lambda x: x[0]):
         for i, sig in enumerate(group[1]):
-            portList.append(sig)
+            port_list.append(sig)
             signal.append(f"{name}[{i}]")
 
-    portList.append("UserCLK")
+    port_list.append("UserCLK")
     signal.append("CLK")
 
-    portList.append("FrameData")
+    port_list.append("FrameData")
     signal.append("FrameData")
 
-    portList.append("FrameStrobe")
+    port_list.append("FrameStrobe")
     signal.append("FrameSelect")
 
-    assert len(portList) == len(signal)
+    assert len(port_list) == len(signal)
     writer.add_instantiation(
         comp_name=fabric.name,
         comp_ins_name=f"{fabric.name}_inst",
-        portsPairs=list(zip(portList, signal, strict=True)),
+        ports_pairs=list(zip(port_list, signal, strict=True)),
     )
 
     writer.add_new_line()
 
     # the BRAM module
-    if "RAM2FAB_D_I" in portGroups and fabric.numberOfBRAMs > 0:
-        data_cap = int((numberOfRows * 4 * 4) / (fabric.numberOfBRAMs - 1))
-        addr_cap = int((numberOfRows * 4 * 2) / (fabric.numberOfBRAMs - 1))
-        config_cap = int((numberOfRows * 4) / (fabric.numberOfBRAMs - 1))
-        for i in range(fabric.numberOfBRAMs - 1):
-            portsPairs = [
+    if "RAM2FAB_D_I" in port_groups and fabric.number_of_brams > 0:
+        data_cap = int((numberOfRows * 4 * 4) / (fabric.number_of_brams - 1))
+        addr_cap = int((numberOfRows * 4 * 2) / (fabric.number_of_brams - 1))
+        config_cap = int((numberOfRows * 4) / (fabric.number_of_brams - 1))
+        for i in range(fabric.number_of_brams - 1):
+            ports_pairs = [
                 ("clk", "CLK"),
                 ("rd_addr", f"FAB2RAM_A_O[{addr_cap * i + 8 - 1}:{addr_cap * i}]"),
                 ("rd_data", f"RAM2FAB_D_I[{data_cap * i + 32 - 1}:{data_cap * i}]"),
@@ -359,7 +359,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
             writer.add_instantiation(
                 comp_name="BlockRAM_1KB",
                 comp_ins_name=f"Inst_BlockRAM_{i}",
-                portsPairs=portsPairs,
+                ports_pairs=ports_pairs,
             )
     if isinstance(writer, VHDLCodeGenerator):
         writer.add_assign_scalar(

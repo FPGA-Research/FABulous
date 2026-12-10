@@ -16,7 +16,7 @@ class VerilogCodeGenerator(CodeGenerator):
     def add_comment(
         self,
         comment: str,
-        onNewLine: bool = False,
+        on_new_line: bool = False,
         end: str = "",
         indent_level: int = 0,
     ) -> None:
@@ -24,11 +24,11 @@ class VerilogCodeGenerator(CodeGenerator):
 
         Args:
             comment: The comment text to add
-            onNewLine: Whether to add the comment on a new line
+            on_new_line: Whether to add the comment on a new line
             end: Additional text to append at the end
             indent_level: The indentation level for the comment
         """
-        if onNewLine:
+        if on_new_line:
             self._add("")
         if self._content:
             self._content[-1] += f"{' ':<{indent_level * 4}}" + f"//{comment}{end}"
@@ -81,8 +81,8 @@ class VerilogCodeGenerator(CodeGenerator):
             self._add(temp[:-1])
         self._add(")", indent_level)
 
-    def addParameter(
-        self, name: str, storage_type: str, value: int | str, indentLevel: int = 0
+    def add_parameter(
+        self, name: str, storage_type: str, value: int | str, indent_level: int = 0
     ) -> None:
         """Add a parameter declaration.
 
@@ -90,12 +90,12 @@ class VerilogCodeGenerator(CodeGenerator):
             name: Parameter name
             storage_type: Parameter type or width specification
             value: Default value, a bare integer or a sized literal
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
         if storage_type.startswith("["):
-            self._add(f"parameter {storage_type} {name}={value},", indentLevel)
+            self._add(f"parameter {storage_type} {name}={value},", indent_level)
         else:
-            self._add(f"parameter {name}={value},", indentLevel)
+            self._add(f"parameter {name}={value},", indent_level)
 
     def add_port_start(self, indent_level: int = 0) -> None:
         """Start the port declaration section.
@@ -156,7 +156,7 @@ class VerilogCodeGenerator(CodeGenerator):
         msb_index: int | str,
         reg: bool = False,
         attribute: str = "",
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a vector port declaration.
 
@@ -166,14 +166,14 @@ class VerilogCodeGenerator(CodeGenerator):
             msb_index: Most significant bit index
             reg: Whether port should be declared as `reg` type
             attribute: Additional attributes to add as Verilog attribute
-            indentLevel: The indentation level
+            indent_level: The indentation level
         """
         io_string = io.value.lower()
         reg_string = "reg" if reg else ""
         if attribute:
             attribute = f"(* FABulous, {attribute} *) "
         self._add(
-            f"{attribute}{io_string} {reg_string} [{msb_index}:0] {name},", indentLevel
+            f"{attribute}{io_string} {reg_string} [{msb_index}:0] {name},", indent_level
         )
 
     def add_design_description_start(self, name: str, indent_level: int = 0) -> None:
@@ -255,7 +255,7 @@ class VerilogCodeGenerator(CodeGenerator):
         self,
         comp_name: str,
         comp_ins_name: str,
-        portsPairs: list[tuple[str, str]],
+        ports_pairs: list[tuple[str, str]],
         param_pairs: list[tuple[str, str]] | None = None,
         emulate_param_pairs: list[tuple[str, str]] | None = None,
         add_keep: bool = False,
@@ -266,7 +266,7 @@ class VerilogCodeGenerator(CodeGenerator):
         Args:
             comp_name: Module name
             comp_ins_name: Instance name
-            portsPairs: List of (port, signal) pairs for port mapping
+            ports_pairs: List of (port, signal) pairs for port mapping
             param_pairs: List of (parameter, value) pairs for parameter mapping
             emulate_param_pairs: Parameters for emulation mode only
             add_keep: Whether to add a "keep" attribute to the instance
@@ -316,7 +316,7 @@ class VerilogCodeGenerator(CodeGenerator):
                 self._add(f"{comp_name} {comp_ins_name} (", indent_level=indent_level)
 
         connect_pair = []
-        for i in portsPairs:
+        for i in ports_pairs:
             tmp = i[1].replace("(", "[").replace(")", "]")
             connect_pair.append(f".{i[0]}({tmp})")
 

@@ -103,7 +103,7 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
             "DesyncBit": fabric.desync_flag,
             "SyncHeaderHex": fabric.sync_header_hex,
             "IncludeBorderRows": border_rows_have_config_bits(fabric),
-            "MultiClkDomains": fabric.multiClkDomains,
+            "MultiClkDomains": fabric.multi_clk_domains,
             "FABulousVersion": version("FABulous-FPGA"),
         },
     }

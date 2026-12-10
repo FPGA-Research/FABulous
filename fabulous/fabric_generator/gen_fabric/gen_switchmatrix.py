@@ -133,7 +133,7 @@ def genTileSwitchMatrix(
     writer.add_header(f"{tile.name}_switch_matrix")
     if no_config_bits > 0:
         writer.add_parameter_start(indent_level=1)
-        writer.addParameter("NoConfigBits", "integer", no_config_bits, indentLevel=2)
+        writer.add_parameter("NoConfigBits", "integer", no_config_bits, indent_level=2)
         writer.add_parameter_end(indent_level=1)
     writer.add_port_start(indent_level=1)
 
@@ -183,11 +183,11 @@ def genTileSwitchMatrix(
             for p in i.expand_port_info_by_name():
                 writer.add_port_scalar(p, IO.INPUT, indent_level=2)
 
-    writer.add_comment("global", onNewLine=True)
+    writer.add_comment("global", on_new_line=True)
     if no_config_bits > 0:
-        writer.add_port_vector("ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2)
+        writer.add_port_vector("ConfigBits", IO.INPUT, "NoConfigBits-1", indent_level=2)
         writer.add_port_vector(
-            "ConfigBits_N", IO.INPUT, "NoConfigBits-1", indentLevel=2
+            "ConfigBits_N", IO.INPUT, "NoConfigBits-1", indent_level=2
         )
     writer.add_port_end()
     writer.add_header_end(f"{tile.name}_switch_matrix")
@@ -266,11 +266,11 @@ def _gen_switch_matrix_body(
                 )
     writer.add_comment(
         "The configuration bits (if any) are just a long shift register",
-        onNewLine=True,
+        on_new_line=True,
     )
     writer.add_comment(
         "This shift register is padded to an even number of flops/latches",
-        onNewLine=True,
+        on_new_line=True,
     )
 
     writer.add_logic_start()
@@ -294,7 +294,7 @@ def _gen_switch_matrix_body(
                 f"Pad its sources in the .list file with GND0 or VCC0 to {padded}."
             )
         writer.add_comment(
-            f"switch matrix multiplexer {port_name} MUX-{mux_size}", onNewLine=True
+            f"switch matrix multiplexer {port_name} MUX-{mux_size}", on_new_line=True
         )
         if mux_size == 1:
             if connections[port_name][0] == "0":
@@ -346,7 +346,7 @@ def _gen_switch_matrix_body(
                 writer.add_instantiation(
                     comp_name=mux_component_name,
                     comp_ins_name=f"inst_{mux_component_name}_{port_name}",
-                    portsPairs=ports_pairs,
+                    ports_pairs=ports_pairs,
                 )
                 if mux_size not in (2, 4, 8, 16):
                     logger.warning(
@@ -429,14 +429,14 @@ def gen_super_tile_switch_matrix(
     writer.add_header(module_name)
     if no_config_bits > 0:
         writer.add_parameter_start(indent_level=1)
-        writer.addParameter("NoConfigBits", "integer", no_config_bits, indentLevel=2)
+        writer.add_parameter("NoConfigBits", "integer", no_config_bits, indent_level=2)
         writer.add_parameter_end(indent_level=1)
     writer.add_port_start(indent_level=1)
 
     # Inputs: SJUMP OUTPUT signals from each child tile ({tileName}_{portName}{i})
     all_sjump_ports = super_tile.get_all_sjump_ports()
     if all_sjump_ports:
-        writer.add_comment("SJUMP inputs from child tiles", onNewLine=True)
+        writer.add_comment("SJUMP inputs from child tiles", on_new_line=True)
         for lx, ly, p in all_sjump_ports:
             tile_name = super_tile.tile_at(lx, ly).name
             for k in range(p.wire_count):
@@ -446,14 +446,14 @@ def gen_super_tile_switch_matrix(
 
     # Outputs: input ports of supertile BELs (SM drives BEL inputs)
     if super_tile.bels:
-        writer.add_comment("BEL input ports (SM outputs)", onNewLine=True)
+        writer.add_comment("BEL input ports (SM outputs)", on_new_line=True)
     for bel in super_tile.bels:
         for p in bel.input_ports:
             writer.add_port_scalar(p.name, IO.OUTPUT, indent_level=2)
 
     # Inputs: output ports of supertile BELs (SM routes them back to child tiles)
     if any(bel.output_ports for bel in super_tile.bels):
-        writer.add_comment("BEL output ports (SM inputs)", onNewLine=True)
+        writer.add_comment("BEL output ports (SM inputs)", on_new_line=True)
     for bel in super_tile.bels:
         for p in bel.output_ports:
             writer.add_port_scalar(p.name, IO.INPUT, indent_level=2)
@@ -461,7 +461,7 @@ def gen_super_tile_switch_matrix(
     # Outputs: reverse SJUMP signals driven back into child tiles
     all_input_sjump = super_tile.get_all_input_sjump_ports()
     if all_input_sjump:
-        writer.add_comment("Reverse SJUMP outputs (SM -> child tile)", onNewLine=True)
+        writer.add_comment("Reverse SJUMP outputs (SM -> child tile)", on_new_line=True)
         for lx, ly, p in all_input_sjump:
             tile_name = super_tile.tile_at(lx, ly).name
             for k in range(p.wire_count):
@@ -469,11 +469,11 @@ def gen_super_tile_switch_matrix(
                     f"{tile_name}_{p.name}{k}", IO.OUTPUT, indent_level=2
                 )
 
-    writer.add_comment("global", onNewLine=True)
+    writer.add_comment("global", on_new_line=True)
     if no_config_bits > 0:
-        writer.add_port_vector("ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2)
+        writer.add_port_vector("ConfigBits", IO.INPUT, "NoConfigBits-1", indent_level=2)
         writer.add_port_vector(
-            "ConfigBits_N", IO.INPUT, "NoConfigBits-1", indentLevel=2
+            "ConfigBits_N", IO.INPUT, "NoConfigBits-1", indent_level=2
         )
     writer.add_port_end()
     writer.add_header_end(module_name)

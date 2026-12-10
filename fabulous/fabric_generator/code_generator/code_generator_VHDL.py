@@ -20,7 +20,7 @@ class VHDLCodeGenerator(CodeGenerator):
     def add_comment(
         self,
         comment: str,
-        onNewLine: bool = False,
+        on_new_line: bool = False,
         end: str = "",
         indent_level: int = 0,
     ) -> None:
@@ -30,14 +30,14 @@ class VHDLCodeGenerator(CodeGenerator):
         ----------
         comment : str
             The comment text to add
-        onNewLine : bool
+        on_new_line : bool
             Whether to add the comment on a new line
         end : str
             Additional text to append at the end
         indent_level : int
             The indentation level for the comment
         """
-        if onNewLine:
+        if on_new_line:
             self._add("")
         if self._content:
             self._content[-1] += f"{' ':<{indent_level * 4}}" + f"-- {comment}{end}"
@@ -107,8 +107,8 @@ class VHDLCodeGenerator(CodeGenerator):
             self._add(temp[:-1])
         self._add(");", indent_level)
 
-    def addParameter(
-        self, name: str, storage_type: str, value: int | str, indentLevel: int = 0
+    def add_parameter(
+        self, name: str, storage_type: str, value: int | str, indent_level: int = 0
     ) -> None:
         """Add a generic parameter declaration.
 
@@ -120,10 +120,10 @@ class VHDLCodeGenerator(CodeGenerator):
             Parameter type
         value : int | str
             Default value
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        self._add(f"{name} : {storage_type} := {value};", indentLevel)
+        self._add(f"{name} : {storage_type} := {value};", indent_level)
 
     def add_port_start(self, indent_level: int = 0) -> None:
         """Start the port declaration section.
@@ -199,7 +199,7 @@ class VHDLCodeGenerator(CodeGenerator):
         msb_index: str | int,
         reg: bool = False,  # noqa: ARG002
         attribute: str = "",
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a vector port declaration.
 
@@ -215,7 +215,7 @@ class VHDLCodeGenerator(CodeGenerator):
             Register flag (unused in VHDL)
         attribute : str
             Additional attributes to add as a comment
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
         io_vhdl = ""
@@ -228,7 +228,7 @@ class VHDLCodeGenerator(CodeGenerator):
         self._add(
             f"{name:<10} : {io_vhdl} STD_LOGIC_VECTOR( {msb_index} downto 0 );"
             f"{attribute}",
-            indent_level=indentLevel,
+            indent_level=indent_level,
         )
 
     def add_design_description_start(self, name: str, indent_level: int = 0) -> None:
@@ -479,7 +479,7 @@ end process;
         self,
         comp_name: str,
         comp_ins_name: str,
-        portsPairs: list[tuple[str, str]],
+        ports_pairs: list[tuple[str, str]],
         param_pairs: list[tuple[str, str]] | None = None,
         emulate_param_pairs: list[tuple[str, str]] | None = None,
         add_keep: bool = False,  # noqa: ARG002 — accepted for API parity; VHDL has no keep attr
@@ -493,7 +493,7 @@ end process;
             Component name
         comp_ins_name : str
             Instance name
-        portsPairs : list[tuple[str, str]]
+        ports_pairs : list[tuple[str, str]]
             List of (port, signal) pairs for port mapping
         param_pairs : list[tuple[str, str]] | None
             List of (parameter, value) pairs for generic mapping
@@ -522,7 +522,7 @@ end process;
 
         self._add("Port map(", indent_level=indent_level + 1)
         connect_pair = []
-        for p, s in portsPairs:
+        for p, s in ports_pairs:
             # NOTE: This is a temporary fix for the issue of curly braces in the port
             # names and needs to be fixed properly a later refactoring of the code
             # generation

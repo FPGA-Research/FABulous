@@ -445,8 +445,8 @@ def parseTilesCSV(
                 config_access = False
                 inverted = False
                 clocked = False
-                clockedComb = False
-                clockedMux = False
+                clocked_comb = False
+                clocked_mux = False
                 pins = int(temp[1])
                 if pins <= 0:
                     raise InvalidTileDefinition(
@@ -469,9 +469,9 @@ def parseTilesCSV(
                     elif param == "CLOCKED":
                         clocked = True
                     elif param == "CLOCKED_COMB":
-                        clockedComb = True
+                        clocked_comb = True
                     elif param == "CLOCKED_MUX":
-                        clockedMux = True
+                        clocked_mux = True
                         config_bit = int(temp[1])
                     elif param == "":
                         continue
@@ -482,11 +482,11 @@ def parseTilesCSV(
                             "CLOCKED_COMB, CLOCKED_MUX."
                         )
 
-                    if config_access and (clocked or clockedComb or clockedMux):
+                    if config_access and (clocked or clocked_comb or clocked_mux):
                         raise InvalidTileDefinition(
                             "CONFIGACCESS GEN_IO can not be clocked"
                         )
-                    if sum([clocked, clockedComb, clockedMux]) > 1:
+                    if sum([clocked, clocked_comb, clocked_mux]) > 1:
                         raise InvalidTileDefinition(
                             "CLOCKED, CLOCKED_COMB or CLOCKED_MUX can not be combined "
                             "for one GEN_IO"
@@ -502,8 +502,8 @@ def parseTilesCSV(
                             config_access,
                             inverted,
                             clocked,
-                            clockedComb,
-                            clockedMux,
+                            clocked_comb,
+                            clocked_mux,
                         )
                     )
                 else:
@@ -1050,7 +1050,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
     super_tile_enable = DEFAULT_SUPER_TILE_ENABLE
     disable_user_clk = DEFAULT_DISABLE_USER_CLK
     userCLKSide = DEFAULT_USER_CLK_SIDE
-    multiClkDomains = DEFAULT_MULTI_CLK_DOMAINS
+    multi_clk_domains = DEFAULT_MULTI_CLK_DOMAINS
 
     for i in parameters:
         i = i.split(",")
@@ -1135,7 +1135,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
                     f"Invalid MultiClkDomains {i[1]} in parameters. "
                     "Valid options are TRUE and FALSE."
                 )
-            multiClkDomains = i[1] == "TRUE"
+            multi_clk_domains = i[1] == "TRUE"
         elif i[0].startswith("PreserveListOrder"):
             # Consumed and validated by the pre-scan above (it must be known
             # before any tile is parsed); accepted here so it is not rejected.
@@ -1226,11 +1226,11 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
         package=package,
         generate_delay_in_switch_matrix=generate_delay_in_switch_matrix,
         multiplexerStyle=multiplexerStyle,
-        numberOfBRAMs=int(height / 2),
+        number_of_brams=int(height / 2),
         super_tile_enable=super_tile_enable,
         disable_user_clk=disable_user_clk,
         userCLKSide=userCLKSide,
-        multiClkDomains=multiClkDomains,
+        multi_clk_domains=multi_clk_domains,
         tileDic=tileDic,
         super_tile_dic=super_tile_dic,
         unusedTileDic=unusedTileDic,
