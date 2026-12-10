@@ -23,10 +23,10 @@ class TestFabricValidation:
         "overrides",
         [
             pytest.param({}, id="defaults"),
-            pytest.param({"numberOfRows": 32}, id="rows_at_boundary"),
-            pytest.param({"numberOfColumns": 32}, id="columns_at_boundary"),
+            pytest.param({"number_of_rows": 32}, id="rows_at_boundary"),
+            pytest.param({"number_of_columns": 32}, id="columns_at_boundary"),
             pytest.param(
-                {"numberOfRows": 32, "numberOfColumns": 32},
+                {"number_of_rows": 32, "number_of_columns": 32},
                 id="both_at_boundary",
             ),
         ],
@@ -44,23 +44,23 @@ class TestFabricValidation:
         ("overrides", "error_match"),
         [
             pytest.param(
-                {"numberOfRows": 33},
-                "numberOfRows must be less than or equal to 32",
+                {"number_of_rows": 33},
+                "number_of_rows must be less than or equal to 32",
                 id="rows_exceed_32",
             ),
             pytest.param(
-                {"numberOfRows": 64},
-                "numberOfRows must be less than or equal to 32",
+                {"number_of_rows": 64},
+                "number_of_rows must be less than or equal to 32",
                 id="rows_far_exceed_32",
             ),
             pytest.param(
-                {"numberOfColumns": 33},
-                "numberOfColumns must be less than or equal to 32",
+                {"number_of_columns": 33},
+                "number_of_columns must be less than or equal to 32",
                 id="columns_exceed_32",
             ),
             pytest.param(
-                {"numberOfColumns": 64},
-                "numberOfColumns must be less than or equal to 32",
+                {"number_of_columns": 64},
+                "number_of_columns must be less than or equal to 32",
                 id="columns_far_exceed_32",
             ),
             pytest.param(
@@ -246,13 +246,13 @@ class TestTileLookup:
         tile = make_empty_tile("LUT")
         fabric = make_fabric(**{dict_name: {"LUT": tile}})
 
-        assert fabric.getTileByName("LUT") is tile
+        assert fabric.get_tile_by_name("LUT") is tile
 
     def test_finds_supertile(self, make_fabric: Callable[..., Fabric]) -> None:
         super_tile = self._make_super_tile("SUPER_X")
         fabric = make_fabric(super_tile_dic={"SUPER_X": super_tile})
 
-        assert fabric.getTileByName("SUPER_X") is super_tile
+        assert fabric.get_tile_by_name("SUPER_X") is super_tile
 
     def test_missing_name_reports_the_tile_not_the_supertile(
         self, make_fabric: Callable[..., Fabric]
@@ -261,7 +261,7 @@ class TestTileLookup:
         fabric = make_fabric(tile_dic={"LUT": make_empty_tile("LUT")})
 
         with pytest.raises(KeyError, match="Tile NOPE not found in fabric"):
-            fabric.getTileByName("NOPE")
+            fabric.get_tile_by_name("NOPE")
 
 
 @pytest.mark.parametrize(
@@ -309,8 +309,8 @@ def test_supertile_cells_need_exactly_one_complete_placement(
     with pytest.raises(InvalidFabricDefinition, match=match):
         make_fabric(
             tile=[[tiles[name] for name in row] for row in grid],
-            numberOfRows=len(grid),
-            numberOfColumns=len(grid[0]),
+            number_of_rows=len(grid),
+            number_of_columns=len(grid[0]),
             tile_dic=tiles,
             super_tile_dic={"ST": super_tile},
         )

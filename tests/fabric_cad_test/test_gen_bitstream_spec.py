@@ -100,7 +100,7 @@ def test_border_rows_have_config_bits_interior_ignored() -> None:
 def generated_fabric(cli: FABulousREPL) -> Fabric:
     """Return the fully generated demo fabric bound to the CLI fixture."""
     run_cmd(cli, "gen_fabric")
-    return cli.fabulousAPI.fabric
+    return cli.fabulous_api.fabric
 
 
 def _all_tile_locations(fabric: Fabric) -> set[str]:
@@ -112,7 +112,7 @@ def test_the_memory_the_tile_carries_is_the_one_generated_and_specified(
     cli: FABulousREPL,
 ) -> None:
     """A non-default mapping on the tile drives both its HDL and its bitstream."""
-    fabric = cli.fabulousAPI.fabric
+    fabric = cli.fabulous_api.fabric
     tile = fabric.tile_dic["LUT4AB"]
 
     # The spec refuses a tile whose mapping was never generated.
@@ -381,8 +381,8 @@ def _build_fabric(
         frame_bits_per_row=_FRAME_BITS,
         max_frames_per_col=_MAX_FRAMES,
     )
-    fabric.numberOfRows = 1
-    fabric.numberOfColumns = 1
+    fabric.number_of_rows = 1
+    fabric.number_of_columns = 1
     return fabric
 
 

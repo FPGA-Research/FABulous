@@ -30,7 +30,7 @@ def make_fabric() -> Callable[..., Fabric]:
             "maxFramesPerCol": 20,
             "frame_select_width": 5,
             "desync_flag": 20,
-            "numberOfColumns": 15,
+            "number_of_columns": 15,
         }
         defaults.update(overrides)
         return Fabric(**defaults)

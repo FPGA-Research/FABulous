@@ -567,7 +567,7 @@ def test_failing_command_reports_original_exception(
     monkeypatch.delenv("FABULOUS_TESTING")
     log_file = tmp_path / "fabulous.log"
     setup_logger(verbosity=0, debug=False, log_file=log_file)
-    mocker.patch.object(cli.fabulousAPI, "loadFabric", side_effect=error)
+    mocker.patch.object(cli.fabulous_api, "loadFabric", side_effect=error)
 
     cli.onecmd_plus_hooks("load_fabric")
 

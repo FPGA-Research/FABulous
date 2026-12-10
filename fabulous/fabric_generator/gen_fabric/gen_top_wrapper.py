@@ -128,14 +128,14 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         g[1].sort(key=lambda x: split_port(x))
 
     # header
-    numberOfRows = fabric.numberOfRows - 2
-    numberOfColumns = fabric.numberOfColumns
+    number_of_rows = fabric.number_of_rows - 2
+    number_of_columns = fabric.number_of_columns
     writer.add_header(f"{fabric.name}_top")
     writer.add_parameter_start(indent_level=1)
     writer.add_parameter("include_eFPGA", "integer", 1, indent_level=2)
-    writer.add_parameter("NumberOfRows", "integer", numberOfRows, indent_level=2)
+    writer.add_parameter("NumberOfRows", "integer", number_of_rows, indent_level=2)
     writer.add_parameter(
-        "NumberOfCols", "integer", fabric.numberOfColumns, indent_level=2
+        "NumberOfCols", "integer", fabric.number_of_columns, indent_level=2
     )
     writer.add_parameter(
         "FrameBitsPerRow", "integer", fabric.frameBitsPerRow, indent_level=2
@@ -178,10 +178,10 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     if "RAM2FAB_D_I" in port_groups and fabric.number_of_brams > 0:
         writer.add_comment("BlockRAM ports", on_new_line=True)
         writer.add_new_line()
-        writer.add_connection_vector("RAM2FAB_D_I", f"{numberOfRows * 4 * 4}-1")
-        writer.add_connection_vector("FAB2RAM_D_O", f"{numberOfRows * 4 * 4}-1")
-        writer.add_connection_vector("FAB2RAM_A_O", f"{numberOfRows * 4 * 2}-1")
-        writer.add_connection_vector("FAB2RAM_C_O", f"{numberOfRows * 4}-1")
+        writer.add_connection_vector("RAM2FAB_D_I", f"{number_of_rows * 4 * 4}-1")
+        writer.add_connection_vector("FAB2RAM_D_O", f"{number_of_rows * 4 * 4}-1")
+        writer.add_connection_vector("FAB2RAM_A_O", f"{number_of_rows * 4 * 2}-1")
+        writer.add_connection_vector("FAB2RAM_C_O", f"{number_of_rows * 4}-1")
 
     writer.add_new_line()
     writer.add_comment("Signal declarations", on_new_line=True)
@@ -257,7 +257,7 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_new_line()
 
     # the frame data reg module
-    for row in range(numberOfRows):
+    for row in range(number_of_rows):
         writer.add_instantiation(
             comp_name="Frame_Data_Reg",
             comp_ins_name=f"inst_Frame_Data_Reg_{row}",
@@ -279,7 +279,7 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_new_line()
 
     # the frame select module
-    for col in range(numberOfColumns):
+    for col in range(number_of_columns):
         writer.add_instantiation(
             comp_name="Frame_Select",
             comp_ins_name=f"inst_Frame_Select_{col}",
@@ -336,9 +336,9 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
 
     # the BRAM module
     if "RAM2FAB_D_I" in port_groups and fabric.number_of_brams > 0:
-        data_cap = int((numberOfRows * 4 * 4) / (fabric.number_of_brams - 1))
-        addr_cap = int((numberOfRows * 4 * 2) / (fabric.number_of_brams - 1))
-        config_cap = int((numberOfRows * 4) / (fabric.number_of_brams - 1))
+        data_cap = int((number_of_rows * 4 * 4) / (fabric.number_of_brams - 1))
+        addr_cap = int((number_of_rows * 4 * 2) / (fabric.number_of_brams - 1))
+        config_cap = int((number_of_rows * 4) / (fabric.number_of_brams - 1))
         for i in range(fabric.number_of_brams - 1):
             ports_pairs = [
                 ("clk", "CLK"),

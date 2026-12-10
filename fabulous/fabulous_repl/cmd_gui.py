@@ -64,7 +64,7 @@ class GuiCommandSet(ReplCommandSet):
                 choices_provider=lambda self: Choices(
                     [
                         CompletionItem(tile.name)
-                        for tile in self._cmd.fabulousAPI.getTiles()
+                        for tile in self._cmd.fabulous_api.get_tiles()
                     ]
                 ),
             ),
@@ -129,7 +129,7 @@ class GuiCommandSet(ReplCommandSet):
                 choices_provider=lambda self: Choices(
                     [
                         CompletionItem(tile.name)
-                        for tile in self._cmd.fabulousAPI.getTiles()
+                        for tile in self._cmd.fabulous_api.get_tiles()
                     ]
                 ),
             ),

@@ -369,7 +369,7 @@ def _make_tile(name: str) -> Tile:
 def _make_fabric(grid: list[list[Tile | None]]) -> Fabric:
     """Build a real Fabric from a row-major grid of Tile/None positions.
 
-    `numberOfRows`/`numberOfColumns` are derived from the grid shape, and
+    `number_of_rows`/`number_of_columns` are derived from the grid shape, and
     `tile_dic`` is populated with one entry per distinct tile name so that
     `get_all_unique_tiles` and the row/column index helpers behave exactly as
     they do for a CSV-parsed fabric.
@@ -382,8 +382,8 @@ def _make_fabric(grid: list[list[Tile | None]]) -> Fabric:
     return Fabric(
         fabric_dir=Path("/tmp"),
         tile=grid,
-        numberOfRows=len(grid),
-        numberOfColumns=len(grid[0]),
+        number_of_rows=len(grid),
+        number_of_columns=len(grid[0]),
         tile_dic=tile_dic,
     )
 

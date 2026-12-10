@@ -35,7 +35,7 @@ def test_timing_command_passes_target_to_api(
     resolved_config = mocker.Mock()
     resolved_config.model_dump_json.return_value = "{}"
     timing_api = mocker.patch.object(
-        cli.fabulousAPI,
+        cli.fabulous_api,
         "timing_model_interface",
         return_value=(
             resolved_config,
@@ -78,7 +78,7 @@ def test_timing_command_reads_relative_paths_from_project_dir(
     resolved_config = mocker.Mock()
     resolved_config.model_dump_json.return_value = "{}"
     timing_api = mocker.patch.object(
-        cli.fabulousAPI,
+        cli.fabulous_api,
         "timing_model_interface",
         return_value=(
             resolved_config,
@@ -130,7 +130,7 @@ def test_timing_command_writes_only_selected_outputs(
     resolved_config = mocker.Mock()
     resolved_config.model_dump_json.return_value = "{}"
     mocker.patch.object(
-        cli.fabulousAPI,
+        cli.fabulous_api,
         "timing_model_interface",
         return_value=(
             resolved_config,
@@ -158,15 +158,15 @@ def test_timing_api_forwards_target_to_backend(
     """The API hands the delay model and target to the selected backend."""
     manual_config = mocker.Mock()
     fabric = mocker.Mock()
-    cli.fabulousAPI.fabric = fabric
+    cli.fabulous_api.fabric = fabric
     timing_interface = mocker.patch(
         "fabulous.fabulous_api.FABulousTimingModelInterface"
     )
     gen_routing_model = mocker.patch.object(
-        cli.fabulousAPI, "gen_routing_model", return_value={"pips.txt": "timed"}
+        cli.fabulous_api, "gen_routing_model", return_value={"pips.txt": "timed"}
     )
 
-    result = cli.fabulousAPI.timing_model_interface(
+    result = cli.fabulous_api.timing_model_interface(
         mode="structural",
         debug=False,
         manual_config=manual_config,

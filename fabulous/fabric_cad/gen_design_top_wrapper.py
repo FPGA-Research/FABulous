@@ -80,10 +80,10 @@ def generate_user_design_top_wrapper(
         )
 
     # generate component instantioations
-    for x in range(fabric.numberOfColumns):
+    for x in range(fabric.number_of_columns):
         # we walk backwards through the Y list, since there is something mixed up with
         # the coordinate system
-        for y in range(fabric.numberOfRows - 1, -1, -1):
+        for y in range(fabric.number_of_rows - 1, -1, -1):
             bels = fabric.get_bels_by_tile_xy(x, y) + super_tile_bels.get((x, y), [])
             if not bels:
                 continue

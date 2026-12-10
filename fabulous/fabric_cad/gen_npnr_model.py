@@ -308,15 +308,15 @@ def genNextpnrModel(
     belv3_str = []
     bel_str.append(
         f"# BEL descriptions: top left corner Tile_X0Y0,"
-        f" bottom right Tile_X{fabric.numberOfColumns}Y{fabric.numberOfRows}"
+        f" bottom right Tile_X{fabric.number_of_columns}Y{fabric.number_of_rows}"
     )
     belv2_str.append(
         f"# BEL descriptions: top left corner Tile_X0Y0, "
-        f"bottom right Tile_X{fabric.numberOfColumns}Y{fabric.numberOfRows}"
+        f"bottom right Tile_X{fabric.number_of_columns}Y{fabric.number_of_rows}"
     )
     belv3_str.append(
         f"# BEL descriptions: top left corner Tile_X0Y0, "
-        f"bottom right Tile_X{fabric.numberOfColumns}Y{fabric.numberOfRows}"
+        f"bottom right Tile_X{fabric.number_of_columns}Y{fabric.number_of_rows}"
     )
     constrain_str = []
 
@@ -341,8 +341,8 @@ def genNextpnrModel(
             for wire in tile.wire_list:
                 x_dst = x + wire.x_offset
                 y_dst = y + wire.y_offset
-                if (not (0 <= x_dst <= fabric.numberOfColumns)) or (
-                    not (0 <= y_dst <= fabric.numberOfRows)
+                if (not (0 <= x_dst <= fabric.number_of_columns)) or (
+                    not (0 <= y_dst <= fabric.number_of_rows)
                 ):
                     raise InvalidState(
                         f"Wire {wire} in tile X{x}Y{y} points to an invalid tile "

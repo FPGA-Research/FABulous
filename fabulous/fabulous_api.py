@@ -146,7 +146,7 @@ class FABulous_API:
         if fabric_csv is not None:
             self.loadFabric(Path(fabric_csv))
 
-    def setWriterOutputFile(self, output_dir: Path) -> None:
+    def set_writer_output_file(self, output_dir: Path) -> None:
         """Set the output file directory for the write object.
 
         Parameters
@@ -232,12 +232,12 @@ class FABulous_API:
         TypeError
             If `tile_name` refers to a supertile rather than a tile.
         """
-        found = self.fabric.getTileByName(tile_name)
+        found = self.fabric.get_tile_by_name(tile_name)
         if not isinstance(found, Tile):
             raise TypeError(f"{tile_name!r} is a supertile, not a tile.")
         return found
 
-    def genSwitchMatrix(self, tile_name: str) -> None:
+    def gen_switch_matrix(self, tile_name: str) -> None:
         """Generate switch matrix RTL for the specified tile.
 
         Using 'genTileSwitchMatrix' defined in 'fabric_gen.py'.
@@ -261,7 +261,7 @@ class FABulous_API:
             default_pip_delay=self.fabric.generate_delay_in_switch_matrix,
         )
 
-    def genTile(
+    def gen_tile(
         self,
         tile_name: str,
         frame_bit_per_row: int | None = None,
@@ -402,7 +402,7 @@ class FABulous_API:
         mx, my = tile.get_master_tile_coords()
         master_tile = tile.tile_at(mx, my)
         # tileMap holds a copy; the memory lives on the tile type.
-        master_type = self.fabric.getTileByName(master_tile.name)
+        master_type = self.fabric.get_tile_by_name(master_tile.name)
         if not isinstance(master_type, Tile):
             raise ValueError(  # noqa: TRY004 - a fabric definition error, not a caller type error
                 f"{master_tile.name}, the master tile of {tile_name}, is a "
@@ -424,14 +424,14 @@ class FABulous_API:
             config_bit_mode=self.fabric.config_bit_mode,
         )
 
-    def genFabric(self) -> None:
+    def gen_fabric(self) -> None:
         """Generate the entire fabric layout.
 
         Via 'generateFabric' defined in 'fabric_gen.py'.
         """
         generateFabric(self.writer, self.fabric)
 
-    def genGeometry(self, geom_padding: int = 8) -> None:
+    def gen_geometry(self, geom_padding: int = 8) -> None:
         """Generate geometry based on the fabric data and save it to CSV.
 
         Parameters
@@ -442,14 +442,14 @@ class FABulous_API:
         self.geometry_generator.generateGeometry(geom_padding)
         self.geometry_generator.saveToCSV(self.writer.outFileName)
 
-    def genTopWrapper(self) -> None:
+    def gen_top_wrapper(self) -> None:
         """Generate the top wrapper for the fabric.
 
         Using 'generate_top_wrapper' defined in 'fabric_gen.py'.
         """
         generate_top_wrapper(self.writer, self.fabric)
 
-    def genBitStreamSpec(self) -> dict:
+    def gen_bitstream_spec(self) -> dict:
         """Generate the bitstream specification object.
 
         Returns
@@ -533,13 +533,13 @@ class FABulous_API:
             is 'True'.
         """
         try:
-            return self.fabric.getTileByName(tile_name)
+            return self.fabric.get_tile_by_name(tile_name)
         except KeyError as e:
             if raises_on_miss:
                 raise KeyError from e
             return None
 
-    def getTiles(self) -> Iterable[Tile]:
+    def get_tiles(self) -> Iterable[Tile]:
         """Return all Tiles within a fabric.
 
         Returns
@@ -773,7 +773,7 @@ class FABulous_API:
         logger.info(f"PDK: {pdk}")
         logger.info(f"Output folder: {out_folder.resolve()}")
         flow = self.tile_flow_cls(
-            self.fabric.getTileByName(tile_dir.name),
+            self.fabric.get_tile_by_name(tile_dir.name),
             io_pin_config,
             optimisation,
             pdk=pdk,

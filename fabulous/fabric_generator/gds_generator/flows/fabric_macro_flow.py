@@ -213,15 +213,15 @@ class FABulousFabricMacroFlow(Classic):
         Returns
         -------
         tuple[list[Decimal], list[Decimal]]
-            Row heights (len = numberOfRows) and column widths (len = numberOfColumns).
+            Row heights (one per row) and column widths (one per column).
 
         Raises
         ------
         ValueError
             If the tile sizes are inconsistent within a row or column.
         """
-        rows = fabric.numberOfRows
-        cols = fabric.numberOfColumns
+        rows = fabric.number_of_rows
+        cols = fabric.number_of_columns
 
         row_heights_map: dict[int, Decimal] = {}
         col_widths_map: dict[int, Decimal] = {}
@@ -559,15 +559,15 @@ class FABulousFabricMacroFlow(Classic):
         row_heights, column_widths = self._compute_row_and_column_sizes(
             self.fabric, self.tile_sizes
         )
-        if len(row_heights) != self.fabric.numberOfRows:
+        if len(row_heights) != self.fabric.number_of_rows:
             err(
-                f"Expected {self.fabric.numberOfRows} row heights, "
+                f"Expected {self.fabric.number_of_rows} row heights, "
                 f"got {len(row_heights)}"
             )
 
-        if len(column_widths) != self.fabric.numberOfColumns:
+        if len(column_widths) != self.fabric.number_of_columns:
             err(
-                f"Expected {self.fabric.numberOfColumns} column widths, got "
+                f"Expected {self.fabric.number_of_columns} column widths, got "
                 f"{len(column_widths)}"
             )
 
@@ -613,7 +613,7 @@ class FABulousFabricMacroFlow(Classic):
         cur_y = 0
         for y, row in enumerate(reversed(self.fabric.tile)):
             cur_x = 0
-            flipped_y = self.fabric.numberOfRows - 1 - y
+            flipped_y = self.fabric.number_of_rows - 1 - y
 
             for x, tile in enumerate(row):
                 tile_name = tile.name if tile is not None else None

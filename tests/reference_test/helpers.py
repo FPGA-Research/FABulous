@@ -287,7 +287,7 @@ def run_fabulous_commands_with_logging(
             # run_fab commands:
             "gen_io_fabric",
             "gen_fabric",
-            "gen_bitStream_spec",
+            "gen_bitstream_spec",
             "gen_top_wrapper",
             "gen_routing_model",
             "gen_geometry",
