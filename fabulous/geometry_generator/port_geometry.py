@@ -31,15 +31,15 @@ class PortGeometry:
         Name of the port
     source_name : str
         Name of the port source
-    destName : str
+    dest_name : str
         Name of the port destination
     type : PortType
         Type of the port
     io_direction : IO
         IO direction of the port.
-    relX : int
+    rel_x : int
         X coordinate of the port, relative to its parent (bel, switch matrix).
-    relY : int
+    rel_y : int
         Y coordinate of the port, relative to its parent (bel, switch matrix).
     side_of_tile : Side
         Side of the tile the port's wire is on.
@@ -48,7 +48,7 @@ class PortGeometry:
     wire_direction : Direction
         Direction of the ports wire; `Direction.JUMP` for ports that have no
         cardinal direction, matching `TilePort.wire_direction`.
-    groupId : int
+    group_id : int
         ID of the port group.
     groupWires : int
         Number of wires in the port group.
@@ -58,19 +58,19 @@ class PortGeometry:
 
     name: str
     source_name: str
-    destName: str
+    dest_name: str
     type: PortType
     io_direction: IO
-    relX: int
-    relY: int
+    rel_x: int
+    rel_y: int
     side_of_tile: Side = Side.ANY
     offset: int = 0
     wire_direction: Direction = Direction.JUMP
-    groupId: int = 0
+    group_id: int = 0
     groupWires: int = 0
     next_id: int = 1
 
-    def saveToCSV(self, writer: "Writer") -> None:
+    def save_to_csv(self, writer: "Writer") -> None:
         """Save port geometry data to CSV format.
 
         Writes the port geometry information including type, name,
@@ -87,10 +87,10 @@ class PortGeometry:
                 [self.type.value],
                 ["Name"] + [self.name],
                 ["Source"] + [self.source_name],
-                ["Dest"] + [self.destName],
+                ["Dest"] + [self.dest_name],
                 ["IO"] + [self.io_direction.value],
-                ["RelX"] + [str(self.relX)],
-                ["RelY"] + [str(self.relY)],
+                ["RelX"] + [str(self.rel_x)],
+                ["RelY"] + [str(self.rel_y)],
                 [],
             ]
         )

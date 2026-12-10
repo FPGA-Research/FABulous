@@ -65,7 +65,7 @@ class FabricGeometry:
         self.width = 0
         self.height = 0
 
-        self.generateGeometry()
+        self.generate_geometry()
 
     def gen_neighbour_constraints(
         self, queried: TileGeometry, wired_tile_names: set[str]
@@ -115,12 +115,12 @@ class FabricGeometry:
                         and searched_tile.name in wired_tile_names
                     ):
                         searched_tile_name = searched_tile.name
-                        queried.neighbourConstraints = self.tile_geom_map[
+                        queried.neighbour_constraints = self.tile_geom_map[
                             searched_tile_name
-                        ].wireConstraints
+                        ].wire_constraints
                         queried.neighbour_name = searched_tile_name
 
-    def generateGeometry(self) -> None:
+    def generate_geometry(self) -> None:
         """Generate the geometric information from the given fabric object.
 
         The border attribute is set for tiles that are located at a border of the tile.
@@ -196,7 +196,7 @@ class FabricGeometry:
             if not isinstance(named_tile, Tile):
                 raise TypeError(f"{tile_name!r} is a supertile, not a tile.")
             tile_geom = self.tile_geom_map[tile_name]
-            tile_geom.generateGeometry(
+            tile_geom.generate_geometry(
                 named_tile, self.padding, extra_bels=master_bels.get(tile_name, [])
             )
 
@@ -224,8 +224,12 @@ class FabricGeometry:
             max_sm_width = 0
             for i in range(self.fabric.number_of_rows):
                 max_width = max(max_width, tile_geometries[i][j].width)
-                max_sm_rel_x = max(max_sm_rel_x, tile_geometries[i][j].smGeometry.relX)
-                max_sm_width = max(max_sm_width, tile_geometries[i][j].smGeometry.width)
+                max_sm_rel_x = max(
+                    max_sm_rel_x, tile_geometries[i][j].sm_geometry.rel_x
+                )
+                max_sm_width = max(
+                    max_sm_width, tile_geometries[i][j].sm_geometry.width
+                )
             max_widths.append(max_width)
             max_sm_rel_x_values.append(max_sm_rel_x)
             max_sm_widths.append(max_sm_width)
@@ -236,8 +240,8 @@ class FabricGeometry:
             lowest_sm_y_coord = 0
             max_height = 0
             for j in range(self.fabric.number_of_columns):
-                sm_rel_y = tile_geometries[i][j].smGeometry.relY
-                sm_height = tile_geometries[i][j].smGeometry.height
+                sm_rel_y = tile_geometries[i][j].sm_geometry.rel_y
+                sm_height = tile_geometries[i][j].sm_geometry.height
                 lowest_sm_y_coord = max(lowest_sm_y_coord, sm_rel_y + sm_height)
                 max_height = max(max_height, tile_geometries[i][j].height)
             lowest_sm_y_coords.append(lowest_sm_y_coord)
@@ -311,7 +315,7 @@ class FabricGeometry:
                 if tile is not None and tile.name not in adjusted_tile_names:
                     lowest_sm_y_in_row = lowest_sm_y_coords[i]
                     tile_geom = self.tile_geom_map[tile.name]
-                    tile_geom.adjustSmPos(lowest_sm_y_in_row, self.padding)
+                    tile_geom.adjust_sm_pos(lowest_sm_y_in_row, self.padding)
                     adjusted_tile_names.add(tile.name)
 
         # all tiles should now be adjusted
@@ -355,7 +359,7 @@ class FabricGeometry:
 
         return total_wire_lines
 
-    def saveToCSV(self, file_name: Path) -> None:
+    def save_to_csv(self, file_name: Path) -> None:
         """Save geometric information of the given fabric for the graphical frontend.
 
         Parameters
@@ -404,7 +408,7 @@ class FabricGeometry:
 
             for tile_name in sorted(self.tile_names):
                 tile_geometry = self.tile_geom_map[tile_name]
-                tile_geometry.saveToCSV(writer)
+                tile_geometry.save_to_csv(writer)
 
     def __repr__(self) -> str:
         """Return the string representation of the fabric geometry.

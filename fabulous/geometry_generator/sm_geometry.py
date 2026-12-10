@@ -16,7 +16,7 @@ from fabulous.geometry_generator.port_geometry import PortGeometry, PortType
 class SmGeometry:
     """A data structure representing the geometry of a Switch Matrix.
 
-    Dimensions, coordinates and port lists start empty; `generateGeometry`
+    Dimensions, coordinates and port lists start empty; `generate_geometry`
     fills in the name, the source paths and the layout.
 
     Attributes
@@ -31,9 +31,9 @@ class SmGeometry:
         Width of the switch matrix
     height : int
         Height of the switch matrix
-    relX : int
+    rel_x : int
         X coordinate of the switch matrix, relative within the tile
-    relY : int
+    rel_y : int
         Y coordinate of the switch matrix, relative within the tile
     north_ports : list[TilePort]
         List of the ports of the switch matrix in north direction
@@ -66,8 +66,8 @@ class SmGeometry:
     csv: Path
     width: int
     height: int
-    relX: int
-    relY: int
+    rel_x: int
+    rel_y: int
     north_ports: list[TilePort]
     south_ports: list[TilePort]
     east_ports: list[TilePort]
@@ -84,8 +84,8 @@ class SmGeometry:
     def __init__(self) -> None:
         self.width = 0
         self.height = 0
-        self.relX = 0
-        self.relY = 0
+        self.rel_x = 0
+        self.rel_y = 0
         self.north_ports = []
         self.south_ports = []
         self.east_ports = []
@@ -242,7 +242,7 @@ class SmGeometry:
 
         self.jump_ports = merged_jump_ports
 
-    def generateGeometry(
+    def generate_geometry(
         self,
         tile: Tile,
         tile_border: Border,
@@ -302,11 +302,11 @@ class SmGeometry:
             [abs(port.x_offset) * port.wire_count for port in self.west_ports]
         )
 
-        self.relX = (
+        self.rel_x = (
             max(self.north_wires_reserved_width, self.south_wires_reserved_width)
             + 2 * padding
         )
-        self.relY = padding
+        self.rel_y = padding
 
         # These gaps are for the stair-like wires,
         # hence they're not needed for border tiles,
@@ -350,11 +350,11 @@ class SmGeometry:
         self.generate_ports_geometry(padding)
 
         self.south_ports_top_y = min(
-            [geom.relY for geom in self.port_geoms if geom.side_of_tile == Side.SOUTH]
+            [geom.rel_y for geom in self.port_geoms if geom.side_of_tile == Side.SOUTH]
             + [self.height]
         )
         self.west_ports_right_x = max(
-            [geom.relX for geom in self.port_geoms if geom.side_of_tile == Side.WEST]
+            [geom.rel_x for geom in self.port_geoms if geom.side_of_tile == Side.WEST]
             + [0]
         )
 
@@ -377,11 +377,11 @@ class SmGeometry:
                 port_geom = PortGeometry(
                     name=f"{port.name}{i}",
                     source_name=f"{port.source_name}{i}",
-                    destName=f"{port.destination_name}{i}",
+                    dest_name=f"{port.destination_name}{i}",
                     type=PortType.JUMP,
                     io_direction=port.io_direction,
-                    relX=jump_port_x,
-                    relY=jump_port_y,
+                    rel_x=jump_port_x,
+                    rel_y=jump_port_y,
                 )
                 self.port_geoms.append(port_geom)
                 jump_port_x += 1
@@ -393,15 +393,15 @@ class SmGeometry:
                 port_geom = PortGeometry(
                     name=f"{port.name}{i}",
                     source_name=f"{port.source_name}{i}",
-                    destName=f"{port.destination_name}{i}",
+                    dest_name=f"{port.destination_name}{i}",
                     type=PortType.SWITCH_MATRIX,
                     io_direction=port.io_direction,
-                    relX=north_port_x,
-                    relY=north_port_y,
+                    rel_x=north_port_x,
+                    rel_y=north_port_y,
                     side_of_tile=port.side_of_tile,
                     offset=port.y_offset,
                     wire_direction=port.wire_direction,
-                    groupId=PortGeometry.next_id,
+                    group_id=PortGeometry.next_id,
                     groupWires=port.wire_count,
                 )
 
@@ -416,15 +416,15 @@ class SmGeometry:
                 port_geom = PortGeometry(
                     name=f"{port.name}{i}",
                     source_name=f"{port.source_name}{i}",
-                    destName=f"{port.destination_name}{i}",
+                    dest_name=f"{port.destination_name}{i}",
                     type=PortType.SWITCH_MATRIX,
                     io_direction=port.io_direction,
-                    relX=south_port_x,
-                    relY=south_port_y,
+                    rel_x=south_port_x,
+                    rel_y=south_port_y,
                     side_of_tile=port.side_of_tile,
                     offset=port.y_offset,
                     wire_direction=port.wire_direction,
-                    groupId=PortGeometry.next_id,
+                    group_id=PortGeometry.next_id,
                     groupWires=port.wire_count,
                 )
 
@@ -439,15 +439,15 @@ class SmGeometry:
                 port_geom = PortGeometry(
                     name=f"{port.name}{i}",
                     source_name=f"{port.source_name}{i}",
-                    destName=f"{port.destination_name}{i}",
+                    dest_name=f"{port.destination_name}{i}",
                     type=PortType.SWITCH_MATRIX,
                     io_direction=port.io_direction,
-                    relX=east_port_x,
-                    relY=east_port_y,
+                    rel_x=east_port_x,
+                    rel_y=east_port_y,
                     side_of_tile=port.side_of_tile,
                     offset=port.x_offset,
                     wire_direction=port.wire_direction,
-                    groupId=PortGeometry.next_id,
+                    group_id=PortGeometry.next_id,
                     groupWires=port.wire_count,
                 )
 
@@ -462,15 +462,15 @@ class SmGeometry:
                 port_geom = PortGeometry(
                     name=f"{port.name}{i}",
                     source_name=f"{port.source_name}{i}",
-                    destName=f"{port.destination_name}{i}",
+                    dest_name=f"{port.destination_name}{i}",
                     type=PortType.SWITCH_MATRIX,
                     io_direction=port.io_direction,
-                    relX=west_port_x,
-                    relY=west_port_y,
+                    rel_x=west_port_x,
+                    rel_y=west_port_y,
                     side_of_tile=port.side_of_tile,
                     offset=port.x_offset,
                     wire_direction=port.wire_direction,
-                    groupId=PortGeometry.next_id,
+                    group_id=PortGeometry.next_id,
                     groupWires=port.wire_count,
                 )
 
@@ -478,7 +478,7 @@ class SmGeometry:
                 west_port_x += 1
             PortGeometry.next_id += 1
 
-    def generate_bel_ports(self, belGeomList: list[BelGeometry]) -> None:
+    def generate_bel_ports(self, bel_geom_list: list[BelGeometry]) -> None:
         """Generate port geometries for BEL connections to the switch matrix.
 
         Creates `PortGeometry` objects for connecting BEL internal ports to the
@@ -487,26 +487,26 @@ class SmGeometry:
 
         Parameters
         ----------
-        belGeomList : list[BelGeometry]
+        bel_geom_list : list[BelGeometry]
             List of BEL geometries to connect to the switch matrix
         """
-        for bel_geom in belGeomList:
+        for bel_geom in bel_geom_list:
             for bel_port_geom in bel_geom.internal_port_geoms:
                 port_x = self.width
-                port_y = bel_geom.relY - self.relY + bel_port_geom.relY
+                port_y = bel_geom.rel_y - self.rel_y + bel_port_geom.rel_y
 
                 port_geom = PortGeometry(
                     name=bel_port_geom.name,
                     source_name=bel_port_geom.source_name,
-                    destName=bel_port_geom.destName,
+                    dest_name=bel_port_geom.dest_name,
                     type=PortType.SWITCH_MATRIX,
                     io_direction=opposite_io(bel_port_geom.io_direction),
-                    relX=port_x,
-                    relY=port_y,
+                    rel_x=port_x,
+                    rel_y=port_y,
                 )
                 self.port_geoms.append(port_geom)
 
-    def saveToCSV(self, writer: "Writer") -> None:
+    def save_to_csv(self, writer: "Writer") -> None:
         """Save switch matrix geometry data to CSV format.
 
         Writes the switch matrix geometry information including name, source
@@ -524,8 +524,8 @@ class SmGeometry:
                 ["Name"] + [self.name],
                 ["Src"] + [self.src],
                 ["Csv"] + [self.csv],
-                ["RelX"] + [str(self.relX)],
-                ["RelY"] + [str(self.relY)],
+                ["RelX"] + [str(self.rel_x)],
+                ["RelY"] + [str(self.rel_y)],
                 ["Width"] + [str(self.width)],
                 ["Height"] + [str(self.height)],
                 [],
@@ -533,4 +533,4 @@ class SmGeometry:
         )
 
         for port_geom in self.port_geoms:
-            port_geom.saveToCSV(writer)
+            port_geom.save_to_csv(writer)
