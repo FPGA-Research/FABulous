@@ -99,7 +99,11 @@ class CodeGenerator(abc.ABC):
 
     @abc.abstractmethod
     def add_comment(
-        self, comment: str, onNewLine: bool = False, end: str = "", indentLevel: int = 0
+        self,
+        comment: str,
+        onNewLine: bool = False,
+        end: str = "",
+        indent_level: int = 0,
     ) -> None:
         """Add a comment to the code.
 
@@ -111,7 +115,7 @@ class CodeGenerator(abc.ABC):
             If True, put the comment on a new line. Defaults to False.
         end : str
             The end token of the comment. Defaults to an empty string "".
-        indentLevel : int
+        indent_level : int
             The level of indentation for the comment. Defaults to 0.
 
         Examples
@@ -274,7 +278,7 @@ class CodeGenerator(abc.ABC):
         io: IO,
         reg: bool = False,
         attribute: str = "",
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a scalar port.
 
@@ -288,7 +292,7 @@ class CodeGenerator(abc.ABC):
             port is a register. Only useful with Verilog.
         attribute: str
             Add a FABulous ATTRIBUTE to the port.
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -395,7 +399,7 @@ class CodeGenerator(abc.ABC):
 
     @abc.abstractmethod
     def add_connection_scalar(
-        self, name: str, reg: bool = False, indentLevel: int = 0
+        self, name: str, reg: bool = False, indent_level: int = 0
     ) -> None:
         """Add a scalar connection.
 
@@ -405,7 +409,7 @@ class CodeGenerator(abc.ABC):
             Name of the connection
         reg : bool
             Connection is a register. Only useful with Verilog.
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples
@@ -423,7 +427,7 @@ class CodeGenerator(abc.ABC):
         start_index: str | int,
         end_index: str | int = 0,
         reg: bool = False,
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a vector connection.
 
@@ -437,7 +441,7 @@ class CodeGenerator(abc.ABC):
             End index of the vector. Defaults to 0.
         reg : bool
             Connection is a register. Only useful with Verilog.
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples
@@ -483,8 +487,8 @@ class CodeGenerator(abc.ABC):
     @abc.abstractmethod
     def add_instantiation(
         self,
-        compName: str,
-        compInsName: str,
+        comp_name: str,
+        comp_ins_name: str,
         portsPairs: list[tuple[str, str]],
         param_pairs: list[tuple[str, str]] | None = None,
         emulate_param_pairs: list[tuple[str, str]] | None = None,
@@ -500,9 +504,9 @@ class CodeGenerator(abc.ABC):
 
         Parameters
         ----------
-        compName : str
+        comp_name : str
             Name of the component.
-        compInsName : str
+        comp_ins_name : str
             Name of the component instance.
         portsPairs : list[tuple[str, str]]
             List of tuples pairing component ports with signals.
@@ -521,7 +525,7 @@ class CodeGenerator(abc.ABC):
         Examples
         --------
         Verilog:
-            **compName** **compInsName** # (
+            **comp_name** **comp_ins_name** # (
                 . **param_pairs[0]** (**paramSignals[0]**),
                 . **param_pairs[1]** (**paramSignals[1]**),
                 ...
@@ -534,7 +538,7 @@ class CodeGenerator(abc.ABC):
             );
 
         VHDL:
-            **compInsName** : **compName**
+            **comp_ins_name** : **comp_name**
                 generic map (
                     **param_pairs[0]** => **paramSignals[0]**,
                     **param_pairs[1]** => **paramSignals[1]**,

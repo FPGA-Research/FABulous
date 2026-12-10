@@ -95,9 +95,9 @@ def generate_config_mem(
                 "FrameStrobe", IO.INPUT, "MaxFramesPerCol - 1", indentLevel=2
             )
         case ConfigBitMode.FLIPFLOP_CHAIN:
-            writer.add_port_scalar("CONF_CLK", IO.INPUT, indentLevel=2)
-            writer.add_port_scalar("CONFin", IO.INPUT, indentLevel=2)
-            writer.add_port_scalar("CONFout", IO.OUTPUT, indentLevel=2)
+            writer.add_port_scalar("CONF_CLK", IO.INPUT, indent_level=2)
+            writer.add_port_scalar("CONFin", IO.INPUT, indent_level=2)
+            writer.add_port_scalar("CONFout", IO.OUTPUT, indent_level=2)
     writer.add_port_vector("ConfigBits", IO.OUTPUT, "NoConfigBits - 1", indentLevel=2)
     writer.add_port_vector("ConfigBits_N", IO.OUTPUT, "NoConfigBits - 1", indentLevel=2)
     writer.add_port_end(indent_level=1)
@@ -123,8 +123,8 @@ def generate_config_mem(
             for crosspoint, bit in memory.bit_at.items():
                 frame_name = memory.frame_names[crosspoint.frame]
                 writer.add_instantiation(
-                    compName="config_latch",
-                    compInsName=f"Inst_{frame_name}_bit{crosspoint.data_bit}",
+                    comp_name="config_latch",
+                    comp_ins_name=f"Inst_{frame_name}_bit{crosspoint.data_bit}",
                     portsPairs=[
                         ("D", f"FrameData[{crosspoint.data_bit}]"),
                         ("E", f"FrameStrobe[{crosspoint.frame}]"),
@@ -138,8 +138,8 @@ def generate_config_mem(
             d_source = "CONFin"
             for bit in chain:
                 writer.add_instantiation(
-                    compName="config_dff",
-                    compInsName=f"Inst_ConfigBit_FF{bit}",
+                    comp_name="config_dff",
+                    comp_ins_name=f"Inst_ConfigBit_FF{bit}",
                     portsPairs=[
                         ("D", d_source),
                         ("CLK", "CONF_CLK"),
