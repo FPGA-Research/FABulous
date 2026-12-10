@@ -17,7 +17,7 @@ class VHDLCodeGenerator(CodeGenerator):
     hdl_type = HDLType.VHDL
     file_extension = ".vhdl"
 
-    def addComment(
+    def add_comment(
         self, comment: str, onNewLine: bool = False, end: str = "", indentLevel: int = 0
     ) -> None:
         """Add a VHDL comment to the generated code.
@@ -263,7 +263,7 @@ class VHDLCodeGenerator(CodeGenerator):
         """
         self._add(f"constant {name} : STD_LOGIC := '{value}';", indent_level)
 
-    def addConnectionScalar(
+    def add_connection_scalar(
         self,
         name: str,
         reg: bool = False,  # noqa: ARG002
@@ -547,7 +547,7 @@ end process;
         self._add(");", indent_level=indent_level + 1)
         self.addNewLine()
 
-    def addComponentDeclarationForFile(self, file_name: str | Path) -> int:
+    def add_component_declaration_for_file(self, file_name: str | Path) -> int:
         """Add a component declaration extracted from a VHDL file.
 
         Parameters

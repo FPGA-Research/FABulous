@@ -153,12 +153,12 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_parameter_end(indent_level=1)
     writer.addPortStart(indent_level=1)
 
-    writer.addComment("External IO port", onNewLine=True, indentLevel=2)
+    writer.add_comment("External IO port", onNewLine=True, indentLevel=2)
     for name, group in sorted(portGroups.items(), key=lambda x: x[0]):
         if fabric.numberOfBRAMs > 0 and ("RAM2FAB" in name or "FAB2RAM" in name):
             continue
         writer.addPortVector(name, group[0], len(group[1]) - 1, indentLevel=2)
-    writer.addComment("Config related ports", onNewLine=True, indentLevel=2)
+    writer.add_comment("Config related ports", onNewLine=True, indentLevel=2)
     writer.addPortScalar("CLK", IO.INPUT, indentLevel=2)
     writer.addPortScalar("resetn", IO.INPUT, indentLevel=2)
     writer.addPortScalar("SelfWriteStrobe", IO.INPUT, indentLevel=2)
@@ -176,7 +176,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
 
     # all the wires/connection with in the design
     if "RAM2FAB_D_I" in portGroups and fabric.numberOfBRAMs > 0:
-        writer.addComment("BlockRAM ports", onNewLine=True)
+        writer.add_comment("BlockRAM ports", onNewLine=True)
         writer.addNewLine()
         writer.addConnectionVector("RAM2FAB_D_I", f"{numberOfRows * 4 * 4}-1")
         writer.addConnectionVector("FAB2RAM_D_O", f"{numberOfRows * 4 * 4}-1")
@@ -184,14 +184,14 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         writer.addConnectionVector("FAB2RAM_C_O", f"{numberOfRows * 4}-1")
 
     writer.addNewLine()
-    writer.addComment("Signal declarations", onNewLine=True)
+    writer.add_comment("Signal declarations", onNewLine=True)
     writer.addConnectionVector("FrameRegister", "(NumberOfRows*FrameBitsPerRow)-1")
     writer.addConnectionVector("FrameSelect", "(MaxFramesPerCol*NumberOfCols)-1")
     writer.addConnectionVector("FrameData", "(FrameBitsPerRow*(NumberOfRows+2))-1")
     writer.addConnectionVector("FrameAddressRegister", "FrameBitsPerRow-1")
-    writer.addConnectionScalar("LongFrameStrobe")
+    writer.add_connection_scalar("LongFrameStrobe")
     writer.addConnectionVector("LocalWriteData", 31)
-    writer.addConnectionScalar("LocalWriteStrobe")
+    writer.add_connection_scalar("LocalWriteStrobe")
     writer.addConnectionVector("RowSelect", "RowSelectWidth-1")
 
     if isinstance(writer, VHDLCodeGenerator):
@@ -215,11 +215,11 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
             raise FileExistsError(
                 "BlockRAM_1KB.vhdl not found in the 'Fabric' directory."
             )
-        writer.addComponentDeclarationForFile(f"{basePath}/Frame_Data_Reg.vhdl")
-        writer.addComponentDeclarationForFile(f"{basePath}/Frame_Select.vhdl")
-        writer.addComponentDeclarationForFile(f"{basePath}/eFPGA_Config.vhdl")
-        writer.addComponentDeclarationForFile(f"{basePath}/{fabric.name}.vhdl")
-        writer.addComponentDeclarationForFile(f"{basePath}/BlockRAM_1KB.vhdl")
+        writer.add_component_declaration_for_file(f"{basePath}/Frame_Data_Reg.vhdl")
+        writer.add_component_declaration_for_file(f"{basePath}/Frame_Select.vhdl")
+        writer.add_component_declaration_for_file(f"{basePath}/eFPGA_Config.vhdl")
+        writer.add_component_declaration_for_file(f"{basePath}/{fabric.name}.vhdl")
+        writer.add_component_declaration_for_file(f"{basePath}/BlockRAM_1KB.vhdl")
 
     writer.addLogicStart()
 
