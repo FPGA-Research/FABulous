@@ -95,7 +95,7 @@ def make_bel(
         user_clk="UserCLK" in shared,
         ports_vectors={"internal": internal, "external": external, "shared": shared},
         carry={},
-        localShared={},
+        local_shared={},
     )
 
 

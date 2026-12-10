@@ -105,7 +105,7 @@ class Fabric:
         The extra package used by the fabric. Only useful for VHDL output.
     generate_delay_in_switch_matrix : int
         The amount of delay in a switch matrix.
-    multiplexerStyle : MultiplexerStyle
+    multiplexer_style : MultiplexerStyle
         The style of the multiplexer used in the fabric.
         Currently supports custom or generic
     frame_select_width : int
@@ -130,17 +130,17 @@ class Fabric:
     sync_header_hex : str
         Hex string of the 20-byte sync header written at the start of every
         binary bitstream.
-    tileDic : dict[str, Tile]
+    tile_dic : dict[str, Tile]
         A dictionary of tiles used in the fabric. The key is the name of the tile and
         the value is the tile.
     super_tile_dic : dict[str, SuperTile]
         A dictionary of super tiles used in the fabric. The key is the name of the
         supertile and the value is the supertile.
-    unusedTileDic: dict[str, Tile]
+    unused_tile_dic: dict[str, Tile]
         A dictionary of tiles that are not used in the fabric,
         but defined in the fabric.csv.
         The key is the name of the tile and the value is the tile.
-    unusedSuperTileDic : dict[str, SuperTile]
+    unused_super_tile_dic : dict[str, SuperTile]
         A dictionary of super tiles that are not used in the fabric,
         but defined in the fabric.csv.
         The key is the name of the tile and the value is the tile.
@@ -159,7 +159,7 @@ class Fabric:
     maxFramesPerCol: int = MAX_FRAMES_PER_COL
     package: str = DEFAULT_PACKAGE
     generate_delay_in_switch_matrix: int = DEFAULT_SWITCH_MATRIX_DELAY
-    multiplexerStyle: MultiplexerStyle = DEFAULT_MULTIPLEXER_STYLE
+    multiplexer_style: MultiplexerStyle = DEFAULT_MULTIPLEXER_STYLE
     frame_select_width: int = FRAME_SELECT_WIDTH
     row_select_width: int = ROW_SELECT_WIDTH
     desync_flag: int = DESYNC_FLAG
@@ -170,10 +170,10 @@ class Fabric:
     multi_clk_domains: bool = DEFAULT_MULTI_CLK_DOMAINS
     sync_header_hex: str = DEFAULT_SYNC_HEADER_HEX
 
-    tileDic: dict[str, Tile] = field(default_factory=dict)
+    tile_dic: dict[str, Tile] = field(default_factory=dict)
     super_tile_dic: dict[str, SuperTile] = field(default_factory=dict)
-    unusedTileDic: dict[str, Tile] = field(default_factory=dict)
-    unusedSuperTileDic: dict[str, SuperTile] = field(default_factory=dict)
+    unused_tile_dic: dict[str, Tile] = field(default_factory=dict)
+    unused_super_tile_dic: dict[str, SuperTile] = field(default_factory=dict)
     common_wire_pair: list[tuple[str, str]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -227,7 +227,7 @@ class Fabric:
                 f"Due to bitstream limitations, desync_flag must be {DESYNC_FLAG}."
             )
 
-        for tile in self.tileDic.values():
+        for tile in self.tile_dic.values():
             if len(tile.bels) > 26:
                 raise ValueError(
                     "Due to naming limitations, "
@@ -310,7 +310,7 @@ class Fabric:
             return port.wire_direction, source
 
         for tile in [
-            *self.tileDic.values(),
+            *self.tile_dic.values(),
             *(t for row in self.tile for t in row if t is not None),
             *(t for st in self.super_tile_dic.values() for t in st.tiles),
         ]:
@@ -604,12 +604,12 @@ class Fabric:
         fabric += (
             f"generate_delay_in_switch_matrix: {self.generate_delay_in_switch_matrix}\n"
         )
-        fabric += f"multiplexerStyle: {self.multiplexerStyle}\n"
+        fabric += f"multiplexer_style: {self.multiplexer_style}\n"
         fabric += f"super_tile_enable: {self.super_tile_enable}\n"
         fabric += f"disable_user_clk: {self.disable_user_clk}\n"
         fabric += f"userCLKSide: {self.userCLKSide}\n"
         fabric += f"multi_clk_domains: {self.multi_clk_domains}\n"
-        fabric += f"tileDic: {list(self.tileDic.keys())}\n"
+        fabric += f"tile_dic: {list(self.tile_dic.keys())}\n"
         return fabric
 
     def __iter__(self) -> Generator[tuple[tuple[int, int], Tile | None]]:
@@ -647,20 +647,20 @@ class Fabric:
         KeyError
             If `name` is neither a tile nor a supertile.
         """
-        ret = self.tileDic.get(name)
+        ret = self.tile_dic.get(name)
         if ret is None:
-            ret = self.unusedTileDic.get(name)
+            ret = self.unused_tile_dic.get(name)
         if ret is not None:
             return ret
 
-        # `getSuperTileByName` reports a missing supertile, which is the wrong
+        # `get_super_tile_by_name` reports a missing supertile, which is the wrong
         # name for what the caller asked about.
         try:
-            return self.getSuperTileByName(name)
+            return self.get_super_tile_by_name(name)
         except KeyError:
             raise KeyError(f"Tile {name} not found in fabric.") from None
 
-    def getSuperTileByName(self, name: str) -> SuperTile:
+    def get_super_tile_by_name(self, name: str) -> SuperTile:
         """Get a supertile by its name from the fabric.
 
         Searches for the supertile first in the used supertiles dictionary, then in the
@@ -683,7 +683,7 @@ class Fabric:
         """
         ret = self.super_tile_dic.get(name)
         if ret is None:
-            ret = self.unusedSuperTileDic.get(name)
+            ret = self.unused_super_tile_dic.get(name)
         if ret is None:
             raise KeyError(f"SuperTile {name} not found in fabric.")
 
@@ -698,7 +698,7 @@ class Fabric:
             A list of all unique BELs across all tiles and supertiles.
         """
         bels = list()
-        for tile in self.tileDic.values():
+        for tile in self.tile_dic.values():
             bels.extend(tile.bels)
         for super_tile in self.super_tile_dic.values():
             bels.extend(super_tile.bels)
@@ -817,8 +817,8 @@ class Fabric:
         """
         result: list[Tile | SuperTile] = []
 
-        # Add all regular tiles from tileDic
-        result.extend([i for i in self.tileDic.values() if not i.partOfSuperTile])
+        # Add all regular tiles from tile_dic
+        result.extend([i for i in self.tile_dic.values() if not i.partOfSuperTile])
 
         result.extend(self.super_tile_dic.values())
 

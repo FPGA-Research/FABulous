@@ -46,7 +46,7 @@ def make_bel(
         user_clk=user_clk,
         ports_vectors={},
         carry={},
-        localShared={},
+        local_shared={},
     )
 
 

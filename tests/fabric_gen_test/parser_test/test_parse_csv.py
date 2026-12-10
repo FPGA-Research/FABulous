@@ -15,10 +15,10 @@ from fabulous.fabric_definition.define import IO, ConfigBitMode, Direction, Side
 from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.parser.parse_csv import (
     parse_port_line,
+    parse_supertiles_csv,
     parse_tile_from_dir,
+    parse_tiles_csv,
     parseFabricCSV,
-    parseSupertilesCSV,
-    parseTilesCSV,
 )
 from fabulous.fabulous_settings import init_context
 from tests.conftest import make_empty_tile
@@ -201,7 +201,7 @@ def test_tile_bel_add_as_custom_prim(project: Path, fields: str, prefix: str) ->
         csv.read_text().replace("BEL,./MULADD.v,", f"BEL,./MULADD.v,{fields},", 1)
     )
 
-    (tile,), _ = parseTilesCSV(csv)
+    (tile,), _ = parse_tiles_csv(csv)
 
     assert [bel.prefix for bel in tile.bels if bel.module_name == "MULADD"] == [prefix]
     assert "module MULADD" in prims.read_text()
@@ -224,7 +224,7 @@ def test_supertile_bel_add_as_custom_prim(
     csv = project / "Tile" / "DSP" / "ST.csv"
     csv.write_text(f"SuperTILE,ST\nT\nBEL,./DSP_bot/MULADD.v,{fields}\nEndSuperTILE\n")
 
-    (supertile,) = parseSupertilesCSV(csv, {"T": make_empty_tile("T")})
+    (supertile,) = parse_supertiles_csv(csv, {"T": make_empty_tile("T")})
 
     assert supertile.bels[0].prefix == prefix
     assert "module MULADD" in prims.read_text()
@@ -294,7 +294,7 @@ def test_fully_unused_supertile_is_allowed(project: Path) -> None:
     init_context(project)
     fabric = parseFabricCSV(fabric_csv)
 
-    assert "DSP" in fabric.unusedSuperTileDic
+    assert "DSP" in fabric.unused_super_tile_dic
     assert "DSP" not in fabric.super_tile_dic
 
 
@@ -332,7 +332,7 @@ class TestConfigMemLocation:
         init_context(project)
         fabric = parseFabricCSV(str(project / "fabric.csv"))
 
-        source = fabric.tileDic["LUT4AB"].config_mem.source
+        source = fabric.tile_dic["LUT4AB"].config_mem.source
         assert source is not None
         assert source == (project / "Tile/LUT4AB" / expected).absolute()
 
@@ -356,7 +356,7 @@ def test_only_a_frame_based_fabric_maps_its_configuration_bits(
     init_context(project)
     fabric = parseFabricCSV(str(fabric_csv))
 
-    assert (fabric.tileDic["LUT4AB"].config_mem.config_bits > 0) is maps_bits
+    assert (fabric.tile_dic["LUT4AB"].config_mem.config_bits > 0) is maps_bits
 
 
 def test_a_supertile_declared_in_the_fabric_csv_maps_into_its_own_directory(
@@ -371,7 +371,7 @@ def test_a_supertile_declared_in_the_fabric_csv_maps_into_its_own_directory(
         + "\nSuperTILE,DSP_INLINE,\nDSP_top,\nDSP_bot,\nEndSuperTILE,\n"
     )
 
-    (super_tile,) = parseSupertilesCSV(fabric_csv, fabric.tileDic)
+    (super_tile,) = parse_supertiles_csv(fabric_csv, fabric.tile_dic)
 
     assert super_tile.config_mem.source.parent == project / "Tile" / "DSP"
 
@@ -416,7 +416,7 @@ def test_matrix_list_generation_is_explicit(
     )
 
     with pytest.raises(InvalidTileDefinition, match=match):
-        parseTilesCSV(csv, generate_matrix_list=generate)
+        parse_tiles_csv(csv, generate_matrix_list=generate)
 
 
 def test_fabric_tile_generate_entry_is_rejected(project: Path) -> None:

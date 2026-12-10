@@ -159,7 +159,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         # correct for both per-tile CSVs and the legacy inline fabric.csv, where
         # every tileDir is the fabric.csv itself rather than a per-tile directory.
         tile_root = fabric.fabric_dir.parent / "Tile"
-        for tile in fabric.tileDic.values():
+        for tile in fabric.tile_dic.values():
             if tile.partOfSuperTile:
                 continue
             writer.add_component_declaration_for_file(

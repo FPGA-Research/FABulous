@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Literal, cast, overload
 from loguru import logger
 
 from fabulous.fabric_cad.gen_bitstream_spec import generate_bitstream_spec
-from fabulous.fabric_cad.gen_design_top_wrapper import generateUserDesignTopWrapper
+from fabulous.fabric_cad.gen_design_top_wrapper import generate_user_design_top_wrapper
 from fabulous.fabric_cad.timing_model.FABulous_timing_model_interface import (
     FABulousTimingModelInterface,
 )
@@ -50,7 +50,7 @@ from fabulous.fabric_generator.gds_generator.gen_io_pin_config_yaml import (
 )
 from fabulous.fabric_generator.gds_generator.helper import start_flow
 from fabulous.fabric_generator.gds_generator.steps.tile_area_opt import OptMode
-from fabulous.fabric_generator.gen_fabric.fabric_automation import genIOBel
+from fabulous.fabric_generator.gen_fabric.fabric_automation import gen_io_bel
 from fabulous.fabric_generator.gen_fabric.gen_configmem import (
     generate_super_tile_config_mem,
 )
@@ -63,7 +63,7 @@ from fabulous.fabric_generator.gen_fabric.gen_tile import (
     generate_tile,
     generateSuperTile,
 )
-from fabulous.fabric_generator.gen_fabric.gen_top_wrapper import generateTopWrapper
+from fabulous.fabric_generator.gen_fabric.gen_top_wrapper import generate_top_wrapper
 from fabulous.fabulous_settings import get_context
 from fabulous.geometry_generator.geometry_gen import GeometryGenerator
 
@@ -109,8 +109,8 @@ class FABulous_API:
     geometries, models for nextpnr, as well as
     other fabric-related functions.
 
-    If 'fabricCSV' is provided, parses fabric data and initialises
-    'fabricGenerator' and 'geometryGenerator' with parsed data.
+    If 'fabric_csv' is provided, parses fabric data and initialises
+    'fabricGenerator' and 'geometry_generator' with parsed data.
 
     If using VHDL, changes the extension from '.v' to'.vhdl'.
 
@@ -120,42 +120,42 @@ class FABulous_API:
         Object responsible for generating code from code_generator.py
     plugin_manager : PluginManager
         The plugin manager resolving parsers and firing lifecycle hooks.
-    fabricCSV : str | Path | None
+    fabric_csv : str | Path | None
         Path to a fabric file to load, by default None. Its suffix selects the
         parser.
 
     Attributes
     ----------
-    geometryGenerator : GeometryGenerator
+    geometry_generator : GeometryGenerator
         Object responsible for generating geometry-related outputs.
     fabric : Fabric
         Represents the parsed fabric data.
     """
 
-    geometryGenerator: GeometryGenerator
+    geometry_generator: GeometryGenerator
     fabric: Fabric
 
     def __init__(
         self,
         writer: CodeGenerator,
         plugin_manager: "PluginManager",
-        fabricCSV: str | Path | None = None,
+        fabric_csv: str | Path | None = None,
     ) -> None:
         self.writer = writer
         self.plugin_manager = plugin_manager
-        if fabricCSV is not None:
-            self.loadFabric(Path(fabricCSV))
+        if fabric_csv is not None:
+            self.loadFabric(Path(fabric_csv))
 
-    def setWriterOutputFile(self, outputDir: Path) -> None:
+    def setWriterOutputFile(self, output_dir: Path) -> None:
         """Set the output file directory for the write object.
 
         Parameters
         ----------
-        outputDir : Path
+        output_dir : Path
             Directory path where output files will be saved.
         """
-        logger.info(f"Output file: {outputDir}")
-        self.writer.outFileName = outputDir
+        logger.info(f"Output file: {output_dir}")
+        self.writer.outFileName = output_dir
 
     def loadFabric(self, fabric_dir: Path) -> None:
         """Load fabric data from a file.
@@ -171,17 +171,17 @@ class FABulous_API:
         """
         parse = self.plugin_manager.make_parser(fabric_dir)
         self.fabric = parse(fabric_dir)
-        self.geometryGenerator = GeometryGenerator(self.fabric)
+        self.geometry_generator = GeometryGenerator(self.fabric)
         self.plugin_manager.notify_fabric_loaded(self)
 
     def add_list_to_matrix(
-        self, listFile: Path, matrix: Path, preserve_list_order: bool = False
+        self, list_file: Path, matrix: Path, preserve_list_order: bool = False
     ) -> None:
         """Convert a `.list` switch matrix file into a `.csv` file.
 
         Parameters
         ----------
-        listFile : Path
+        list_file : Path
             List data to be converted.
         matrix : Path
             Destination `.csv` file (created or overwritten).
@@ -191,11 +191,11 @@ class FABulous_API:
             Defaults to False.
         """
         SwitchMatrix.from_file(
-            listFile, listFile.stem, preserve_list_order=preserve_list_order
+            list_file, list_file.stem, preserve_list_order=preserve_list_order
         ).to_csv_file(matrix, matrix.stem)
 
     def add_matrix_to_list(
-        self, matrix: Path, listFile: Path, preserve_list_order: bool = False
+        self, matrix: Path, list_file: Path, preserve_list_order: bool = False
     ) -> None:
         """Convert a `.csv` switch matrix file into a `.list` file.
 
@@ -203,7 +203,7 @@ class FABulous_API:
         ----------
         matrix : Path
             CSV matrix data to be converted.
-        listFile : Path
+        list_file : Path
             Destination `.list` file (created or overwritten).
         preserve_list_order : bool
             Keep the cell-encoded mux-input order so the conversion is
@@ -212,7 +212,7 @@ class FABulous_API:
         """
         SwitchMatrix.from_file(
             matrix, matrix.stem, preserve_list_order=preserve_list_order
-        ).to_list_file(listFile)
+        ).to_list_file(list_file)
 
     def _require_tile(self, tile_name: str) -> Tile:
         """Look up `tile_name` and reject it if it names a supertile.
@@ -237,18 +237,18 @@ class FABulous_API:
             raise TypeError(f"{tile_name!r} is a supertile, not a tile.")
         return found
 
-    def genSwitchMatrix(self, tileName: str) -> None:
+    def genSwitchMatrix(self, tile_name: str) -> None:
         """Generate switch matrix RTL for the specified tile.
 
         Using 'genTileSwitchMatrix' defined in 'fabric_gen.py'.
 
         Parameters
         ----------
-        tileName : str
+        tile_name : str
             Name of the tile for which the switch matrix will be generated.
 
         """
-        tile = self._require_tile(tileName)
+        tile = self._require_tile(tile_name)
         switch_matrix_debug_signal = get_context().switch_matrix_debug_signal
         logger.info(
             f"Generate switch matrix debug signals: {switch_matrix_debug_signal}"
@@ -257,13 +257,13 @@ class FABulous_API:
             self.writer,
             tile,
             switch_matrix_debug_signal,
-            multiplexer_style=self.fabric.multiplexerStyle,
+            multiplexer_style=self.fabric.multiplexer_style,
             default_pip_delay=self.fabric.generate_delay_in_switch_matrix,
         )
 
     def genTile(
         self,
-        tileName: str,
+        tile_name: str,
         frame_bit_per_row: int | None = None,
         max_frame_per_col: int | None = None,
         disable_user_clk: bool | None = None,
@@ -275,7 +275,7 @@ class FABulous_API:
 
         Parameters
         ----------
-        tileName : str
+        tile_name : str
             Name of the tile generated.
         frame_bit_per_row : int | None
             Override for the fabric's ``frameBitsPerRow``. If ``None``, the value
@@ -291,7 +291,7 @@ class FABulous_API:
             from ``self.fabric`` is used.
 
         """
-        tile = self._require_tile(tileName)
+        tile = self._require_tile(tile_name)
         generate_tile(
             self.writer,
             tile,
@@ -311,7 +311,7 @@ class FABulous_API:
 
     def gen_super_tile(
         self,
-        tileName: str,
+        tile_name: str,
         frame_bit_per_row: int | None = None,
         max_frame_per_col: int | None = None,
         disable_user_clk: bool | None = None,
@@ -323,7 +323,7 @@ class FABulous_API:
 
         Parameters
         ----------
-        tileName : str
+        tile_name : str
             Name of the super tile generated.
         frame_bit_per_row : int | None
             Override for the fabric's ``frameBitsPerRow``. If ``None``, the value
@@ -338,7 +338,7 @@ class FABulous_API:
             Override for the fabric's ``config_bit_mode``. If ``None``, the value
             from ``self.fabric`` is used.
         """
-        tile = self.fabric.getSuperTileByName(tileName)
+        tile = self.fabric.get_super_tile_by_name(tile_name)
         generateSuperTile(
             self.writer,
             tile,
@@ -357,7 +357,7 @@ class FABulous_API:
             user_clk_side=self.fabric.userCLKSide,
         )
 
-    def gen_super_tile_switch_matrix(self, tileName: str) -> None:
+    def gen_super_tile_switch_matrix(self, tile_name: str) -> None:
         """Generate the switch matrix RTL for a supertile.
 
         Only has an effect when the supertile directory contains a
@@ -366,18 +366,18 @@ class FABulous_API:
 
         Parameters
         ----------
-        tileName : str
+        tile_name : str
             Name of the super tile.
         """
-        tile = self.fabric.getSuperTileByName(tileName)
+        tile = self.fabric.get_super_tile_by_name(tile_name)
         gen_super_tile_switch_matrix(
             self.writer,
             tile,
-            multiplexer_style=self.fabric.multiplexerStyle,
+            multiplexer_style=self.fabric.multiplexer_style,
             default_pip_delay=self.fabric.generate_delay_in_switch_matrix,
         )
 
-    def gen_super_tile_config_mem(self, tileName: str) -> None:
+    def gen_super_tile_config_mem(self, tile_name: str) -> None:
         """Generate the ConfigMem RTL for a supertile.
 
         Uses the free slots in the master tile's frame space to place the
@@ -386,7 +386,7 @@ class FABulous_API:
 
         Parameters
         ----------
-        tileName : str
+        tile_name : str
             Name of the super tile.
 
         Raises
@@ -395,9 +395,9 @@ class FABulous_API:
             If its master is not a tile, or if the master's mapping is not
             generated yet.
         """
-        tile = self.fabric.getSuperTileByName(tileName)
+        tile = self.fabric.get_super_tile_by_name(tile_name)
         if tile.total_config_bits <= 0:
-            logger.info(f"{tileName} has no configuration bits of its own")
+            logger.info(f"{tile_name} has no configuration bits of its own")
             return
         mx, my = tile.get_master_tile_coords()
         master_tile = tile.tile_at(mx, my)
@@ -405,14 +405,14 @@ class FABulous_API:
         master_type = self.fabric.getTileByName(master_tile.name)
         if not isinstance(master_type, Tile):
             raise ValueError(  # noqa: TRY004 - a fabric definition error, not a caller type error
-                f"{master_tile.name}, the master tile of {tileName}, is a "
+                f"{master_tile.name}, the master tile of {tile_name}, is a "
                 "supertile; a supertile cannot be the master of another."
             )
         master = master_type.config_mem
         if master.config_bits != master_type.globalConfigBits:
             # An ungenerated master reads as all free crosspoints.
             raise ValueError(
-                f"{master_tile.name}, the master tile of {tileName}, maps "
+                f"{master_tile.name}, the master tile of {tile_name}, maps "
                 f"{master.config_bits} of its {master_type.globalConfigBits} "
                 "configuration bits. Generate its mapping before the "
                 "supertile takes the crosspoints it leaves free."
@@ -431,23 +431,23 @@ class FABulous_API:
         """
         generateFabric(self.writer, self.fabric)
 
-    def genGeometry(self, geomPadding: int = 8) -> None:
+    def genGeometry(self, geom_padding: int = 8) -> None:
         """Generate geometry based on the fabric data and save it to CSV.
 
         Parameters
         ----------
-        geomPadding : int
+        geom_padding : int
             Padding value for geometry generation, by default 8.
         """
-        self.geometryGenerator.generateGeometry(geomPadding)
-        self.geometryGenerator.saveToCSV(self.writer.outFileName)
+        self.geometry_generator.generateGeometry(geom_padding)
+        self.geometry_generator.saveToCSV(self.writer.outFileName)
 
     def genTopWrapper(self) -> None:
         """Generate the top wrapper for the fabric.
 
-        Using 'generateTopWrapper' defined in 'fabric_gen.py'.
+        Using 'generate_top_wrapper' defined in 'fabric_gen.py'.
         """
-        generateTopWrapper(self.writer, self.fabric)
+        generate_top_wrapper(self.writer, self.fabric)
 
     def genBitStreamSpec(self) -> dict:
         """Generate the bitstream specification object.
@@ -500,23 +500,23 @@ class FABulous_API:
         return self.fabric.get_all_unique_bels()
 
     @overload
-    def getTile(
-        self, tileName: str, raises_on_miss: Literal[True]
+    def get_tile(
+        self, tile_name: str, raises_on_miss: Literal[True]
     ) -> Tile | SuperTile: ...
 
     @overload
-    def getTile(
-        self, tileName: str, raises_on_miss: Literal[False] = False
+    def get_tile(
+        self, tile_name: str, raises_on_miss: Literal[False] = False
     ) -> Tile | SuperTile | None: ...
 
-    def getTile(
-        self, tileName: str, raises_on_miss: bool = False
+    def get_tile(
+        self, tile_name: str, raises_on_miss: bool = False
     ) -> Tile | SuperTile | None:
         """Return 'Tile' or 'SuperTile' object based on 'tile_name'.
 
         Parameters
         ----------
-        tileName : str
+        tile_name : str
             Name of the Tile.
         raises_on_miss : bool
             Whether to raise an error if the tile is not found, by default 'False'.
@@ -533,7 +533,7 @@ class FABulous_API:
             is 'True'.
         """
         try:
-            return self.fabric.getTileByName(tileName)
+            return self.fabric.getTileByName(tile_name)
         except KeyError as e:
             if raises_on_miss:
                 raise KeyError from e
@@ -547,26 +547,26 @@ class FABulous_API:
         Iterable[Tile]
             Collection of all Tile objects in the fabric.
         """
-        return self.fabric.tileDic.values()
+        return self.fabric.tile_dic.values()
 
     @overload
-    def getSuperTile(
-        self, tileName: str, raises_on_miss: Literal[True]
+    def get_super_tile(
+        self, tile_name: str, raises_on_miss: Literal[True]
     ) -> SuperTile: ...
 
     @overload
-    def getSuperTile(
-        self, tileName: str, raises_on_miss: Literal[False] = False
+    def get_super_tile(
+        self, tile_name: str, raises_on_miss: Literal[False] = False
     ) -> SuperTile | None: ...
 
-    def getSuperTile(
-        self, tileName: str, raises_on_miss: bool = False
+    def get_super_tile(
+        self, tile_name: str, raises_on_miss: bool = False
     ) -> SuperTile | None:
         """Return 'SuperTile' object based on 'tile_name'.
 
         Parameters
         ----------
-        tileName : str
+        tile_name : str
             Name of the SuperTile.
         raises_on_miss : bool
             Whether to raise an error if the supertile is not found, by default 'False'.
@@ -583,13 +583,13 @@ class FABulous_API:
             is 'True'.
         """
         try:
-            return self.fabric.getSuperTileByName(tileName)
+            return self.fabric.get_super_tile_by_name(tile_name)
         except KeyError as e:
             if raises_on_miss:
                 raise KeyError from e
             return None
 
-    def getSuperTiles(self) -> Iterable[SuperTile]:
+    def get_super_tiles(self) -> Iterable[SuperTile]:
         """Return all SuperTiles within a fabric.
 
         Returns
@@ -599,23 +599,25 @@ class FABulous_API:
         """
         return self.fabric.super_tile_dic.values()
 
-    def generateUserDesignTopWrapper(self, userDesign: Path, topWrapper: Path) -> None:
+    def generate_user_design_top_wrapper(
+        self, user_design: Path, top_wrapper: Path
+    ) -> None:
         """Generate the top wrapper for the user design.
 
         Parameters
         ----------
-        userDesign : Path
+        user_design : Path
             Path to the user design file.
-        topWrapper : Path
+        top_wrapper : Path
             Path to the output top wrapper file.
         """
-        generateUserDesignTopWrapper(self.fabric, userDesign, topWrapper)
+        generate_user_design_top_wrapper(self.fabric, user_design, top_wrapper)
 
-    def genIOBelForTile(self, tile_name: str) -> list[Bel]:
+    def gen_io_bel_for_tile(self, tile_name: str) -> list[Bel]:
         """Generate the IO BELs for the generative IOs of a tile.
 
         Config Access Generative IOs will be a separate Bel.
-        Updates the tileDic with the generated IO BELs.
+        Updates the tile_dic with the generated IO BELs.
 
         Parameters
         ----------
@@ -644,19 +646,19 @@ class FABulous_API:
 
         if gios:
             bel_path = tile.tileDir.parent / f"{tile.name}_GenIO.{suffix}"
-            bels.append(genIOBel(gios, bel_path, True))
+            bels.append(gen_io_bel(gios, bel_path, True))
         if gio_config_access:
             bel_path = tile.tileDir.parent / f"{tile.name}_ConfigAccess_GenIO.{suffix}"
-            bels.append(genIOBel(gio_config_access, bel_path, True))
+            bels.append(gen_io_bel(gio_config_access, bel_path, True))
 
-        # update fabric tileDic with generated IO BELs
-        if self.fabric.tileDic.get(tile_name):
-            self.fabric.tileDic[tile_name].bels += bels
-        elif not self.fabric.unusedTileDic[tile_name].bels:
+        # update fabric tile_dic with generated IO BELs
+        if self.fabric.tile_dic.get(tile_name):
+            self.fabric.tile_dic[tile_name].bels += bels
+        elif not self.fabric.unused_tile_dic[tile_name].bels:
             logger.warning(
                 f"Tile {tile_name} is not used in fabric, but defined in fabric.csv."
             )
-            self.fabric.unusedTileDic[tile_name].bels += bels
+            self.fabric.unused_tile_dic[tile_name].bels += bels
         else:
             logger.error(
                 f"Tile {tile_name} is not defined in fabric, please add to fabric.csv."
@@ -671,12 +673,12 @@ class FABulous_API:
 
         return bels
 
-    def genFabricIOBels(self) -> None:
+    def gen_fabric_io_bels(self) -> None:
         """Generate the IO BELs for the generative IOs of the fabric."""
-        for tile in self.fabric.tileDic.values():
+        for tile in self.fabric.tile_dic.values():
             if tile.gen_ios:
                 logger.info(f"Generating IO BELs for tile {tile.name}")
-                self.genIOBelForTile(tile.name)
+                self.gen_io_bel_for_tile(tile.name)
 
     def gen_io_pin_order_config(
         self,

@@ -72,7 +72,7 @@ class HelperCommandSet(ReplCommandSet):
         if not repl.fabric_loaded:
             raise CommandError("Need to load fabric first")
 
-        tile_obj = repl.fabulousAPI.getTile(tile)
+        tile_obj = repl.fabulousAPI.get_tile(tile)
         if tile_obj is None:
             raise CommandError(f"Tile {tile} not found in fabric")
         logger.info(f"\n{pprint.pformat(tile_obj, width=200)}")

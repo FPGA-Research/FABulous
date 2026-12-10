@@ -338,7 +338,7 @@ class MacroFlowCommandSet(ReplCommandSet):
             raise FileNotFoundError(f"Tile directory {tile_dir} does not exist")
 
         if not io_pin_config:
-            tile_obj = repl.fabulousAPI.getTile(tile, raises_on_miss=True)
+            tile_obj = repl.fabulousAPI.get_tile(tile, raises_on_miss=True)
             repl.fabulousAPI.gen_io_pin_order_config(tile_obj, pin_order_file)
         else:
             pin_order_file = io_pin_config.resolve()

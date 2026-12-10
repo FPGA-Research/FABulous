@@ -514,7 +514,7 @@ class TestBelExternalPorts:
             user_clk=False,
             ports_vectors={},
             carry={},
-            localShared={},
+            local_shared={},
         )
         tile = Tile(
             name="BelTile",

@@ -426,7 +426,7 @@ class TestGenBitstreamSpecSupertileMux:
         fabric = make_fabric(
             tile=[[top], [bot]],
             super_tile_dic={"DSP": supertile},
-            tileDic={t.name: t for t in (top, bot)},
+            tile_dic={t.name: t for t in (top, bot)},
         )
         # Built directly, so read the memory the parser would have.
         supertile.config_mem = ConfigMem.from_csv(

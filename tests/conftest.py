@@ -264,7 +264,7 @@ def make_muladd_bel(internal: list[tuple[str, IO]], *, prefix: str = "SUPER_") -
         user_clk=False,
         ports_vectors={},
         carry={},
-        localShared={},
+        local_shared={},
     )
 
 
@@ -350,7 +350,7 @@ def make_fabric_from_grid(grid: list[list[Tile | None]]) -> Fabric:
     """Build a real Fabric from a row-major grid of Tile/None positions.
 
     `numberOfRows`/`numberOfColumns` are derived from the grid shape and
-    `tileDic`` gets one entry per distinct tile name, so the fabric behaves
+    `tile_dic`` gets one entry per distinct tile name, so the fabric behaves
     like a CSV-parsed one without going through the parser.
 
     Parameters
@@ -373,7 +373,7 @@ def make_fabric_from_grid(grid: list[list[Tile | None]]) -> Fabric:
         tile=grid,
         numberOfRows=len(grid),
         numberOfColumns=len(grid[0]) if grid else 0,
-        tileDic=tile_dic,
+        tile_dic=tile_dic,
     )
 
 

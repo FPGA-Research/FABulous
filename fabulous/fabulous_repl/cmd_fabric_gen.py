@@ -25,7 +25,7 @@ from fabulous.fabric_generator.gen_fabric.fabric_automation import (
 from fabulous.fabric_generator.gen_fabric.gen_configmem import (
     generate_tile_config_mem,
 )
-from fabulous.fabric_generator.parser.parse_csv import parseTilesCSV
+from fabulous.fabric_generator.parser.parse_csv import parse_tiles_csv
 from fabulous.fabulous_repl.command_set_base import (
     CMD_FABRIC_FLOW,
     CMD_TOOLS,
@@ -437,7 +437,7 @@ class FabricGenCommandSet(ReplCommandSet):
         """
         repl = self._cmd
         for tile in tiles:
-            repl.fabulousAPI.genIOBelForTile(tile)
+            repl.fabulousAPI.gen_io_bel_for_tile(tile)
 
     def do_gen_io_fabric(self, _args: str) -> None:
         """Generate I/O BELs for the entire fabric.
@@ -452,7 +452,7 @@ class FabricGenCommandSet(ReplCommandSet):
             Command arguments (unused for this command).
         """
         repl = self._cmd
-        repl.fabulousAPI.genFabricIOBels()
+        repl.fabulousAPI.gen_fabric_io_bels()
 
     @with_annotated
     def do_gen_io_pin_config(
@@ -475,7 +475,7 @@ class FabricGenCommandSet(ReplCommandSet):
         repl = self._cmd
         logger.info(f"Generating IO pin config for {tile}")
 
-        tile_obj = repl.fabulousAPI.getTile(tile, raises_on_miss=True)
+        tile_obj = repl.fabulousAPI.get_tile(tile, raises_on_miss=True)
 
         output_path = output
         if output_path is None:
@@ -611,4 +611,4 @@ class FabricGenCommandSet(ReplCommandSet):
         existing = [str(p) for p in paths if p.exists()]
         if not confirm_overwrite(self._cmd, existing, overwrite):
             return
-        parseTilesCSV(tile_csv, generate_matrix_list=True)
+        parse_tiles_csv(tile_csv, generate_matrix_list=True)

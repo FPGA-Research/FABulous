@@ -283,8 +283,8 @@ def _read_config_mem(
     )
 
 
-def parseTilesCSV(
-    fileName: Path,
+def parse_tiles_csv(
+    file_name: Path,
     preserve_list_order: bool = False,
     *,
     generate_matrix_list: bool = False,
@@ -293,7 +293,7 @@ def parseTilesCSV(
 
     Parameters
     ----------
-    fileName : Path
+    file_name : Path
         The path to the CSV file.
     preserve_list_order : bool
         Passed to each tile's switch matrix so a `.list` keeps its file order
@@ -321,43 +321,43 @@ def parseTilesCSV(
     InvalidPortType
         If port type is invalid.
     """
-    logger.info(f"Reading tile configuration: {fileName}")
+    logger.info(f"Reading tile configuration: {file_name}")
 
-    if fileName.suffix != ".csv":
+    if file_name.suffix != ".csv":
         raise InvalidFileType("File must be a CSV file.")
 
-    if not fileName.exists():
-        raise FileExistsError(f"File {fileName} does not exist.")
+    if not file_name.exists():
+        raise FileExistsError(f"File {file_name} does not exist.")
 
-    filePathParent = fileName.parent
+    file_path_parent = file_name.parent
 
-    with fileName.open() as f:
+    with file_name.open() as f:
         file = f.read()
         file = re.sub(r"#.*", "", file)
 
-    tilesData = re.findall(r"TILE(.*?)EndTILE", file, re.MULTILINE | re.DOTALL)
+    tiles_data = re.findall(r"TILE(.*?)EndTILE", file, re.MULTILINE | re.DOTALL)
 
     new_tiles = []
     common_wire_pairs = []
     proj_dir = get_context().proj_dir
 
     # Parse each tile config
-    for t in tilesData:
+    for t in tiles_data:
         t = t.split("\n")
-        tileName = t[0].split(",")[1].strip()
-        if filePathParent.name != tileName:
+        tile_name = t[0].split(",")[1].strip()
+        if file_path_parent.name != tile_name:
             logger.warning(
-                f"Tile name '{tileName}' does not match folder name "
-                f"'{filePathParent.name}' in {fileName}."
+                f"Tile name '{tile_name}' does not match folder name "
+                f"'{file_path_parent.name}' in {file_name}."
             )
         ports: list[TilePort] = []
         bels: list[Bel] = []
-        matrixDir: Path | None = None
+        matrix_dir: Path | None = None
         config_mem_csv: Path | None = None
         gen_ios: list[Gen_IO] = []
-        withUserCLK = False
-        tileCarry: dict[str, dict[IO, str]] = {}
-        localSharedPorts: dict[str, list[TilePort]] = {}
+        with_user_clk = False
+        tile_carry: dict[str, dict[IO, str]] = {}
+        local_shared_ports: dict[str, list[TilePort]] = {}
 
         for item in t:
             temp: list[str] = item.split(",")
@@ -368,8 +368,8 @@ def parseTilesCSV(
                 port, common_wire_pair = parse_port_line(item)
                 if "CARRY" in temp[6]:
                     # For prefix after carry
-                    carryPrefix = re.search(r'CARRY="([^"]+)"', temp[6])
-                    if not carryPrefix:
+                    carry_prefix = re.search(r'CARRY="([^"]+)"', temp[6])
+                    if not carry_prefix:
                         if "=" in temp[6] and '"' not in temp[6]:
                             # Crude check if its defined as string string notation
                             logger.error(
@@ -381,37 +381,37 @@ def parseTilesCSV(
                             "CARRY port without prefix,"
                             "using default prefix FABulous_default"
                         )
-                        carryPrefix = "FABulous_default"
+                        carry_prefix = "FABulous_default"
                     else:
-                        carryPrefix = carryPrefix.group(1)
+                        carry_prefix = carry_prefix.group(1)
 
-                    if carryPrefix not in tileCarry:
-                        tileCarry[carryPrefix] = {}
-                        tileCarry[carryPrefix][IO.OUTPUT] = f"{temp[1]}0"
-                        tileCarry[carryPrefix][IO.INPUT] = f"{temp[4]}0"
+                    if carry_prefix not in tile_carry:
+                        tile_carry[carry_prefix] = {}
+                        tile_carry[carry_prefix][IO.OUTPUT] = f"{temp[1]}0"
+                        tile_carry[carry_prefix][IO.INPUT] = f"{temp[4]}0"
                     else:
                         raise InvalidPortType(
                             "There is already a carrychain "
-                            f"with the prefix {carryPrefix}"
+                            f"with the prefix {carry_prefix}"
                         )
                 if "SHARED_" in temp[6]:
                     if "JUMP" not in temp[0]:
                         raise InvalidTileDefinition(
                             "LOCAL SHARED_ Ports can only be used with JUMP ports."
                         )
-                    localShared = temp[6].split("_")[1]
-                    if localShared == "":
+                    local_shared = temp[6].split("_")[1]
+                    if local_shared == "":
                         raise InvalidTileDefinition("SHARED_ cannot be empty.")
-                    if localShared not in ["RESET", "ENABLE"]:
+                    if local_shared not in ["RESET", "ENABLE"]:
                         raise InvalidTileDefinition(
-                            f"LOCAL SHARED_ port {localShared} is not supported. "
+                            f"LOCAL SHARED_ port {local_shared} is not supported. "
                             "Only SHARED_RESET and SHARED_ENABLE are supported."
                         )
-                    if localShared not in localSharedPorts:
-                        localSharedPorts[localShared] = port
+                    if local_shared not in local_shared_ports:
+                        local_shared_ports[local_shared] = port
                     else:
                         raise InvalidTileDefinition(
-                            f"LOCAL SHARED_ port {localShared} already exists."
+                            f"LOCAL SHARED_ port {local_shared} already exists."
                         )
 
                 ports.extend(port)
@@ -419,7 +419,7 @@ def parseTilesCSV(
                     common_wire_pairs.append(common_wire_pair)
 
             elif temp[0] == "BEL":
-                belFilePath = filePathParent.joinpath(temp[1])
+                bel_file_path = file_path_parent.joinpath(temp[1])
                 bel_prefix = temp[2] if len(temp) > 2 else ""
                 if bel_prefix == "ADD_AS_CUSTOM_PRIM":
                     bel_prefix = ""
@@ -428,17 +428,17 @@ def parseTilesCSV(
                     or temp[1].endswith(".v")
                     or temp[1].endswith(".sv")
                 ):
-                    bels.append(parse_bel_file(belFilePath, bel_prefix))
+                    bels.append(parse_bel_file(bel_file_path, bel_prefix))
                 else:
                     raise InvalidFileType(
-                        f"File {belFilePath} is not a .vhdl, .v, or .sv file. "
+                        f"File {bel_file_path} is not a .vhdl, .v, or .sv file. "
                         "Please check the BEL file."
                     )
 
                 if "ADD_AS_CUSTOM_PRIM" in temp[2:]:
-                    primsFile = proj_dir.joinpath("user_design/custom_prims.v")
-                    logger.info(f"Adding bels to custom prims file: {primsFile}")
-                    addBelsToPrim(primsFile, [bels[-1]])
+                    prims_file = proj_dir.joinpath("user_design/custom_prims.v")
+                    logger.info(f"Adding bels to custom prims file: {prims_file}")
+                    addBelsToPrim(prims_file, [bels[-1]])
 
             elif temp[0] == "GEN_IO":
                 config_bit = 0
@@ -509,33 +509,33 @@ def parseTilesCSV(
                 else:
                     raise InvalidTileDefinition(
                         f"GEN_IO with prefix {temp[3]} already exists in tile "
-                        f"{tileName}."
+                        f"{tile_name}."
                     )
             elif temp[0] == "MATRIX":
                 if "GENERATE" in temp:
                     raise InvalidTileDefinition(
-                        f"MATRIX,GENERATE in tile {tileName} is no longer supported. "
+                        f"MATRIX,GENERATE in tile {tile_name} is no longer supported. "
                         "Point MATRIX at a switch matrix file, e.g. "
-                        f"MATRIX,./{tileName}_switch_matrix.list, and generate it "
+                        f"MATRIX,./{tile_name}_switch_matrix.list, and generate it "
                         "with generate_switch_matrix_list."
                     )
-                matrixDir = fileName.parent.joinpath(temp[1]).absolute()
+                matrix_dir = file_name.parent.joinpath(temp[1]).absolute()
 
             elif temp[0] == "CONFIGMEM":
-                config_mem_csv = fileName.parent.joinpath(temp[1]).absolute()
+                config_mem_csv = file_name.parent.joinpath(temp[1]).absolute()
 
             elif temp[0] == "INCLUDE":
-                p = fileName.parent.joinpath(temp[1])
+                p = file_name.parent.joinpath(temp[1])
                 if not p.exists():
                     raise InvalidTileDefinition(
-                        f"Cannot find {str(p)} in tile {tileName}"
+                        f"Cannot find {str(p)} in tile {tile_name}"
                     )
                 with p.open() as f:
-                    iFile = f.read()
-                    iFile = re.sub(r"#.*", "", iFile)
-                for line in iFile.split("\n"):
-                    lineItem = line.split(",")
-                    if not lineItem[0]:
+                    i_file = f.read()
+                    i_file = re.sub(r"#.*", "", i_file)
+                for line in i_file.split("\n"):
+                    line_item = line.split(",")
+                    if not line_item[0]:
                         continue
 
                     port, common_wire_pair = parse_port_line(line)
@@ -545,62 +545,62 @@ def parseTilesCSV(
 
             else:
                 raise InvalidTileDefinition(
-                    f"Unknown tile description {temp[0]} in tile {tileName}. "
+                    f"Unknown tile description {temp[0]} in tile {tile_name}. "
                     f"Valid descriptions are {', '.join(d.value for d in Direction)}, "
                     "BEL, GEN_IO, MATRIX, CONFIGMEM, and INCLUDE."
                 )
 
-        withUserCLK = any(bel.withUserCLK for bel in bels)
+        with_user_clk = any(bel.with_user_clk for bel in bels)
 
-        if matrixDir is None:
+        if matrix_dir is None:
             raise InvalidTileDefinition(
-                f"Tile {tileName!r} has no MATRIX line; a switch matrix "
+                f"Tile {tile_name!r} has no MATRIX line; a switch matrix "
                 "(.csv/.list) or hand-written HDL file is required."
             )
 
         if generate_matrix_list:
-            if matrixDir.suffix != ".list":
+            if matrix_dir.suffix != ".list":
                 raise InvalidTileDefinition(
-                    f"Tile {tileName} has the switch matrix {matrixDir}; only a "
+                    f"Tile {tile_name} has the switch matrix {matrix_dir}; only a "
                     ".list file can be generated."
                 )
             # The generated list only routes BEL ports, so SJUMP wiring would
             # be lost; a generated supertile's subtiles come from its split.
             if any(p.wire_direction is Direction.SJUMP for p in ports):
                 raise InvalidTileDefinition(
-                    f"Tile {tileName} has SJUMP ports, which a generated switch "
+                    f"Tile {tile_name} has SJUMP ports, which a generated switch "
                     "matrix list cannot route. Edit its list by hand, or for a "
                     "generated supertile, regenerate it with "
                     "generate_custom_tile_config."
                 )
-            logger.info(f"Generating switch matrix list {matrixDir}")
+            logger.info(f"Generating switch matrix list {matrix_dir}")
             generate_switch_matrix_list(
-                tileName, bels, matrixDir, tileCarry, localSharedPorts
+                tile_name, bels, matrix_dir, tile_carry, local_shared_ports
             )
 
         switch_matrix = SwitchMatrix.from_file(
-            matrixDir,
-            tileName,
+            matrix_dir,
+            tile_name,
             ports=ports,
             bels=bels,
             preserve_list_order=preserve_list_order,
         )
         if config_mem_csv is None:
             config_mem_csv = (
-                tile_directory(tileName, fileName, switch_matrix.matrix_file)
-                / f"{tileName}_ConfigMem.csv"
+                tile_directory(tile_name, file_name, switch_matrix.matrix_file)
+                / f"{tile_name}_ConfigMem.csv"
             )
 
         new_tiles.append(
             Tile(
-                name=tileName,
+                name=tile_name,
                 ports=ports,
                 bels=bels,
-                tileDir=fileName,
+                tileDir=file_name,
                 switch_matrix=switch_matrix,
                 config_mem=empty_config_mem(config_mem_csv),
                 gen_ios=gen_ios,
-                userCLK=withUserCLK,
+                userCLK=with_user_clk,
             )
         )
 
@@ -652,14 +652,14 @@ def validate_super_tile_matrix(
         )
 
 
-def parseSupertilesCSV(fileName: Path, tileDic: dict[str, Tile]) -> list[SuperTile]:
+def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[SuperTile]:
     """Parse a CSV supertile configuration file and returns all SuperTile objects.
 
     Parameters
     ----------
-    fileName : Path
+    file_name : Path
         The path to the CSV file.
-    tileDic : dict[str, Tile]
+    tile_dic : dict[str, Tile]
         Dict of tiles.
 
     Raises
@@ -676,34 +676,34 @@ def parseSupertilesCSV(fileName: Path, tileDic: dict[str, Tile]) -> list[SuperTi
     list[SuperTile]
         List of SuperTile objects.
     """
-    logger.info(f"Reading supertile configuration: {fileName}")
+    logger.info(f"Reading supertile configuration: {file_name}")
 
-    if not fileName.suffix == ".csv":
+    if not file_name.suffix == ".csv":
         raise InvalidFileType("File must be a csv file.")
 
-    if not fileName.exists():
-        raise FileNotFoundError(f"File {fileName} does not exist.")
+    if not file_name.exists():
+        raise FileNotFoundError(f"File {file_name} does not exist.")
 
-    filePath = fileName.parent
+    file_path = file_name.parent
 
-    with fileName.open() as f:
+    with file_name.open() as f:
         file = f.read()
         file = re.sub(r"#.*", "", file)
 
-    superTilesData = re.findall(
+    super_tiles_data = re.findall(
         r"SuperTILE(.*?)EndSuperTILE", file, re.MULTILINE | re.DOTALL
     )
 
     new_supertiles = []
 
     # Parse each supertile config
-    for t in superTilesData:
+    for t in super_tiles_data:
         description = t.split("\n")
         name = description[0].split(",")[1]
         tileMap = []
         tiles = []
         bels = []
-        withUserCLK = False
+        with_user_clk = False
         master_set = False
         master_coords: tuple[int, int] | None = None
         matrix_line_path: Path | None = None
@@ -714,11 +714,11 @@ def parseSupertilesCSV(fileName: Path, tileDic: dict[str, Tile]) -> list[SuperTi
 
             if line[0] == "BEL":
                 bel_fields = [field.strip() for field in i.split(",")]
-                belFilePath = filePath.joinpath(bel_fields[1])
+                bel_file_path = file_path.joinpath(bel_fields[1])
                 bel_prefix = bel_fields[2] if len(bel_fields) > 2 else ""
                 if bel_prefix == "ADD_AS_CUSTOM_PRIM":
                     bel_prefix = ""
-                bels.append(parse_bel_file(belFilePath, bel_prefix))
+                bels.append(parse_bel_file(bel_file_path, bel_prefix))
                 if "ADD_AS_CUSTOM_PRIM" in bel_fields[2:]:
                     prims_file = get_context().proj_dir / "user_design/custom_prims.v"
                     logger.info(f"Adding bels to custom prims file: {prims_file}")
@@ -730,7 +730,7 @@ def parseSupertilesCSV(fileName: Path, tileDic: dict[str, Tile]) -> list[SuperTi
                         f"The MATRIX line in supertile {name} has no path. "
                         "Give the switch matrix path after MATRIX."
                     )
-                matrix_line_path = filePath / line[1]
+                matrix_line_path = file_path / line[1]
                 continue
 
             row_master = False
@@ -742,9 +742,9 @@ def parseSupertilesCSV(fileName: Path, tileDic: dict[str, Tile]) -> list[SuperTi
                         )
                     row_master = True
                     continue
-                if j in tileDic:
-                    tileDic[j].partOfSuperTile = True
-                    t = deepcopy(tileDic[j])
+                if j in tile_dic:
+                    tile_dic[j].partOfSuperTile = True
+                    t = deepcopy(tile_dic[j])
                     row.append(t)
                     if t not in tiles:
                         tiles.append(t)
@@ -771,16 +771,16 @@ def parseSupertilesCSV(fileName: Path, tileDic: dict[str, Tile]) -> list[SuperTi
                 master_set = True
             tileMap.append(row)
 
-        withUserCLK = any(bel.withUserCLK for bel in bels)
+        with_user_clk = any(bel.with_user_clk for bel in bels)
         # tileDir is the supertile CSV file path, matching Tile.tileDir.
-        super_tile_csv = fileName.absolute()
+        super_tile_csv = file_name.absolute()
         super_tile = SuperTile(
             name,
             super_tile_csv,
             tiles,
             tileMap,
             bels,
-            withUserCLK,
+            with_user_clk,
             config_mem=empty_config_mem(
                 super_tile_directory(name, super_tile_csv, tiles)
                 / f"{name}_ConfigMem.csv"
@@ -859,7 +859,7 @@ def parse_tile_from_dir(
         raise FileNotFoundError(f"Tile CSV {tile_csv} does not exist")
 
     if not is_supertile:
-        tiles, _ = parseTilesCSV(tile_csv)
+        tiles, _ = parse_tiles_csv(tile_csv)
         for tile in tiles:
             if tile.name == tile_name:
                 tile.config_mem = _read_config_mem(
@@ -873,7 +873,7 @@ def parse_tile_from_dir(
 
     # Collect the subtile names the supertile references. The block is scanned
     # with the same regex, comment stripping, and token filtering
-    # `parseSupertilesCSV` uses, so the two agree on which cells are subtile
+    # `parse_supertiles_csv` uses, so the two agree on which cells are subtile
     # names: the `BEL`/`MATRIX` control lines and the `MASTER`/`Null` placement
     # tokens are skipped, leaving only the subtile names.
     text = re.sub(r"#.*", "", tile_csv.read_text(encoding="utf-8"))
@@ -897,7 +897,7 @@ def parse_tile_from_dir(
     tile_dic: dict[str, Tile] = {}
     for subtile_name in subtile_names:
         subtile_csv = tile_dir / subtile_name / f"{subtile_name}.csv"
-        tiles, _ = parseTilesCSV(subtile_csv)
+        tiles, _ = parse_tiles_csv(subtile_csv)
         for tile in tiles:
             tile.config_mem = _read_config_mem(
                 tile.config_mem,
@@ -907,7 +907,7 @@ def parse_tile_from_dir(
             )
         tile_dic.update({tile.name: tile for tile in tiles})
 
-    supertiles = parseSupertilesCSV(tile_csv, tile_dic)
+    supertiles = parse_supertiles_csv(tile_csv, tile_dic)
     for supertile in supertiles:
         if supertile.name == tile_name:
             supertile.config_mem = _read_config_mem(
@@ -946,12 +946,12 @@ def _add_unique_supertiles(
         super_tile_dic[new_supertile.name] = new_supertile
 
 
-def parseFabricCSV(fileName: str | Path) -> Fabric:
+def parseFabricCSV(file_name: str | Path) -> Fabric:
     """Parse a CSV file and returns a fabric object.
 
     Parameters
     ----------
-    fileName : str | Path
+    file_name : str | Path
         Path of the CSV file.
 
     Raises
@@ -970,24 +970,24 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
     Fabric
         The fabric object.
     """
-    csv_file = Path(fileName).absolute()
+    csv_file = Path(file_name).absolute()
     if csv_file.suffix != ".csv":
         raise InvalidFileType("File must be a csv file")
 
     if not csv_file.exists():
         raise FileNotFoundError(f"File {csv_file} does not exist.")
 
-    filePath = csv_file.parent
+    file_path = csv_file.parent
 
     with csv_file.open() as f:
         file = f.read()
         file = re.sub(r"#.*", "", file)
 
     # read in the csv file and part them
-    if fabricDescription := re.search(
+    if fabric_description := re.search(
         r"FabricBegin(.*?)FabricEnd", file, re.MULTILINE | re.DOTALL
     ):
-        fabricDescription = fabricDescription.group(1)
+        fabric_description = fabric_description.group(1)
     else:
         raise InvalidFabricDefinition(
             "Cannot find FabricBegin and FabricEnd in csv file."
@@ -1002,20 +1002,20 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
             "Cannot find ParametersBegin and ParametersEnd in csv file."
         )
 
-    fabricDescription = fabricDescription.split("\n")
+    fabric_description = fabric_description.split("\n")
     parameters = parameters.split("\n")
 
     common_wire_pair: list[tuple[str, str]] = []
-    fabricTiles = []
-    tileDic: dict[str, Tile] = {}
-    unusedTileDic = {}
+    fabric_tiles = []
+    tile_dic: dict[str, Tile] = {}
+    unused_tile_dic = {}
 
     super_tile_dic: dict[str, SuperTile] = {}
-    unusedSuperTileDic = {}
+    unused_super_tile_dic = {}
 
     # PreserveListOrder controls the canonical .list mux-input ordering, so it
     # must be known before any tile is parsed (a tile may precede it in the CSV).
-    preserveListOrder = False
+    preserve_list_order = False
     for line in parameters:
         fields = [f.strip() for f in line.split(",") if f.strip()]
         if fields and fields[0].startswith("PreserveListOrder"):
@@ -1023,14 +1023,14 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
                 raise InvalidFabricParameter(
                     "PreserveListOrder requires a value of TRUE or FALSE"
                 )
-            preserveListOrder = fields[1] == "TRUE"
+            preserve_list_order = fields[1] == "TRUE"
 
     # For backwards compatibility parse tiles in fabric config
-    new_tiles, new_common_wire_pair = parseTilesCSV(csv_file, preserveListOrder)
-    _add_unique_tiles(tileDic, new_tiles)
+    new_tiles, new_common_wire_pair = parse_tiles_csv(csv_file, preserve_list_order)
+    _add_unique_tiles(tile_dic, new_tiles)
     common_wire_pair += new_common_wire_pair
 
-    new_supertiles = parseSupertilesCSV(csv_file, tileDic)
+    new_supertiles = parse_supertiles_csv(csv_file, tile_dic)
     _add_unique_supertiles(super_tile_dic, new_supertiles)
 
     if new_tiles or new_supertiles:
@@ -1046,7 +1046,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
     maxFramesPerCol = MAX_FRAMES_PER_COL
     package = f"{DEFAULT_PACKAGE};"
     generate_delay_in_switch_matrix = DEFAULT_SWITCH_MATRIX_DELAY
-    multiplexerStyle = DEFAULT_MULTIPLEXER_STYLE
+    multiplexer_style = DEFAULT_MULTIPLEXER_STYLE
     super_tile_enable = DEFAULT_SUPER_TILE_ENABLE
     disable_user_clk = DEFAULT_DISABLE_USER_CLK
     userCLKSide = DEFAULT_USER_CLK_SIDE
@@ -1067,18 +1067,20 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
                     "automatically)."
                 )
 
-            tile_csv = filePath.joinpath(i[1])
-            new_tiles, new_common_wire_pair = parseTilesCSV(tile_csv, preserveListOrder)
+            tile_csv = file_path.joinpath(i[1])
+            new_tiles, new_common_wire_pair = parse_tiles_csv(
+                tile_csv, preserve_list_order
+            )
             if not new_tiles:
                 raise InvalidFabricDefinition(
                     f"Tile CSV {tile_csv} defines no TILE…EndTILE block; add one or "
                     "remove the Tile line."
                 )
-            _add_unique_tiles(tileDic, new_tiles)
+            _add_unique_tiles(tile_dic, new_tiles)
             common_wire_pair += new_common_wire_pair
         elif i[0].startswith("Supertile"):
             _add_unique_supertiles(
-                super_tile_dic, parseSupertilesCSV(filePath.joinpath(i[1]), tileDic)
+                super_tile_dic, parse_supertiles_csv(file_path.joinpath(i[1]), tile_dic)
             )
         elif i[0].startswith("ConfigBitMode"):
             if i[1] == "frame_based":
@@ -1100,9 +1102,9 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
             generate_delay_in_switch_matrix = int(i[1])
         elif i[0].startswith("MultiplexerStyle"):
             if i[1] == "custom":
-                multiplexerStyle = MultiplexerStyle.CUSTOM
+                multiplexer_style = MultiplexerStyle.CUSTOM
             elif i[1] == "generic":
-                multiplexerStyle = MultiplexerStyle.GENERIC
+                multiplexer_style = MultiplexerStyle.GENERIC
             else:
                 raise InvalidFabricParameter(
                     f"Invalid multiplexer style {i[1]} in parameters. "
@@ -1144,38 +1146,38 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
             raise InvalidFabricParameter(f"The following parameter is not valid: {i}")
 
     # form the fabric data structure
-    usedTile = set()
-    for f in fabricDescription:
-        fabricLineTmp = f.split(",")
-        fabricLineTmp = [i for i in fabricLineTmp if i != ""]
-        fabricLineTmp = [i.strip() for i in fabricLineTmp]
-        if not fabricLineTmp:
+    used_tile = set()
+    for f in fabric_description:
+        fabric_line_tmp = f.split(",")
+        fabric_line_tmp = [i for i in fabric_line_tmp if i != ""]
+        fabric_line_tmp = [i.strip() for i in fabric_line_tmp]
+        if not fabric_line_tmp:
             continue
-        fabricLine = []
-        for i in fabricLineTmp:
-            if i in tileDic:
-                fabricLine.append(deepcopy(tileDic[i]))
-                usedTile.add(i)
+        fabric_line = []
+        for i in fabric_line_tmp:
+            if i in tile_dic:
+                fabric_line.append(deepcopy(tile_dic[i]))
+                used_tile.add(i)
             elif i == "Null" or i == "NULL" or i == "None":
-                fabricLine.append(None)
+                fabric_line.append(None)
             else:
                 raise InvalidFabricDefinition(
                     f"Unknown tile {i} in fabric description. "
                     "Please check the tile definitions."
                 )
-        fabricTiles.append(fabricLine)
+        fabric_tiles.append(fabric_line)
 
-    for i in list(tileDic.keys()):
-        if i not in usedTile:
+    for i in list(tile_dic.keys()):
+        if i not in used_tile:
             logger.info(
                 f"Tile {i} is not used in the fabric. Removing from tile dictionary."
             )
-            unusedTileDic[i] = tileDic[i]
-            del tileDic[i]
+            unused_tile_dic[i] = tile_dic[i]
+            del tile_dic[i]
     for i in list(super_tile_dic.keys()):
         subtile_names = [j.name for j in super_tile_dic[i].tiles]
-        placed = [name for name in subtile_names if name in usedTile]
-        missing = [name for name in subtile_names if name not in usedTile]
+        placed = [name for name in subtile_names if name in used_tile]
+        missing = [name for name in subtile_names if name not in used_tile]
         if placed and missing:
             raise InvalidFabricDefinition(
                 f"Supertile {i} is only partly placed (missing {missing}); place all "
@@ -1186,12 +1188,12 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
                 f"Supertile {i} is not used in the fabric. "
                 "Removing from tile dictionary."
             )
-            unusedSuperTileDic[i] = super_tile_dic[i]
+            unused_super_tile_dic[i] = super_tile_dic[i]
             del super_tile_dic[i]
 
-    height = len(fabricTiles)
-    width = len(fabricTiles[0])
-    ragged = [y for y, row in enumerate(fabricTiles) if len(row) != width]
+    height = len(fabric_tiles)
+    width = len(fabric_tiles[0])
+    ragged = [y for y, row in enumerate(fabric_tiles) if len(row) != width]
     if ragged:
         raise InvalidFabricDefinition(
             f"Fabric rows {ragged} do not have {width} tiles like row 0. "
@@ -1202,10 +1204,10 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
     # Read after every parameter row is known. Grid cells are deep copies made
     # above, so the memory lives on the tile types.
     holders = (
-        list(tileDic.values())
-        + list(unusedTileDic.values())
+        list(tile_dic.values())
+        + list(unused_tile_dic.values())
         + list(super_tile_dic.values())
-        + list(unusedSuperTileDic.values())
+        + list(unused_super_tile_dic.values())
     )
     for holder in holders:
         holder.config_mem = _read_config_mem(
@@ -1217,7 +1219,7 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
 
     return Fabric(
         fabric_dir=csv_file,
-        tile=fabricTiles,
+        tile=fabric_tiles,
         numberOfColumns=width,
         numberOfRows=height,
         config_bit_mode=config_bit_mode,
@@ -1225,15 +1227,15 @@ def parseFabricCSV(fileName: str | Path) -> Fabric:
         maxFramesPerCol=maxFramesPerCol,
         package=package,
         generate_delay_in_switch_matrix=generate_delay_in_switch_matrix,
-        multiplexerStyle=multiplexerStyle,
+        multiplexer_style=multiplexer_style,
         number_of_brams=int(height / 2),
         super_tile_enable=super_tile_enable,
         disable_user_clk=disable_user_clk,
         userCLKSide=userCLKSide,
         multi_clk_domains=multi_clk_domains,
-        tileDic=tileDic,
+        tile_dic=tile_dic,
         super_tile_dic=super_tile_dic,
-        unusedTileDic=unusedTileDic,
-        unusedSuperTileDic=unusedSuperTileDic,
+        unused_tile_dic=unused_tile_dic,
+        unused_super_tile_dic=unused_super_tile_dic,
         common_wire_pair=common_wire_pair,
     )

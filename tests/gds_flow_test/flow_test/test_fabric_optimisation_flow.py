@@ -45,7 +45,7 @@ def mock_flow_with_validate_project_dir(mocker: MockerFixture) -> MagicMock:
 def mock_fabric(mocker: MockerFixture) -> MagicMock:
     """Create a mock fabric for testing."""
     fabric: MagicMock = mocker.MagicMock()
-    fabric.tileDic = {"tile1": mocker.MagicMock(), "tile2": mocker.MagicMock()}
+    fabric.tile_dic = {"tile1": mocker.MagicMock(), "tile2": mocker.MagicMock()}
     fabric.super_tile_dic = {}
     return fabric
 
@@ -132,7 +132,7 @@ class TestValidateProjectDir:
         """Test validation with SuperTiles."""
         flow: MagicMock = mock_flow_with_validate_project_dir
         fabric: MagicMock = mocker.MagicMock()
-        fabric.tileDic = {"subtile1": mocker.MagicMock()}
+        fabric.tile_dic = {"subtile1": mocker.MagicMock()}
 
         # SuperTile containing subtile1
         supertile: MagicMock = mocker.MagicMock()
@@ -156,7 +156,7 @@ class TestValidateProjectDir:
         """Test validation fails when SuperTile directory is missing."""
         flow: MagicMock = mock_flow_with_validate_project_dir
         fabric: MagicMock = mocker.MagicMock()
-        fabric.tileDic = {}
+        fabric.tile_dic = {}
 
         supertile: MagicMock = mocker.MagicMock()
         supertile.tiles = []

@@ -115,7 +115,7 @@ class NLPTileProblem(ElementwiseProblem):
             return (max(pin_w, obs_w), max(pin_h, obs_h))
 
         tile_min: dict[str, tuple[float, float]] = {}
-        for tile in fabric.tileDic.values():
+        for tile in fabric.tile_dic.values():
             if tile.partOfSuperTile:
                 continue
             tile_min[tile.name] = _combined_min(tile.name)
@@ -283,7 +283,7 @@ class NLPTileProblem(ElementwiseProblem):
             )
 
         xu = xl * 3.0  # upper bound safety floor
-        for tile in fabric.tileDic.values():
+        for tile in fabric.tile_dic.values():
             if tile.partOfSuperTile:
                 continue
             required = self.min_areas.get(tile.name, 0.0) * (1.0 + self.area_margin)
@@ -327,7 +327,7 @@ class NLPTileProblem(ElementwiseProblem):
         # One representative (col, row) per tile type; all positions in the
         # same row/col group share identical dimensions.
         tile_constraints: list[tuple[str, int, int]] = []
-        for tile in fabric.tileDic.values():
+        for tile in fabric.tile_dic.values():
             if tile.partOfSuperTile:
                 continue
             rows = self.tile_row_set[tile.name]
@@ -827,7 +827,7 @@ class FabricAreaOptimisation(Step):
             row = min(problem.tile_row_set[tile_name])
             return Decimal(problem.get_row_height(res.X, row)).quantize(quant)
 
-        for tile in fabric.tileDic.values():
+        for tile in fabric.tile_dic.values():
             if tile.partOfSuperTile:
                 continue
             result_dict[tile.name] = (

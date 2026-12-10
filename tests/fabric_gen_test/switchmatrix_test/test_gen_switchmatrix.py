@@ -219,10 +219,10 @@ class TestPreserveListOrderEndToEnd:
         preserved = parseFabricCSV(project / "fabric.csv")
 
         default_conns = {
-            t.name: t.switch_matrix.connections for t in default.tileDic.values()
+            t.name: t.switch_matrix.connections for t in default.tile_dic.values()
         }
         preserved_conns = {
-            t.name: t.switch_matrix.connections for t in preserved.tileDic.values()
+            t.name: t.switch_matrix.connections for t in preserved.tile_dic.values()
         }
 
         # Same tiles, same mux outputs, same mux inputs - only input order may

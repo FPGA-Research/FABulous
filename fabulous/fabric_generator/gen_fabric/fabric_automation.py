@@ -40,7 +40,7 @@ def generateCustomTileConfig(
     switch matrix .list file.
 
     The tile CSV references the list file by path, so it is written only here,
-    or on request with `parseTilesCSV(..., generate_matrix_list=True)`. Loading
+    or on request with `parse_tiles_csv(..., generate_matrix_list=True)`. Loading
     the fabric never regenerates it. A `.list` file in the tile folder, other
     than `<name>_switch_matrix.list` or the `<name>_generated_switch_matrix.list`
     that `MATRIX,GENERATE` used to write, is referenced instead of generating one.
@@ -167,9 +167,9 @@ def generateCustomTileConfig(
     for file in tile_bels:
         bel = parse_bel_file(file, "")
         parsed_bels.append(bel)
-        if "RESET" in bel.localShared:
+        if "RESET" in bel.local_shared:
             has_reset = True
-        if "ENABLE" in bel.localShared:
+        if "ENABLE" in bel.local_shared:
             has_enable = True
         for carry in bel.carry:
             if carry not in tile_carrys:
@@ -240,10 +240,10 @@ def generateCustomTileConfig(
                 if not tile_switchmatrix.exists() and switch_matrix:
                     # Imported here because parse_csv imports this module.
                     from fabulous.fabric_generator.parser.parse_csv import (
-                        parseTilesCSV,
+                        parse_tiles_csv,
                     )
 
-                    parseTilesCSV(tile_csv, generate_matrix_list=True)
+                    parse_tiles_csv(tile_csv, generate_matrix_list=True)
                 elif not tile_switchmatrix.exists():
                     logger.info(
                         f"Write the switch matrix {tile_switchmatrix} for tile "
@@ -280,7 +280,7 @@ def generateCustomTileConfig(
 def is_supertile_csv(csv_path: Path) -> bool:
     """Tell whether a tile config CSV defines a supertile.
 
-    Comments are stripped first, as `parseSupertilesCSV` does.
+    Comments are stripped first, as `parse_supertiles_csv` does.
 
     Parameters
     ----------
@@ -360,7 +360,7 @@ def _dedicated_ports(bel: Bel) -> list[str]:
         Names of the carry and local shared ports.
     """
     ports = [port for directions in bel.carry.values() for port in directions.values()]
-    ports.extend(port for port, _ in bel.localShared.values())
+    ports.extend(port for port, _ in bel.local_shared.values())
     return ports
 
 
@@ -673,7 +673,7 @@ def generate_switch_matrix_list(
     bel_ins = [p.name for bel in bels for p in bel.input_ports]
     bel_outs = [p.name for bel in bels for p in bel.output_ports]
     bel_carrys = [bel.carry for bel in bels]
-    bel_local_shared_ports = [bel.localShared for bel in bels]
+    bel_local_shared_ports = [bel.local_shared for bel in bels]
 
     # build carryports datastructure and
     # remove carrys from bel ports for further processing
@@ -969,11 +969,11 @@ def addBelsToPrim(
             f.write("\n".join(str(i) for i in prims_add))
 
 
-def genIOBel(
+def gen_io_bel(
     gen_ios: list[Gen_IO],
     bel_path: Path,
     overwrite: bool = True,
-    multiplexerStyle: MultiplexerStyle = MultiplexerStyle.CUSTOM,
+    multiplexer_style: MultiplexerStyle = MultiplexerStyle.CUSTOM,
 ) -> Bel:
     """Generate the IO BELs for a list of generative IOs.
 
@@ -988,7 +988,7 @@ def genIOBel(
         Overwrite the existing BEL file if it exists, by default True.
         If False, it will read the existing BEL file and return the Bel object,
         without generating a new one.
-    multiplexerStyle : MultiplexerStyle
+    multiplexer_style : MultiplexerStyle
         Default is MultiplexerStyle.CUSTOM
         Use generic or custom multiplexers.
 
@@ -1239,7 +1239,7 @@ def genIOBel(
                         inverted=gio.inverted,
                     )
 
-                    if multiplexerStyle == MultiplexerStyle.CUSTOM:
+                    if multiplexer_style == MultiplexerStyle.CUSTOM:
                         ports_pairs = [
                             ("A0", bypass),
                             ("A1", reg),

@@ -63,7 +63,7 @@ class SuperTile:
         hole in the supertile's bounding box.
     bels : list[Bel]
         The list of bels of that the super tile contains
-    withUserCLK : bool
+    with_user_clk : bool
         Whether the super tile has a userCLK port. Default is False.
     switch_matrix : SwitchMatrix | None
         The supertile switch matrix (source file, connectivity, config bits), or
@@ -83,7 +83,7 @@ class SuperTile:
     tiles: list[Tile]
     tileMap: list[list[Tile | None]]
     bels: list[Bel] = field(default_factory=list)
-    withUserCLK: bool = False
+    with_user_clk: bool = False
     switch_matrix: SwitchMatrix | None = None
     master_tile_coords: tuple[int, int] | None = None
     config_mem: ConfigMem = field(kw_only=True)
