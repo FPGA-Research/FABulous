@@ -68,11 +68,13 @@ repos:
       - id: vsg
         args: [ --configuration=.vsg.yaml ]
 
-  # Verilog / SystemVerilog linting — upstream hook (Docker-backed)
-  - repo: https://github.com/verilator/verilator
-    rev: v5.054 # refreshed by `pre-commit autoupdate`
+  - repo: local
     hooks:
       - id: verilator
+        name: verilator-lint
+        language: system
+        entry: verilator
+        types_or: [verilog, system-verilog]
         # Waivers are inherent to pre-commit's per-file linting, not real design defects:
         args:
           [
