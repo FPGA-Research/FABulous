@@ -47,8 +47,8 @@ from fabulous.fabric_generator.gen_fabric.gen_configmem import (
 )
 from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import genTileSwitchMatrix
 from fabulous.fabric_generator.gen_fabric.gen_tile import (
+    generate_tile,
     generateSuperTile,
-    generateTile,
 )
 from fabulous.fabric_generator.parser.parse_csv import parse_tile_from_dir
 from fabulous.fabulous_settings import get_context, init_context
@@ -313,7 +313,7 @@ def _emit_regular_tile_verilog(
     )
     generate_tile_config_mem(writer, tile, config_bit_mode=config_bit_mode)
     writer.outFileName = tile_dir / f"{tile.name}.v"
-    generateTile(
+    generate_tile(
         writer,
         tile,
         disable_user_clk=True,

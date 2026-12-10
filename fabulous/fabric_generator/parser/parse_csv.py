@@ -441,7 +441,7 @@ def parseTilesCSV(
                     addBelsToPrim(primsFile, [bels[-1]])
 
             elif temp[0] == "GEN_IO":
-                configBit = 0
+                config_bit = 0
                 config_access = False
                 inverted = False
                 clocked = False
@@ -463,7 +463,7 @@ def parseTilesCSV(
                                 f"but is {temp[2]}"
                             )
                         config_access = True
-                        configBit = int(temp[1])
+                        config_bit = int(temp[1])
                     elif param == "INVERTED":
                         inverted = True
                     elif param == "CLOCKED":
@@ -472,7 +472,7 @@ def parseTilesCSV(
                         clockedComb = True
                     elif param == "CLOCKED_MUX":
                         clockedMux = True
-                        configBit = int(temp[1])
+                        config_bit = int(temp[1])
                     elif param == "":
                         continue
                     else:
@@ -498,7 +498,7 @@ def parseTilesCSV(
                             temp[3],
                             int(temp[1]),
                             IO[temp[2]],
-                            configBit,
+                            config_bit,
                             config_access,
                             inverted,
                             clocked,

@@ -93,7 +93,7 @@ class VerilogCodeGenerator(CodeGenerator):
         else:
             self._add(f"parameter {name}={value},", indentLevel)
 
-    def addPortStart(self, indent_level: int = 0) -> None:
+    def add_port_start(self, indent_level: int = 0) -> None:
         """Start the port declaration section.
 
         Args:
@@ -122,7 +122,7 @@ class VerilogCodeGenerator(CodeGenerator):
             self._add(de_comma(temp))
         self._add(");", indent_level)
 
-    def addPortScalar(
+    def add_port_scalar(
         self,
         name: str,
         io: IO,
@@ -145,7 +145,7 @@ class VerilogCodeGenerator(CodeGenerator):
         reg_string = "reg" if reg else ""
         self._add(f"{attribute}{io_string} {reg_string} {name},", indentLevel)
 
-    def addPortVector(
+    def add_port_vector(
         self,
         name: str,
         io: IO,
@@ -449,7 +449,7 @@ end
             f"assign {delay_str}{output} = {input_vector}[{index}];", indent_level
         )
 
-    def addPreprocIfDef(self, macro: str, indent_level: int = 0) -> None:
+    def add_preproc_if_def(self, macro: str, indent_level: int = 0) -> None:
         """Add an `ifdef` preprocessor directive.
 
         Args:
@@ -475,7 +475,7 @@ end
         """
         self._add("`else", indent_level)
 
-    def addPreprocEndif(self, indent_level: int = 0) -> None:
+    def add_preproc_endif(self, indent_level: int = 0) -> None:
         """Add an `endif` preprocessor directive.
 
         Args:

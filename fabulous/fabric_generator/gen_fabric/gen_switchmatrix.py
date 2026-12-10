@@ -135,58 +135,60 @@ def genTileSwitchMatrix(
         writer.add_parameter_start(indent_level=1)
         writer.addParameter("NoConfigBits", "integer", no_config_bits, indentLevel=2)
         writer.add_parameter_end(indent_level=1)
-    writer.addPortStart(indent_level=1)
+    writer.add_port_start(indent_level=1)
 
     # normal wire input (excludes JUMP and SJUMP which are handled separately)
     for i in tile.ports_info:
         if i.wire_direction not in (Direction.JUMP, Direction.SJUMP) and i.is_input:
             for p in i.expand_port_info_by_name():
-                writer.addPortScalar(p, IO.INPUT, indentLevel=2)
+                writer.add_port_scalar(p, IO.INPUT, indentLevel=2)
 
     # bel wire input
     for b in tile.bels:
         for p in b.output_ports:
-            writer.addPortScalar(p.name, IO.INPUT, indentLevel=2)
+            writer.add_port_scalar(p.name, IO.INPUT, indentLevel=2)
 
     # jump wire input
     for i in tile.ports_info:
         if i.wire_direction == Direction.JUMP and i.is_input:
             for p in i.expand_port_info_by_name():
-                writer.addPortScalar(p, IO.INPUT, indentLevel=2)
+                writer.add_port_scalar(p, IO.INPUT, indentLevel=2)
 
     # normal wire output (excludes JUMP and SJUMP which are handled separately)
     for i in tile.ports_info:
         if i.wire_direction not in (Direction.JUMP, Direction.SJUMP) and i.is_output:
             for p in i.expand_port_info_by_name():
-                writer.addPortScalar(p, IO.OUTPUT, indentLevel=2)
+                writer.add_port_scalar(p, IO.OUTPUT, indentLevel=2)
 
     # bel wire output
     for b in tile.bels:
         for p in b.input_ports:
-            writer.addPortScalar(p.name, IO.OUTPUT, indentLevel=2)
+            writer.add_port_scalar(p.name, IO.OUTPUT, indentLevel=2)
 
     # jump wire output
     for i in tile.ports_info:
         if i.wire_direction == Direction.JUMP and i.is_output:
             for p in i.expand_port_info_by_name():
-                writer.addPortScalar(p, IO.OUTPUT, indentLevel=2)
+                writer.add_port_scalar(p, IO.OUTPUT, indentLevel=2)
 
     # sjump wire output - SM drives OUTPUT signals exiting to supertile SM
     for i in tile.ports_info:
         if i.wire_direction == Direction.SJUMP and i.is_output:
             for p in i.expand_port_info_by_name():
-                writer.addPortScalar(p, IO.OUTPUT, indentLevel=2)
+                writer.add_port_scalar(p, IO.OUTPUT, indentLevel=2)
 
     # sjump wire input - SM receives INPUT signals arriving from supertile SM
     for i in tile.ports_info:
         if i.wire_direction == Direction.SJUMP and i.is_input:
             for p in i.expand_port_info_by_name():
-                writer.addPortScalar(p, IO.INPUT, indentLevel=2)
+                writer.add_port_scalar(p, IO.INPUT, indentLevel=2)
 
     writer.add_comment("global", onNewLine=True)
     if no_config_bits > 0:
-        writer.addPortVector("ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2)
-        writer.addPortVector("ConfigBits_N", IO.INPUT, "NoConfigBits-1", indentLevel=2)
+        writer.add_port_vector("ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2)
+        writer.add_port_vector(
+            "ConfigBits_N", IO.INPUT, "NoConfigBits-1", indentLevel=2
+        )
     writer.add_port_end()
     writer.add_header_end(f"{tile.name}_switch_matrix")
     writer.add_design_description_start(f"{tile.name}_switch_matrix")
@@ -212,7 +214,7 @@ def _gen_switch_matrix_body(
 
     Called after the port list has been written. Handles constant declarations,
     signal declarations, mux instantiation, optional debug signals, and the
-    closing `add_design_description_end` / `writeToFile` calls.
+    closing `add_design_description_end` / `write_to_file` calls.
 
     Parameters
     ----------
@@ -387,7 +389,7 @@ def _gen_switch_matrix_body(
     ### SwitchMatrixDebugSignals ### SwitchMatrixDebugSignals ###
 
     writer.add_design_description_end()
-    writer.writeToFile()
+    writer.write_to_file()
 
 
 def gen_super_tile_switch_matrix(
@@ -429,7 +431,7 @@ def gen_super_tile_switch_matrix(
         writer.add_parameter_start(indent_level=1)
         writer.addParameter("NoConfigBits", "integer", no_config_bits, indentLevel=2)
         writer.add_parameter_end(indent_level=1)
-    writer.addPortStart(indent_level=1)
+    writer.add_port_start(indent_level=1)
 
     # Inputs: SJUMP OUTPUT signals from each child tile ({tileName}_{portName}{i})
     all_sjump_ports = super_tile.get_all_sjump_ports()
@@ -438,7 +440,7 @@ def gen_super_tile_switch_matrix(
         for lx, ly, p in all_sjump_ports:
             tile_name = super_tile.tile_at(lx, ly).name
             for k in range(p.wire_count):
-                writer.addPortScalar(
+                writer.add_port_scalar(
                     f"{tile_name}_{p.name}{k}", IO.INPUT, indentLevel=2
                 )
 
@@ -447,14 +449,14 @@ def gen_super_tile_switch_matrix(
         writer.add_comment("BEL input ports (SM outputs)", onNewLine=True)
     for bel in super_tile.bels:
         for p in bel.input_ports:
-            writer.addPortScalar(p.name, IO.OUTPUT, indentLevel=2)
+            writer.add_port_scalar(p.name, IO.OUTPUT, indentLevel=2)
 
     # Inputs: output ports of supertile BELs (SM routes them back to child tiles)
     if any(bel.output_ports for bel in super_tile.bels):
         writer.add_comment("BEL output ports (SM inputs)", onNewLine=True)
     for bel in super_tile.bels:
         for p in bel.output_ports:
-            writer.addPortScalar(p.name, IO.INPUT, indentLevel=2)
+            writer.add_port_scalar(p.name, IO.INPUT, indentLevel=2)
 
     # Outputs: reverse SJUMP signals driven back into child tiles
     all_input_sjump = super_tile.get_all_input_sjump_ports()
@@ -463,14 +465,16 @@ def gen_super_tile_switch_matrix(
         for lx, ly, p in all_input_sjump:
             tile_name = super_tile.tile_at(lx, ly).name
             for k in range(p.wire_count):
-                writer.addPortScalar(
+                writer.add_port_scalar(
                     f"{tile_name}_{p.name}{k}", IO.OUTPUT, indentLevel=2
                 )
 
     writer.add_comment("global", onNewLine=True)
     if no_config_bits > 0:
-        writer.addPortVector("ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2)
-        writer.addPortVector("ConfigBits_N", IO.INPUT, "NoConfigBits-1", indentLevel=2)
+        writer.add_port_vector("ConfigBits", IO.INPUT, "NoConfigBits-1", indentLevel=2)
+        writer.add_port_vector(
+            "ConfigBits_N", IO.INPUT, "NoConfigBits-1", indentLevel=2
+        )
     writer.add_port_end()
     writer.add_header_end(module_name)
     writer.add_design_description_start(module_name)

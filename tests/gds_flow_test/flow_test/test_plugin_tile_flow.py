@@ -154,7 +154,7 @@ class TestEmitTileVerilog:
         )
         # The config-mem module names its own file, from the tile directory.
         gen_cm = mocker.patch.object(plugin_tile_flow, "generate_tile_config_mem")
-        gen_tile = mocker.patch.object(plugin_tile_flow, "generateTile")
+        gen_tile = mocker.patch.object(plugin_tile_flow, "generate_tile")
         gen_tile.side_effect = lambda *_args, **_kwargs: actual_paths.append(
             mock_writer.outFileName
         )

@@ -509,7 +509,7 @@ class TestBelExternalPorts:
             external=[("io_in", IO.INPUT), ("io_out", IO.OUTPUT)],
             config_port=[],
             shared_port=[],
-            configBit=0,
+            config_bit=0,
             bel_map={},
             user_clk=False,
             ports_vectors={},

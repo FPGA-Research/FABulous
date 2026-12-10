@@ -35,10 +35,10 @@ from fabulous.fabric_generator.code_generator.code_generator_VHDL import (
 # local INPUT ports pair with the same-side OUTPUT ports of the neighbour at the
 # given offset; dy grows downward (south).
 _SIDE_INPUT_CONNECTIONS = (
-    (Tile.getNorthPorts, 0, 1),  # north input <- south neighbour
-    (Tile.getEastPorts, -1, 0),  # east input  <- west neighbour
-    (Tile.getSouthPorts, 0, -1),  # south input <- north neighbour
-    (Tile.getWestPorts, 1, 0),  # west input  <- east neighbour
+    (Tile.get_north_ports, 0, 1),  # north input <- south neighbour
+    (Tile.get_east_ports, -1, 0),  # east input  <- west neighbour
+    (Tile.get_south_ports, 0, -1),  # south input <- north neighbour
+    (Tile.get_west_ports, 1, 0),  # west input  <- east neighbour
 )
 
 
@@ -87,18 +87,18 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         "FrameBitsPerRow", "integer", fabric.frameBitsPerRow, indentLevel=2
     )
     writer.add_parameter_end(indent_level=1)
-    writer.addPortStart(indent_level=1)
+    writer.add_port_start(indent_level=1)
     for y, row in enumerate(fabric.tile):
         for x, tile in enumerate(row):
             if tile is not None:
                 for bel in tile.bels:
                     for p in bel.external_input_ports:
-                        writer.addPortScalar(
+                        writer.add_port_scalar(
                             f"Tile_X{x}Y{y}_{p.name}", IO.INPUT, indentLevel=2
                         )
                         writer.add_comment("EXTERNAL", onNewLine=False)
                     for p in bel.external_output_ports:
-                        writer.addPortScalar(
+                        writer.add_port_scalar(
                             f"Tile_X{x}Y{y}_{p.name}", IO.OUTPUT, indentLevel=2
                         )
                         writer.add_comment("EXTERNAL", onNewLine=False)
@@ -108,25 +108,25 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
     for ax, ay, super_tile in iter_super_tile_anchors(fabric):
         for bel in super_tile.bels:
             for p in bel.external_input_ports:
-                writer.addPortScalar(
+                writer.add_port_scalar(
                     f"Tile_X{ax}Y{ay}_{p.name}", IO.INPUT, indentLevel=2
                 )
                 writer.add_comment("EXTERNAL", onNewLine=False)
             for p in bel.external_output_ports:
-                writer.addPortScalar(
+                writer.add_port_scalar(
                     f"Tile_X{ax}Y{ay}_{p.name}", IO.OUTPUT, indentLevel=2
                 )
                 writer.add_comment("EXTERNAL", onNewLine=False)
 
     if fabric.config_bit_mode == ConfigBitMode.FRAME_BASED:
-        writer.addPortVector(
+        writer.add_port_vector(
             "FrameData",
             IO.INPUT,
             f"(FrameBitsPerRow*{fabric.numberOfRows})-1",
             indentLevel=2,
         )
         writer.add_comment("CONFIG_PORT", onNewLine=False)
-        writer.addPortVector(
+        writer.add_port_vector(
             "FrameStrobe",
             IO.INPUT,
             f"(MaxFramesPerCol*{fabric.numberOfColumns})-1",
@@ -135,15 +135,15 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         writer.add_comment("CONFIG_PORT", onNewLine=False)
 
     elif fabric.config_bit_mode == ConfigBitMode.FLIPFLOP_CHAIN:
-        writer.addPortScalar("CONFin", IO.INPUT, indentLevel=2)
+        writer.add_port_scalar("CONFin", IO.INPUT, indentLevel=2)
         writer.add_comment("CONFIG_PORT", onNewLine=False)
-        writer.addPortScalar("CONFout", IO.OUTPUT, indentLevel=2)
+        writer.add_port_scalar("CONFout", IO.OUTPUT, indentLevel=2)
         writer.add_comment("CONFIG_PORT", onNewLine=False)
-        writer.addPortScalar("CONF_CLK", IO.INPUT, indentLevel=2)
+        writer.add_port_scalar("CONF_CLK", IO.INPUT, indentLevel=2)
         writer.add_comment("CONFIG_CLK", onNewLine=False)
 
     if not fabric.disable_user_clk:
-        writer.addPortScalar("UserCLK", IO.INPUT, indentLevel=2)
+        writer.add_port_scalar("UserCLK", IO.INPUT, indentLevel=2)
 
     writer.add_port_end()
     writer.add_header_end(fabric_name)
@@ -606,4 +606,4 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         writer.add_assign_scalar("CONFout", f"conf_data[{chain_counter}]")
 
     writer.add_design_description_end()
-    writer.writeToFile()
+    writer.write_to_file()

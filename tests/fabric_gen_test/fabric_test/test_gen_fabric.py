@@ -29,8 +29,8 @@ from fabulous.fabric_generator.gen_fabric.gen_fabric import (
     iter_super_tile_anchors,
 )
 from fabulous.fabric_generator.gen_fabric.gen_tile import (
+    generate_tile,
     generateSuperTile,
-    generateTile,
 )
 from fabulous.fabric_generator.parser.parse_csv import parse_port_line
 from tests.conftest import (
@@ -201,7 +201,7 @@ def test_vhdl_chain_tile_declares_no_config_mem_component(
     _stub_entity(tmp_path / "T_switch_matrix.vhdl", "T_switch_matrix")
 
     writer = code_generator_factory(".vhd", "T")
-    generateTile(writer, tile, config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN)
+    generate_tile(writer, tile, config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN)
 
     assert "component T_ConfigMem" not in writer.outFileName.read_text()
 

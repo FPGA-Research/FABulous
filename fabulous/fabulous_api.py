@@ -60,8 +60,8 @@ from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import (
     genTileSwitchMatrix,
 )
 from fabulous.fabric_generator.gen_fabric.gen_tile import (
+    generate_tile,
     generateSuperTile,
-    generateTile,
 )
 from fabulous.fabric_generator.gen_fabric.gen_top_wrapper import generateTopWrapper
 from fabulous.fabulous_settings import get_context
@@ -271,7 +271,7 @@ class FABulous_API:
     ) -> None:
         """Generate a tile based on its name.
 
-        Using 'generateTile' defined in 'fabric_gen.py'.
+        Using 'generate_tile' defined in 'fabric_gen.py'.
 
         Parameters
         ----------
@@ -292,7 +292,7 @@ class FABulous_API:
 
         """
         tile = self._require_tile(tileName)
-        generateTile(
+        generate_tile(
             self.writer,
             tile,
             frame_bit_per_row

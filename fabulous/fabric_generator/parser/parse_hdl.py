@@ -328,7 +328,7 @@ def parse_bel_file(
         external=external,
         config_port=config,
         shared_port=shared,
-        configBit=noConfigBits,
+        config_bit=noConfigBits,
         bel_map=belMapDic,
         user_clk=userClk,
         ports_vectors=ports_vectors,

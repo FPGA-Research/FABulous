@@ -151,25 +151,25 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         "RowSelectWidth", "integer", fabric.row_select_width, indentLevel=2
     )
     writer.add_parameter_end(indent_level=1)
-    writer.addPortStart(indent_level=1)
+    writer.add_port_start(indent_level=1)
 
     writer.add_comment("External IO port", onNewLine=True, indentLevel=2)
     for name, group in sorted(portGroups.items(), key=lambda x: x[0]):
         if fabric.numberOfBRAMs > 0 and ("RAM2FAB" in name or "FAB2RAM" in name):
             continue
-        writer.addPortVector(name, group[0], len(group[1]) - 1, indentLevel=2)
+        writer.add_port_vector(name, group[0], len(group[1]) - 1, indentLevel=2)
     writer.add_comment("Config related ports", onNewLine=True, indentLevel=2)
-    writer.addPortScalar("CLK", IO.INPUT, indentLevel=2)
-    writer.addPortScalar("resetn", IO.INPUT, indentLevel=2)
-    writer.addPortScalar("SelfWriteStrobe", IO.INPUT, indentLevel=2)
-    writer.addPortVector(
+    writer.add_port_scalar("CLK", IO.INPUT, indentLevel=2)
+    writer.add_port_scalar("resetn", IO.INPUT, indentLevel=2)
+    writer.add_port_scalar("SelfWriteStrobe", IO.INPUT, indentLevel=2)
+    writer.add_port_vector(
         "SelfWriteData", IO.INPUT, fabric.frameBitsPerRow - 1, indentLevel=2
     )
-    writer.addPortScalar("Rx", IO.INPUT, indentLevel=2)
-    writer.addPortScalar("ComActive", IO.OUTPUT, indentLevel=2)
-    writer.addPortScalar("ReceiveLED", IO.OUTPUT, indentLevel=2)
-    writer.addPortScalar("s_clk", IO.INPUT, indentLevel=2)
-    writer.addPortScalar("s_data", IO.INPUT, indentLevel=2)
+    writer.add_port_scalar("Rx", IO.INPUT, indentLevel=2)
+    writer.add_port_scalar("ComActive", IO.OUTPUT, indentLevel=2)
+    writer.add_port_scalar("ReceiveLED", IO.OUTPUT, indentLevel=2)
+    writer.add_port_scalar("s_clk", IO.INPUT, indentLevel=2)
+    writer.add_port_scalar("s_data", IO.INPUT, indentLevel=2)
     writer.add_port_end()
     writer.add_header_end(f"{fabric.name}_top")
     writer.add_design_description_start(f"{fabric.name}_top")
@@ -304,7 +304,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_new_line()
 
     if isinstance(writer, VerilogCodeGenerator):
-        writer.addPreprocEndif()
+        writer.add_preproc_endif()
 
     # the fabric module
     portList = []
@@ -370,4 +370,4 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
             "FrameData", ["32'h12345678", "FrameRegister", "32'h12345678"]
         )
     writer.add_design_description_end()
-    writer.writeToFile()
+    writer.write_to_file()

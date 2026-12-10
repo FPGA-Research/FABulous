@@ -84,7 +84,7 @@ def make_bel(
         external=[],
         config_port=[],
         shared_port=list(shared),
-        configBit=0,
+        config_bit=0,
         bel_map=belMap or {},
         user_clk=False,
         ports_vectors={},
@@ -836,4 +836,4 @@ def test_generated_supertile_parses_and_validates(ctx_project: Path) -> None:
     assert super_tile.switch_matrix is not None
     # 1:1 concat matrix carries no config bits; all config is the BEL's own.
     assert super_tile.supertile_matrix_config_bits == 0
-    assert super_tile.total_config_bits == super_tile.bels[0].configBit
+    assert super_tile.total_config_bits == super_tile.bels[0].config_bit

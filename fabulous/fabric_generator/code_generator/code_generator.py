@@ -44,7 +44,7 @@ class CodeGenerator(abc.ABC):
         self._content = []
         self._outFileName = Path()
 
-    def writeToFile(self) -> None:
+    def write_to_file(self) -> None:
         """Write the content to the output file.
 
         Writes all content strings to the specified output file.
@@ -232,7 +232,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPortStart(self, indent_level: int = 0) -> None:
+    def add_port_start(self, indent_level: int = 0) -> None:
         """Add start of ports.
 
         Parameters
@@ -268,7 +268,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPortScalar(
+    def add_port_scalar(
         self,
         name: str,
         io: IO,
@@ -301,7 +301,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPortVector(
+    def add_port_vector(
         self,
         name: str,
         io: IO,
@@ -730,7 +730,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPreprocIfDef(self, macro: str, indent_level: int = 0) -> None:
+    def add_preproc_if_def(self, macro: str, indent_level: int = 0) -> None:
         r"""Add a preprocessor "ifdef".
 
         Parameters
@@ -788,7 +788,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPreprocEndif(self, indent_level: int = 0) -> None:
+    def add_preproc_endif(self, indent_level: int = 0) -> None:
         r"""Add a preprocessor "endif".
 
         Parameters

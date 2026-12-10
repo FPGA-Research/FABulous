@@ -11,11 +11,11 @@ from fabulous.fabric_definition.gen_io import Gen_IO
 from fabulous.fabric_generator.gen_fabric import fabric_automation
 
 GEN_IOS = [
-    Gen_IO("P", 1, IO.OUTPUT, configBit=1, clockedMux=True),
-    Gen_IO("R", 2, IO.OUTPUT, configBit=2, clockedMux=True),
+    Gen_IO("P", 1, IO.OUTPUT, config_bit=1, clockedMux=True),
+    Gen_IO("R", 2, IO.OUTPUT, config_bit=2, clockedMux=True),
     Gen_IO("A", 1, IO.INPUT),
-    Gen_IO("N", 1, IO.OUTPUT, configBit=1, clockedMux=True, inverted=True),
-    Gen_IO("M", 1, IO.INPUT, configBit=1, clockedMux=True, inverted=True),
+    Gen_IO("N", 1, IO.OUTPUT, config_bit=1, clockedMux=True, inverted=True),
+    Gen_IO("M", 1, IO.INPUT, config_bit=1, clockedMux=True, inverted=True),
 ]
 
 # Patterns for the selector of each multiplexer, giving (sink, config bit).
