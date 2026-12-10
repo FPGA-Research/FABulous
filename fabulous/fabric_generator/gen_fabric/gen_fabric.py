@@ -160,7 +160,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         # every tileDir is the fabric.csv itself rather than a per-tile directory.
         tile_root = fabric.fabric_dir.parent / "Tile"
         for tile in fabric.tile_dic.values():
-            if tile.partOfSuperTile:
+            if tile.part_of_super_tile:
                 continue
             writer.add_component_declaration_for_file(
                 str(tile_root / tile.name / f"{tile.name}.vhdl")
@@ -271,7 +271,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
             # get all the ports of the tile. If is a super tile, we loop over the
             # tile map and find all the offset of the subtile, and all their related
             # ports.
-            if tile.partOfSuperTile:
+            if tile.part_of_super_tile:
                 for k, v in fabric.super_tile_dic.items():
                     if tile.name in [i.name for i in v.tiles]:
                         super_tile = fabric.super_tile_dic[k]
@@ -306,7 +306,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         f"tile at X{base_x + i}Y{base_y + j}, but the fabric "
                         "cell is NULL."
                     )
-                in_super = here.partOfSuperTile
+                in_super = here.part_of_super_tile
 
                 local_prefix = f"Tile_X{i}Y{j}_" if in_super else ""
 

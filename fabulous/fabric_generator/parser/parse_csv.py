@@ -743,7 +743,7 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
                     row_master = True
                     continue
                 if j in tile_dic:
-                    tile_dic[j].partOfSuperTile = True
+                    tile_dic[j].part_of_super_tile = True
                     t = deepcopy(tile_dic[j])
                     row.append(t)
                     if t not in tiles:

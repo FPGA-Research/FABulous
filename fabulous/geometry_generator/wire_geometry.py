@@ -35,15 +35,15 @@ class WireGeometry:
         self.name = name
         self.path = []
 
-    def add_path_loc(self, pathLoc: Location) -> None:
+    def add_path_loc(self, path_loc: Location) -> None:
         """Add a location point to the wire path.
 
         Parameters
         ----------
-        pathLoc : Location
+        path_loc : Location
             The location point to add to the wire path
         """
-        self.path.append(pathLoc)
+        self.path.append(path_loc)
 
     def save_to_csv(self, writer: "Writer") -> None:
         """Save wire geometry data to CSV format.
@@ -57,9 +57,9 @@ class WireGeometry:
             The CSV writer object to use for output
         """
         writer.writerows([["WIRE"], ["Name"] + [self.name]])
-        for pathPoint in self.path:
+        for path_point in self.path:
             writer.writerows(
-                [["RelX"] + [str(pathPoint.x)], ["RelY"] + [str(pathPoint.y)]]
+                [["RelX"] + [str(path_point.x)], ["RelY"] + [str(path_point.y)]]
             )
         writer.writerow([])
 
@@ -76,21 +76,21 @@ class StairWires:
     ----------
     name : str
         Name of the structure
-    refX : int
+    ref_x : int
         Reference point x coord of the stair structure
-    refY : int
+    ref_y : int
         Reference point y coord of the stair structure
     offset : int
         Offset of the wires
     direction : Direction
         Direction of the wires
-    groupWires : int
+    group_wires : int
         Amount of wires of a single "strand"
-    tileWidth : int
+    tile_width : int
         Width of the tile containing the wires
-    tileHeight : int
+    tile_height : int
         Height of the tile containing the wires
-    wireGeoms : list[WireGeometry]
+    wire_geoms : list[WireGeometry]
         List of the wires geometries
 
     Notes
@@ -121,34 +121,34 @@ class StairWires:
     """
 
     name: str
-    refX: int
-    refY: int
+    ref_x: int
+    ref_y: int
     offset: int
     direction: Direction
-    groupWires: int
-    tileWidth: int
-    tileHeight: int
-    wireGeoms: list[WireGeometry]
+    group_wires: int
+    tile_width: int
+    tile_height: int
+    wire_geoms: list[WireGeometry]
 
     def __init__(self, name: str) -> None:
         self.name = name
-        self.refX = 0
-        self.refY = 0
+        self.ref_x = 0
+        self.ref_y = 0
         self.offset = 0
-        self.groupWires = 0
-        self.tileWidth = 0
-        self.tileHeight = 0
-        self.wireGeoms = []
+        self.group_wires = 0
+        self.tile_width = 0
+        self.tile_height = 0
+        self.wire_geoms = []
 
     def generate_geometry(
         self,
-        refX: int,
-        refY: int,
+        ref_x: int,
+        ref_y: int,
         offset: int,
         direction: Direction,
-        groupWires: int,
-        tileWidth: int,
-        tileHeight: int,
+        group_wires: int,
+        tile_width: int,
+        tile_height: int,
     ) -> None:
         """Generate the stair wire geometry based on parameters and direction.
 
@@ -157,19 +157,19 @@ class StairWires:
 
         Parameters
         ----------
-        refX : int
+        ref_x : int
             Reference X coordinate for the stair structure
-        refY : int
+        ref_y : int
             Reference Y coordinate for the stair structure
         offset : int
             Wire offset distance
         direction : Direction
             Direction of the wire routing (NORTH, SOUTH, EAST, or WEST)
-        groupWires : int
+        group_wires : int
             Number of wires in each group or strand
-        tileWidth : int
+        tile_width : int
             Width of the containing tile
-        tileHeight : int
+        tile_height : int
             Height of the containing tile
 
         Raises
@@ -177,134 +177,134 @@ class StairWires:
         InvalidPortType
             If the direction is invalid for stair wires.
         """
-        self.refX = refX
-        self.refY = refY
+        self.ref_x = ref_x
+        self.ref_y = ref_y
         self.offset = offset
         self.direction = direction
-        self.groupWires = groupWires
-        self.tileWidth = tileWidth
-        self.tileHeight = tileHeight
+        self.group_wires = group_wires
+        self.tile_width = tile_width
+        self.tile_height = tile_height
 
         if self.direction == Direction.NORTH:
-            self.generateNorthStairWires()
+            self.generate_north_stair_wires()
         elif self.direction == Direction.SOUTH:
-            self.generateSouthStairWires()
+            self.generate_south_stair_wires()
         elif self.direction == Direction.EAST:
-            self.generateEastStairWires()
+            self.generate_east_stair_wires()
         elif self.direction == Direction.WEST:
-            self.generateWestStairWires()
+            self.generate_west_stair_wires()
         else:
             raise InvalidPortType(
                 f"Invalid direction {self.direction} for stair wires!"
             )
 
-    def generateNorthStairWires(self) -> None:
+    def generate_north_stair_wires(self) -> None:
         """Generate stair-like wires for north direction routing.
 
         Creates a series of L-shaped wire segments that form a stair-like pattern for
         routing connections northward across multiple tiles. Each wire starts at the
         bottom edge, goes to a stair step, then continues to the top edge.
         """
-        totalWires = self.groupWires * (abs(self.offset) - 1)
-        refX = self.refX
-        refY = self.refY
+        total_wires = self.group_wires * (abs(self.offset) - 1)
+        ref_x = self.ref_x
+        ref_y = self.ref_y
 
-        for i in range(totalWires):
-            wireGeom = WireGeometry(f"{self.name} #{i}")
-            start = Location(refX, 0)
-            nextToStart = Location(refX, refY)
-            nextToEnd = Location(refX - self.groupWires, refY)
-            end = Location(refX - self.groupWires, self.tileHeight)
+        for i in range(total_wires):
+            wire_geom = WireGeometry(f"{self.name} #{i}")
+            start = Location(ref_x, 0)
+            next_to_start = Location(ref_x, ref_y)
+            next_to_end = Location(ref_x - self.group_wires, ref_y)
+            end = Location(ref_x - self.group_wires, self.tile_height)
 
-            wireGeom.add_path_loc(start)
-            wireGeom.add_path_loc(nextToStart)
-            wireGeom.add_path_loc(nextToEnd)
-            wireGeom.add_path_loc(end)
-            self.wireGeoms.append(wireGeom)
+            wire_geom.add_path_loc(start)
+            wire_geom.add_path_loc(next_to_start)
+            wire_geom.add_path_loc(next_to_end)
+            wire_geom.add_path_loc(end)
+            self.wire_geoms.append(wire_geom)
 
-            refX -= 1
-            refY -= 1
+            ref_x -= 1
+            ref_y -= 1
 
-    def generateSouthStairWires(self) -> None:
+    def generate_south_stair_wires(self) -> None:
         """Generate stair-like wires for south direction routing.
 
         Creates a series of L-shaped wire segments that form a stair-like pattern for
         routing connections southward across multiple tiles. Each wire starts at the
         bottom edge, goes to a stair step, then continues to the top edge.
         """
-        totalWires = self.groupWires * (abs(self.offset) - 1)
-        refX = self.refX
-        refY = self.refY
+        total_wires = self.group_wires * (abs(self.offset) - 1)
+        ref_x = self.ref_x
+        ref_y = self.ref_y
 
-        for i in range(totalWires):
-            wireGeom = WireGeometry(f"{self.name} #{i}")
-            start = Location(refX, 0)
-            nextToStart = Location(refX, refY)
-            nextToEnd = Location(refX + self.groupWires, refY)
-            end = Location(refX + self.groupWires, self.tileHeight)
+        for i in range(total_wires):
+            wire_geom = WireGeometry(f"{self.name} #{i}")
+            start = Location(ref_x, 0)
+            next_to_start = Location(ref_x, ref_y)
+            next_to_end = Location(ref_x + self.group_wires, ref_y)
+            end = Location(ref_x + self.group_wires, self.tile_height)
 
-            wireGeom.add_path_loc(start)
-            wireGeom.add_path_loc(nextToStart)
-            wireGeom.add_path_loc(nextToEnd)
-            wireGeom.add_path_loc(end)
-            self.wireGeoms.append(wireGeom)
+            wire_geom.add_path_loc(start)
+            wire_geom.add_path_loc(next_to_start)
+            wire_geom.add_path_loc(next_to_end)
+            wire_geom.add_path_loc(end)
+            self.wire_geoms.append(wire_geom)
 
-            refX += 1
-            refY -= 1
+            ref_x += 1
+            ref_y -= 1
 
-    def generateEastStairWires(self) -> None:
+    def generate_east_stair_wires(self) -> None:
         """Generate stair-like wires for east direction routing.
 
         Creates a series of L-shaped wire segments that form a stair-like pattern for
         routing connections eastward across multiple tiles. Each wire starts at the
         right edge, goes to a stair step, then continues to the left edge.
         """
-        totalWires = self.groupWires * (abs(self.offset) - 1)
-        refX = self.refX
-        refY = self.refY
+        total_wires = self.group_wires * (abs(self.offset) - 1)
+        ref_x = self.ref_x
+        ref_y = self.ref_y
 
-        for i in range(totalWires):
-            wireGeom = WireGeometry(f"{self.name} #{i}")
-            start = Location(self.tileWidth, refY)
-            nextToStart = Location(refX, refY)
-            nextToEnd = Location(refX, refY + self.groupWires)
-            end = Location(0, refY + self.groupWires)
+        for i in range(total_wires):
+            wire_geom = WireGeometry(f"{self.name} #{i}")
+            start = Location(self.tile_width, ref_y)
+            next_to_start = Location(ref_x, ref_y)
+            next_to_end = Location(ref_x, ref_y + self.group_wires)
+            end = Location(0, ref_y + self.group_wires)
 
-            wireGeom.add_path_loc(start)
-            wireGeom.add_path_loc(nextToStart)
-            wireGeom.add_path_loc(nextToEnd)
-            wireGeom.add_path_loc(end)
-            self.wireGeoms.append(wireGeom)
+            wire_geom.add_path_loc(start)
+            wire_geom.add_path_loc(next_to_start)
+            wire_geom.add_path_loc(next_to_end)
+            wire_geom.add_path_loc(end)
+            self.wire_geoms.append(wire_geom)
 
-            refX += 1
-            refY += 1
+            ref_x += 1
+            ref_y += 1
 
-    def generateWestStairWires(self) -> None:
+    def generate_west_stair_wires(self) -> None:
         """Generate stair-like wires for west direction routing.
 
         Creates a series of L-shaped wire segments that form a stair-like pattern for
         routing connections westward across multiple tiles. Each wire starts at the
         right edge, goes to a stair step, then continues to the left edge.
         """
-        totalWires = self.groupWires * (abs(self.offset) - 1)
-        refX = self.refX
-        refY = self.refY
+        total_wires = self.group_wires * (abs(self.offset) - 1)
+        ref_x = self.ref_x
+        ref_y = self.ref_y
 
-        for i in range(totalWires):
-            wireGeom = WireGeometry(f"{self.name} #{i}")
-            start = Location(self.tileWidth, refY)
-            nextToStart = Location(refX, refY)
-            nextToEnd = Location(refX, refY - self.groupWires)
-            end = Location(0, refY - self.groupWires)
+        for i in range(total_wires):
+            wire_geom = WireGeometry(f"{self.name} #{i}")
+            start = Location(self.tile_width, ref_y)
+            next_to_start = Location(ref_x, ref_y)
+            next_to_end = Location(ref_x, ref_y - self.group_wires)
+            end = Location(0, ref_y - self.group_wires)
 
-            wireGeom.add_path_loc(start)
-            wireGeom.add_path_loc(nextToStart)
-            wireGeom.add_path_loc(nextToEnd)
-            wireGeom.add_path_loc(end)
-            self.wireGeoms.append(wireGeom)
+            wire_geom.add_path_loc(start)
+            wire_geom.add_path_loc(next_to_start)
+            wire_geom.add_path_loc(next_to_end)
+            wire_geom.add_path_loc(end)
+            self.wire_geoms.append(wire_geom)
 
-            refX += 1
-            refY -= 1
+            ref_x += 1
+            ref_y -= 1
 
     def save_to_csv(self, writer: "Writer") -> None:
         """Save all stair wire geometries to CSV format.
@@ -317,8 +317,8 @@ class StairWires:
         writer : Writer
             The CSV writer object to use for output
         """
-        for wireGeom in self.wireGeoms:
-            wireGeom.save_to_csv(writer)
+        for wire_geom in self.wire_geoms:
+            wire_geom.save_to_csv(writer)
 
 
 class WireConstraints:
@@ -326,65 +326,65 @@ class WireConstraints:
 
     Attributes
     ----------
-    northPositions : list[int]
+    north_positions : list[int]
         Positions where wires arrive at the north border
-    southPositions : list[int]
+    south_positions : list[int]
         Positions where wires arrive at the south border
-    eastPositions : list[int]
+    east_positions : list[int]
         Positions where wires arrive at the east border
-    westPositions : list[int]
+    west_positions : list[int]
         Positions where wires arrive at the west border
     """
 
-    northPositions: list[int]
-    southPositions: list[int]
-    eastPositions: list[int]
-    westPositions: list[int]
+    north_positions: list[int]
+    south_positions: list[int]
+    east_positions: list[int]
+    west_positions: list[int]
 
     def __init__(self) -> None:
-        self.northPositions = []
-        self.southPositions = []
-        self.eastPositions = []
-        self.westPositions = []
+        self.north_positions = []
+        self.south_positions = []
+        self.east_positions = []
+        self.west_positions = []
 
-    def add_constraints_of(self, stairWires: StairWires) -> None:
+    def add_constraints_of(self, stair_wires: StairWires) -> None:
         """Add constraints from a stair wires structure.
 
         Parameters
         ----------
-        stairWires : StairWires
+        stair_wires : StairWires
             The stair wires structure to extract constraints from
         """
-        totalWires = stairWires.groupWires * (abs(stairWires.offset) - 1)
+        total_wires = stair_wires.group_wires * (abs(stair_wires.offset) - 1)
 
-        if stairWires.direction == Direction.NORTH:
-            refX = stairWires.refX
+        if stair_wires.direction == Direction.NORTH:
+            ref_x = stair_wires.ref_x
 
-            for _i in range(totalWires):
-                self.northPositions.append(refX)
-                self.southPositions.append(refX - stairWires.groupWires)
-                refX -= 1
+            for _i in range(total_wires):
+                self.north_positions.append(ref_x)
+                self.south_positions.append(ref_x - stair_wires.group_wires)
+                ref_x -= 1
 
-        if stairWires.direction == Direction.SOUTH:
-            refX = stairWires.refX
+        if stair_wires.direction == Direction.SOUTH:
+            ref_x = stair_wires.ref_x
 
-            for _i in range(totalWires):
-                self.northPositions.append(refX)
-                self.southPositions.append(refX + stairWires.groupWires)
-                refX += 1
+            for _i in range(total_wires):
+                self.north_positions.append(ref_x)
+                self.south_positions.append(ref_x + stair_wires.group_wires)
+                ref_x += 1
 
-        if stairWires.direction == Direction.EAST:
-            refY = stairWires.refY
+        if stair_wires.direction == Direction.EAST:
+            ref_y = stair_wires.ref_y
 
-            for _i in range(totalWires):
-                self.eastPositions.append(refY)
-                self.westPositions.append(refY + stairWires.groupWires)
-                refY += 1
+            for _i in range(total_wires):
+                self.east_positions.append(ref_y)
+                self.west_positions.append(ref_y + stair_wires.group_wires)
+                ref_y += 1
 
-        if stairWires.direction == Direction.WEST:
-            refY = stairWires.refY
+        if stair_wires.direction == Direction.WEST:
+            ref_y = stair_wires.ref_y
 
-            for _i in range(totalWires):
-                self.eastPositions.append(refY)
-                self.westPositions.append(refY - stairWires.groupWires)
-                refY -= 1
+            for _i in range(total_wires):
+                self.east_positions.append(ref_y)
+                self.west_positions.append(ref_y - stair_wires.group_wires)
+                ref_y -= 1

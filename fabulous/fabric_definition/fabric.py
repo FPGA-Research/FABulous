@@ -249,13 +249,13 @@ class Fabric:
 
         # SJUMP wires route a basic tile to a BEL hosted in its supertile's
         # master tile; they are only meaningful inside a supertile. A tile that
-        # belongs to a supertile carries partOfSuperTile (set by the parser), so
+        # belongs to a supertile carries part_of_super_tile (set by the parser), so
         # reject any SJUMP-declaring tile that is not flagged as such.
         for row in self.tile:
             for tile in row:
                 if tile is None:
                     continue
-                if tile.get_sjump_ports() and not tile.partOfSuperTile:
+                if tile.get_sjump_ports() and not tile.part_of_super_tile:
                     raise ValueError(
                         f"Tile '{tile.name}' declares SJUMP wires but is not part "
                         "of any supertile. SJUMP wires route to a supertile-hosted "
@@ -270,7 +270,7 @@ class Fabric:
                         placements_per_cell[(base_x + local_x, base_y + local_y)] += 1
         for y, row in enumerate(self.tile):
             for x, tile in enumerate(row):
-                if tile is None or not tile.partOfSuperTile:
+                if tile is None or not tile.part_of_super_tile:
                     continue
                 placements = placements_per_cell[(x, y)]
                 if placements == 0:
@@ -818,7 +818,7 @@ class Fabric:
         result: list[Tile | SuperTile] = []
 
         # Add all regular tiles from tile_dic
-        result.extend([i for i in self.tile_dic.values() if not i.partOfSuperTile])
+        result.extend([i for i in self.tile_dic.values() if not i.part_of_super_tile])
 
         result.extend(self.super_tile_dic.values())
 

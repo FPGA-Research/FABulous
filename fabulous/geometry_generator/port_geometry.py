@@ -50,7 +50,7 @@ class PortGeometry:
         cardinal direction, matching `TilePort.wire_direction`.
     group_id : int
         ID of the port group.
-    groupWires : int
+    group_wires : int
         Number of wires in the port group.
     next_id : int
         ID of the next port in the group.
@@ -67,7 +67,7 @@ class PortGeometry:
     offset: int = 0
     wire_direction: Direction = Direction.JUMP
     group_id: int = 0
-    groupWires: int = 0
+    group_wires: int = 0
     next_id: int = 1
 
     def save_to_csv(self, writer: "Writer") -> None:
