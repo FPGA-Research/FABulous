@@ -580,7 +580,7 @@ class UserDesignCommandSet(ReplCommandSet):
         paths: list[Path] = []
         for p in files:
             if not p.is_absolute():
-                p = repl.projectDir / p
+                p = repl.project_dir / p
             resolve_path: Path = p.absolute()
             if not resolve_path.exists():
                 raise FileNotFoundError(f"{resolve_path} does not exist")
@@ -589,23 +589,23 @@ class UserDesignCommandSet(ReplCommandSet):
         # Output paths must be absolute: the task runs with cwd=.FABulous/.
         json_file = json or paths[0].with_suffix(".json")
         if not json_file.is_absolute():
-            json_file = (repl.projectDir / json_file).resolve()
+            json_file = (repl.project_dir / json_file).resolve()
 
         fasm_file = fasm or json_file.with_suffix(".fasm")
         if not fasm_file.is_absolute():
-            fasm_file = (repl.projectDir / fasm_file).resolve()
+            fasm_file = (repl.project_dir / fasm_file).resolve()
 
         log_file = log or json_file.parent / (
             json_file.with_suffix("").name + "_npnr_log.txt"
         )
         if not log_file.is_absolute():
-            log_file = (repl.projectDir / log_file).resolve()
+            log_file = (repl.project_dir / log_file).resolve()
 
         bin_file = bin_file or fasm_file.with_suffix(".bin")
         if not bin_file.is_absolute():
-            bin_file = (repl.projectDir / bin_file).resolve()
+            bin_file = (repl.project_dir / bin_file).resolve()
 
-        task_dir = repl.projectDir / "Test"
+        task_dir = repl.project_dir / "Test"
         compile_taskfile = task_dir / "Taskfile.yml"
         if not compile_taskfile.exists():
             raise FileNotFoundError(
@@ -617,7 +617,7 @@ class UserDesignCommandSet(ReplCommandSet):
         design_files = " ".join(f'"{p}"' for p in paths)
         if not (pnr_only or bitgen_only):
             synth_extra_args = pre_rework_synth_compat_args(
-                repl.projectDir, ctx.yosys_path, synth_extra_args
+                repl.project_dir, ctx.yosys_path, synth_extra_args
             )
             if repl.extension == "vhdl":
                 # The Yosys GHDL plugin takes its file arguments verbatim, quotes
@@ -637,11 +637,11 @@ class UserDesignCommandSet(ReplCommandSet):
         task_vars: dict[str, str] = {
             "YOSYS_PATH": str(ctx.yosys_path),
             "NEXTPNR_PATH": str(ctx.nextpnr_path),
-            "FAB_PROJ_ROOT": str(repl.projectDir),
+            "FAB_PROJ_ROOT": str(repl.project_dir),
             "DESIGN": paths[0].stem,
             "TOP_WRAPPER": top,
             "DESIGN_FILES": design_files,
-            "TOP_WRAPPER_FILE": str(repl.projectDir / "user_design" / "top_wrapper.v"),
+            "TOP_WRAPPER_FILE": str(repl.project_dir / "user_design" / "top_wrapper.v"),
             "JSON_FILE": str(json_file),
             "FASM_FILE": str(fasm_file),
             "BIN_FILE": str(bin_file),
@@ -755,10 +755,10 @@ class UserDesignCommandSet(ReplCommandSet):
         behavioural core for gate-level simulation.
         """
         repl = self._cmd
-        if file.is_relative_to(repl.projectDir):
+        if file.is_relative_to(repl.project_dir):
             bitstream_path = file
         else:
-            bitstream_path = repl.projectDir / file
+            bitstream_path = repl.project_dir / file
 
         if bitstream_path.suffix != ".bin":
             raise InvalidFileType(
@@ -772,7 +772,7 @@ class UserDesignCommandSet(ReplCommandSet):
                 "compile_design. Potentially the bitstream generation failed."
             )
 
-        test_path = repl.projectDir / "Test"
+        test_path = repl.project_dir / "Test"
         taskfile = test_path / "Taskfile.yml"
         makefile = test_path / "Makefile"
 
@@ -811,7 +811,7 @@ class UserDesignCommandSet(ReplCommandSet):
                     f"No Taskfile.yml found in {test_path}. Gate-level simulation "
                     "requires the Taskfile flow."
                 )
-            gl_sources = collect_gl_sources(repl.projectDir, gl_sim_libs or [])
+            gl_sources = collect_gl_sources(repl.project_dir, gl_sim_libs or [])
             task_vars["GL_SOURCES"] = " ".join(f'"{p}"' for p in gl_sources)
             logger.info(f"Running gate-level simulation for {design_name} via Taskfile")
             run_task(

@@ -26,7 +26,7 @@ def compile_cli(
     library, and a design file so that do_compile_design can find everything it
     needs. get_context is patched on the module under test.
     """
-    test_dir = cli.projectDir / "Test"
+    test_dir = cli.project_dir / "Test"
     test_dir.mkdir(exist_ok=True)
     (test_dir / "Taskfile.yml").write_text(
         "tasks:\n"
@@ -38,7 +38,7 @@ def compile_cli(
         "  run-bitgen: {}\n"
     )
 
-    user_design = cli.projectDir / "user_design"
+    user_design = cli.project_dir / "user_design"
     user_design.mkdir(exist_ok=True)
     (user_design / "top_wrapper.v").write_text("")
     (user_design / "my_design.v").write_text("")
@@ -71,7 +71,7 @@ def test_compile_design_task_dispatch(
     expected_tasks: list[str],
 ) -> None:
     """Verify the correct task(s) are called for each flag combination."""
-    design_file = compile_cli.projectDir / "user_design" / "my_design.v"
+    design_file = compile_cli.project_dir / "user_design" / "my_design.v"
     mock_run_task = mocker.patch("fabulous.fabulous_repl.cmd_user_design.run_task")
 
     run_cmd(compile_cli, f"compile_design {design_file} {cli_flags}")
@@ -86,7 +86,7 @@ def test_compile_design_task_vars(
     compile_cli: FABulousREPL, mocker: MockerFixture
 ) -> None:
     """Verify all expected task variables are passed with correct values."""
-    design_file = compile_cli.projectDir / "user_design" / "my_design.v"
+    design_file = compile_cli.project_dir / "user_design" / "my_design.v"
     mock_run_task = mocker.patch("fabulous.fabulous_repl.cmd_user_design.run_task")
 
     run_cmd(compile_cli, f"compile_design {design_file}")
@@ -102,7 +102,7 @@ def test_compile_design_task_vars(
     assert task_vars["LOG_FILE"].endswith("_npnr_log.txt")
     assert task_vars["YOSYS_PATH"] == "/usr/bin/yosys"
     assert task_vars["NEXTPNR_PATH"] == "/usr/bin/nextpnr-generic"
-    assert task_vars["FAB_PROJ_ROOT"] == str(compile_cli.projectDir)
+    assert task_vars["FAB_PROJ_ROOT"] == str(compile_cli.project_dir)
     assert "top_wrapper.v" in task_vars["TOP_WRAPPER_FILE"]
     assert task_vars["SYNTH_EXTRA_ARGS"] == ""
     assert task_vars["YOSYS_EXTRA_ARGS"] == ""
@@ -129,7 +129,7 @@ def test_compile_design_design_files_survive_spaces(
 ) -> None:
     """DESIGN_FILES keeps a path with spaces in one word for Yosys."""
     compile_cli.extension = extension
-    design_file = compile_cli.projectDir / design_dir / f"my_design.{extension}"
+    design_file = compile_cli.project_dir / design_dir / f"my_design.{extension}"
     design_file.parent.mkdir(exist_ok=True)
     design_file.write_text("")
     mock_run_task = mocker.patch("fabulous.fabulous_repl.cmd_user_design.run_task")
@@ -145,14 +145,14 @@ def test_compile_design_design_files_survive_spaces(
 
     run_cmd(compile_cli, f'compile_design "{design_file}" {flags}')
     task_vars = mock_run_task.call_args.args[2]
-    assert task_vars["DESIGN_FILES"] == expected.format(project=compile_cli.projectDir)
+    assert task_vars["DESIGN_FILES"] == expected.format(project=compile_cli.project_dir)
 
 
 def test_compile_design_default_paths_chain_from_json(
     compile_cli: FABulousREPL, mocker: MockerFixture
 ) -> None:
     """Verify FASM/BIN/LOG default paths are derived from JSON_FILE."""
-    design_file = compile_cli.projectDir / "user_design" / "my_design.v"
+    design_file = compile_cli.project_dir / "user_design" / "my_design.v"
     mock_run_task = mocker.patch("fabulous.fabulous_repl.cmd_user_design.run_task")
 
     run_cmd(compile_cli, f"compile_design {design_file}")
@@ -173,20 +173,20 @@ def test_compile_design_task_dir(
     compile_cli: FABulousREPL, mocker: MockerFixture
 ) -> None:
     """Verify run_task is called with Test as the task directory."""
-    design_file = compile_cli.projectDir / "user_design" / "my_design.v"
+    design_file = compile_cli.project_dir / "user_design" / "my_design.v"
     mock_run_task = mocker.patch("fabulous.fabulous_repl.cmd_user_design.run_task")
 
     run_cmd(compile_cli, f"compile_design {design_file}")
 
     task_dir = mock_run_task.call_args.args[1]
-    assert task_dir == compile_cli.projectDir / "Test"
+    assert task_dir == compile_cli.project_dir / "Test"
 
 
 def test_compile_design_extra_args(
     compile_cli: FABulousREPL, mocker: MockerFixture
 ) -> None:
     """Verify all extra args are forwarded verbatim to task variables."""
-    design_file = compile_cli.projectDir / "user_design" / "my_design.v"
+    design_file = compile_cli.project_dir / "user_design" / "my_design.v"
     mock_run_task = mocker.patch("fabulous.fabulous_repl.cmd_user_design.run_task")
 
     run_cmd(
@@ -221,7 +221,7 @@ def test_compile_design_nextpnr_verbose(
     expected: str,
 ) -> None:
     """Verify NEXTPNR_VERBOSE is set based on CLI verbose/debug flags."""
-    design_file = compile_cli.projectDir / "user_design" / "my_design.v"
+    design_file = compile_cli.project_dir / "user_design" / "my_design.v"
     compile_cli.verbose = verbose
     compile_cli.debug = debug
     mock_run_task = mocker.patch("fabulous.fabulous_repl.cmd_user_design.run_task")
@@ -236,7 +236,7 @@ def test_compile_design_top_override(
     compile_cli: FABulousREPL, mocker: MockerFixture
 ) -> None:
     """Verify -top propagates to the TOP_WRAPPER task var."""
-    design_file = compile_cli.projectDir / "user_design" / "my_design.v"
+    design_file = compile_cli.project_dir / "user_design" / "my_design.v"
     mock_run_task = mocker.patch("fabulous.fabulous_repl.cmd_user_design.run_task")
 
     run_cmd(compile_cli, f"compile_design {design_file} -top my_top")
@@ -262,14 +262,14 @@ def test_compile_design_relative_output_override(
     filename: str,
     task_var: str,
 ) -> None:
-    """Relative output paths resolve against projectDir."""
-    design_file = compile_cli.projectDir / "user_design" / "my_design.v"
+    """Relative output paths resolve against project_dir."""
+    design_file = compile_cli.project_dir / "user_design" / "my_design.v"
     mock_run_task = mocker.patch("fabulous.fabulous_repl.cmd_user_design.run_task")
 
     run_cmd(compile_cli, f"compile_design {design_file} {flag} {filename}")
 
     task_vars = mock_run_task.call_args.args[2]
-    expected = (compile_cli.projectDir / filename).resolve()
+    expected = (compile_cli.project_dir / filename).resolve()
     assert task_vars[task_var] == str(expected)
 
 
@@ -292,7 +292,7 @@ def test_compile_design_absolute_output_override(
     task_var: str,
 ) -> None:
     """Absolute output paths are preserved unchanged."""
-    design_file = compile_cli.projectDir / "user_design" / "my_design.v"
+    design_file = compile_cli.project_dir / "user_design" / "my_design.v"
     abs_path = tmp_path / filename
     mock_run_task = mocker.patch("fabulous.fabulous_repl.cmd_user_design.run_task")
 
@@ -317,7 +317,7 @@ def test_compile_design_tool_help(
     expected_in_args: str,
 ) -> None:
     """Verify --yosys-synth-help and --nextpnr-help call the tool and skip tasks."""
-    design_file = compile_cli.projectDir / "user_design" / "my_design.v"
+    design_file = compile_cli.project_dir / "user_design" / "my_design.v"
     mock_run_task = mocker.patch("fabulous.fabulous_repl.cmd_user_design.run_task")
     mock_subprocess = mocker.patch("fabulous.fabulous_repl.cmd_user_design.sp.run")
 
@@ -332,8 +332,8 @@ def test_compile_design_no_taskfile(
     compile_cli: FABulousREPL, mocker: MockerFixture
 ) -> None:
     """Verify FileNotFoundError when Test/Taskfile.yml is absent."""
-    design_file = compile_cli.projectDir / "user_design" / "my_design.v"
-    (compile_cli.projectDir / "Test" / "Taskfile.yml").unlink()
+    design_file = compile_cli.project_dir / "user_design" / "my_design.v"
+    (compile_cli.project_dir / "Test" / "Taskfile.yml").unlink()
     mocker.patch("fabulous.fabulous_repl.cmd_user_design.run_task")
 
     # Call the undecorated implementation directly so the exception surfaces
@@ -350,7 +350,7 @@ def test_compile_design_nonexistent_file(
 ) -> None:
     """Verify the command logs an error and does not call run_task for missing files."""
     mock_run_task = mocker.patch("fabulous.fabulous_repl.cmd_user_design.run_task")
-    bogus = compile_cli.projectDir / "user_design" / "does_not_exist.v"
+    bogus = compile_cli.project_dir / "user_design" / "does_not_exist.v"
 
     run_cmd(compile_cli, f"compile_design {bogus}")
 

@@ -35,7 +35,7 @@ class MUX8LUTProtocol(Protocol):
     M_EF: LogicObject  # MUX output EF (handle)
 
 
-def test_MUX8LUT_verilog_rtl(cocotb_runner: CocotbRunner) -> None:
+def test_mux8lut_verilog_rtl(cocotb_runner: CocotbRunner) -> None:
     """Test the MUX8LUT_frame_config_mux module with Verilog source."""
     cocotb_runner(
         sources=[
@@ -47,7 +47,7 @@ def test_MUX8LUT_verilog_rtl(cocotb_runner: CocotbRunner) -> None:
     )
 
 
-def test_MUX8LUT_vhdl_rtl(cocotb_runner: CocotbRunner) -> None:
+def test_mux8lut_vhdl_rtl(cocotb_runner: CocotbRunner) -> None:
     """Test the MUX8LUT_frame_config_mux module with VHDL source."""
     cocotb_runner(
         sources=[
@@ -79,186 +79,186 @@ class MUX8LUTModel:
     _ConfigBits = 0  # 2-bit configuration
 
     @property
-    def A(self) -> int:
+    def a(self) -> int:
         """Input A."""
         return self._A
 
-    @A.setter
-    def A(self, value: int) -> None:
+    @a.setter
+    def a(self, value: int) -> None:
         self._A = value & 1  # Ensure single bit
 
     @property
-    def B(self) -> int:
+    def b(self) -> int:
         """Input B."""
         return self._B
 
-    @B.setter
-    def B(self, value: int) -> None:
+    @b.setter
+    def b(self, value: int) -> None:
         self._B = value & 1  # Ensure single bit
 
     @property
-    def C(self) -> int:
+    def c(self) -> int:
         """Input C."""
         return self._C
 
-    @C.setter
-    def C(self, value: int) -> None:
+    @c.setter
+    def c(self, value: int) -> None:
         self._C = value & 1  # Ensure single bit
 
     @property
-    def D(self) -> int:
+    def d(self) -> int:
         """Input D."""
         return self._D
 
-    @D.setter
-    def D(self, value: int) -> None:
+    @d.setter
+    def d(self, value: int) -> None:
         self._D = value & 1  # Ensure single bit
 
     @property
-    def E(self) -> int:
+    def e(self) -> int:
         """Input E."""
         return self._E
 
-    @E.setter
-    def E(self, value: int) -> None:
+    @e.setter
+    def e(self, value: int) -> None:
         self._E = value & 1  # Ensure single bit
 
     @property
-    def F(self) -> int:
+    def f(self) -> int:
         """Input F."""
         return self._F
 
-    @F.setter
-    def F(self, value: int) -> None:
+    @f.setter
+    def f(self, value: int) -> None:
         self._F = value & 1  # Ensure single bit
 
     @property
-    def G(self) -> int:
+    def g(self) -> int:
         """Input G."""
         return self._G
 
-    @G.setter
-    def G(self, value: int) -> None:
+    @g.setter
+    def g(self, value: int) -> None:
         self._G = value & 1  # Ensure single bit
 
     @property
-    def H(self) -> int:
+    def h(self) -> int:
         """Input H."""
         return self._H
 
-    @H.setter
-    def H(self, value: int) -> None:
+    @h.setter
+    def h(self, value: int) -> None:
         self._H = value & 1  # Ensure single bit
 
     @property
-    def S(self) -> int:
+    def s(self) -> int:
         """4-bit select signal."""
         return self._S
 
-    @S.setter
-    def S(self, value: int) -> None:
+    @s.setter
+    def s(self, value: int) -> None:
         self._S = value & 0xF  # Ensure 4-bit value
 
     @property
-    def ConfigBits(self) -> int:
+    def config_bits(self) -> int:
         """2-bit configuration bits."""
         return self._ConfigBits
 
-    @ConfigBits.setter
-    def ConfigBits(self, value: int) -> None:
+    @config_bits.setter
+    def config_bits(self, value: int) -> None:
         self._ConfigBits = value & 0x3  # Ensure 2-bit value
 
     @classmethod
-    def mux2(cls, A: int, B: int, S: int) -> int:
-        return B if (S & 1) else A
+    def mux2(cls, a: int, b: int, s: int) -> int:
+        return b if (s & 1) else a
 
     @property
-    def _S0(self) -> int:
-        return self.S & 1
+    def _s0(self) -> int:
+        return self.s & 1
 
     @property
-    def _S1(self) -> int:
-        return (self.S >> 1) & 1
+    def _s1(self) -> int:
+        return (self.s >> 1) & 1
 
     @property
-    def _S2(self) -> int:
-        return (self.S >> 2) & 1
+    def _s2(self) -> int:
+        return (self.s >> 2) & 1
 
     @property
-    def _S3(self) -> int:
-        return (self.S >> 3) & 1
+    def _s3(self) -> int:
+        return (self.s >> 3) & 1
 
     @property
     def _c0(self) -> int:
-        return self.ConfigBits & 1
+        return self.config_bits & 1
 
     @property
     def _c1(self) -> int:
-        return (self.ConfigBits >> 1) & 1
+        return (self.config_bits >> 1) & 1
 
     @property
-    def _AB(self) -> int:
-        return self.mux2(self.A, self.B, self._S0)
+    def _ab(self) -> int:
+        return self.mux2(self.a, self.b, self._s0)
 
     @property
-    def _CD(self) -> int:
-        return self.mux2(self.C, self.D, self._sCD)
+    def _cd(self) -> int:
+        return self.mux2(self.c, self.d, self._s_cd)
 
     @property
-    def _EF(self) -> int:
-        return self.mux2(self.E, self.F, self._sEF)
+    def _ef(self) -> int:
+        return self.mux2(self.e, self.f, self._s_ef)
 
     @property
-    def _GH(self) -> int:
-        return self.mux2(self.G, self.H, self._sGH)
+    def _gh(self) -> int:
+        return self.mux2(self.g, self.h, self._s_gh)
 
     @property
-    def _sCD(self) -> int:
-        return self.mux2(self._S1, self._S0, self._c0)
+    def _s_cd(self) -> int:
+        return self.mux2(self._s1, self._s0, self._c0)
 
     @property
-    def _sEF(self) -> int:
-        return self.mux2(self._S2, self._S0, self._c1)
+    def _s_ef(self) -> int:
+        return self.mux2(self._s2, self._s0, self._c1)
 
     @property
-    def _sGH(self) -> int:
-        return self.mux2(self._sEH, self._sEF, self._c0)
+    def _s_gh(self) -> int:
+        return self.mux2(self._s_eh, self._s_ef, self._c0)
 
     @property
-    def _sEH(self) -> int:
-        return self.mux2(self._S3, self._S1, self._c1)
+    def _s_eh(self) -> int:
+        return self.mux2(self._s3, self._s1, self._c1)
 
     @property
-    def _AD(self) -> int:
-        return self.mux2(self._AB, self._CD, self._S1)
+    def _ad(self) -> int:
+        return self.mux2(self._ab, self._cd, self._s1)
 
     @property
-    def _EH(self) -> int:
-        return self.mux2(self._EF, self._GH, self._sEH)
+    def _eh(self) -> int:
+        return self.mux2(self._ef, self._gh, self._s_eh)
 
     @property
-    def _AH(self) -> int:
-        return self.mux2(self._AD, self._EH, self._S3)
+    def _ah(self) -> int:
+        return self.mux2(self._ad, self._eh, self._s3)
 
     @property
-    def _EH_GH(self) -> int:
-        return self.mux2(self._GH, self._EH, self._c0)
+    def _eh_gh(self) -> int:
+        return self.mux2(self._gh, self._eh, self._c0)
 
     @property
-    def M_AB(self) -> int:
-        return self._AB
+    def m_ab(self) -> int:
+        return self._ab
 
     @property
-    def M_AD(self) -> int:
-        return self.mux2(self._CD, self._AD, self._c0)
+    def m_ad(self) -> int:
+        return self.mux2(self._cd, self._ad, self._c0)
 
     @property
-    def M_AH(self) -> int:
-        return self.mux2(self._EH_GH, self._AH, self._c1)
+    def m_ah(self) -> int:
+        return self.mux2(self._eh_gh, self._ah, self._c1)
 
     @property
-    def M_EF(self) -> int:
-        return self._EF
+    def m_ef(self) -> int:
+        return self._ef
 
 
 async def setup_dut(dut: MUX8LUTProtocol) -> None:
@@ -306,36 +306,36 @@ async def cocotb_test_mux8lut_selection(dut: MUX8LUTProtocol) -> None:
     for s in range(16):  # 4-bit select supports 0-15
         for c in range(4):  # 2-bit config supports 0-3
             # Set inputs in both DUT and model
-            dut.A.value = model.A = randint(0, 1)
-            dut.B.value = model.B = randint(0, 1)
-            dut.C.value = model.C = randint(0, 1)
-            dut.D.value = model.D = randint(0, 1)
-            dut.E.value = model.E = randint(0, 1)
-            dut.F.value = model.F = randint(0, 1)
-            dut.G.value = model.G = randint(0, 1)
-            dut.H.value = model.H = randint(0, 1)
+            dut.A.value = model.a = randint(0, 1)
+            dut.B.value = model.b = randint(0, 1)
+            dut.C.value = model.c = randint(0, 1)
+            dut.D.value = model.d = randint(0, 1)
+            dut.E.value = model.e = randint(0, 1)
+            dut.F.value = model.f = randint(0, 1)
+            dut.G.value = model.g = randint(0, 1)
+            dut.H.value = model.h = randint(0, 1)
 
             # Set select and config in both DUT and model
-            dut.S.value = model.S = s
-            dut.ConfigBits.value = model.ConfigBits = c
+            dut.S.value = model.s = s
+            dut.ConfigBits.value = model.config_bits = c
 
             # CocoTB timing: Allow signal propagation through combinational logic
             await Timer(Decimal(20), unit="ps")
 
             # Check all MUX outputs
-            assert int(dut.M_AB.value) == model.M_AB, (
-                f"Select {s}, Config {c}: M_AB expected {model.M_AB}, "
+            assert int(dut.M_AB.value) == model.m_ab, (
+                f"Select {s}, Config {c}: M_AB expected {model.m_ab}, "
                 f"got {int(dut.M_AB.value)}"
             )
-            assert int(dut.M_AD.value) == model.M_AD, (
-                f"Select {s}, Config {c}: M_AD expected {model.M_AD}, "
+            assert int(dut.M_AD.value) == model.m_ad, (
+                f"Select {s}, Config {c}: M_AD expected {model.m_ad}, "
                 f"got {int(dut.M_AD.value)}"
             )
-            assert int(dut.M_AH.value) == model.M_AH, (
-                f"Select {s}, Config {c}: M_AH expected {model.M_AH}, "
+            assert int(dut.M_AH.value) == model.m_ah, (
+                f"Select {s}, Config {c}: M_AH expected {model.m_ah}, "
                 f"got {int(dut.M_AH.value)}"
             )
-            assert int(dut.M_EF.value) == model.M_EF, (
-                f"Select {s}, Config {c}: M_EF expected {model.M_EF}, "
+            assert int(dut.M_EF.value) == model.m_ef, (
+                f"Select {s}, Config {c}: M_EF expected {model.m_ef}, "
                 f"got {int(dut.M_EF.value)}"
             )

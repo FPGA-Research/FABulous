@@ -252,7 +252,7 @@ from fabulous.plugins.manager import PluginManager
 manager = PluginManager.create()
 writer = manager.make_writer(HDLType.VERILOG)
 fab_api = FABulous_API(writer, plugin_manager=manager)
-fab_api.loadFabric(Path('fabric.csv'))
+fab_api.load_fabric(Path('fabric.csv'))
 
 # load or construct a TimingModelConfig (validate with Pydantic)
 config = TimingModelConfig.model_validate_json(Path('my_config.json').read_text())

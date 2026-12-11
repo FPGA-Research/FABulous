@@ -26,8 +26,8 @@ For more details about the available commands, please refer to the [Interactive 
 - `set <name> <value>` / `get <name>` (`cmd2` Settable integration).
 
 ```bash
-FABulous> set projectDir /path/to/project
-FABulous> get projectDir
+FABulous> set project_dir /path/to/project
+FABulous> get project_dir
 /path/to/project
 ```
 

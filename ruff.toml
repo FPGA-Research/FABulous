@@ -146,18 +146,6 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 "tests/repl_test/test_arguments.py" = ["D", "ARG002", "TID251"]
 "tests/repl_test/test_cli.py" = ["D", "ARG002", "TID251"]
 
-
-[lint.extend-per-file-ignores]
-"fabulous/fabric_definition/yosys_obj.py" = ["N802"]
-"fabulous/fabulous_api.py" = ["N802"]
-"fabulous/fabulous_repl/cmd_gui.py" = ["N802"]
-"fabulous/fabulous_repl/fabulous_repl.py" = ["N815"]
-"tests/gds_flow_test/script_test/test_odb_power.py" = ["N803"]
-"tests/primitive_test/test_MULADD_rtl.py" = ["N802", "N806"]
-"tests/primitive_test/test_MUX8LUT_rtl.py" = ["N802", "N803"]
-"tests/repl_test/test_cli.py" = ["N802"]
-"tests/utils_test/test_yosys_obj.py" = ["N802", "N806"]
-
 [lint.flake8-tidy-imports.banned-api]
 "unittest.mock".msg = "Use the pytest-mock `mocker` fixture."
 "logging".msg = "Log with `from loguru import logger`."

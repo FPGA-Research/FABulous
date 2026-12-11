@@ -193,9 +193,9 @@ def load_default_fabric(repl: FABulousREPL) -> None:
     typer.Exit
         If `fabric.csv` exists but fails to load.
     """
-    if not repl.csvFile.exists():
+    if not repl.csv_file.exists():
         logger.info(
-            f"{repl.csvFile} not found, skipping the automatic fabric load. "
+            f"{repl.csv_file} not found, skipping the automatic fabric load. "
             "Load the fabric definition with `load_fabric <file>`."
         )
         return

@@ -39,7 +39,7 @@ def test_print_bel_logs_object(
     cli: FABulousREPL, caplog: pytest.LogCaptureFixture
 ) -> None:
     """print_bel logs the resolved bel object without error."""
-    bel_name = next(iter(cli.fabulous_api.getBels())).name
+    bel_name = next(iter(cli.fabulous_api.get_bels())).name
     run_cmd(cli, f"print_bel {bel_name}")
     normalize_and_check_for_errors(caplog.text)
     assert cli.exit_code == 0
@@ -73,6 +73,6 @@ def test_tile_completer_returns_tile_names(cli: FABulousREPL) -> None:
 def test_bel_completer_returns_bel_names(cli: FABulousREPL) -> None:
     """The bel completer offers bel names (strings), reaching app state via _cmd."""
     names = _complete_names(cli, "print_bel")
-    expected = {bel.name for bel in cli.fabulous_api.getBels()}
+    expected = {bel.name for bel in cli.fabulous_api.get_bels()}
     assert set(names) == expected
     assert all(isinstance(n, str) for n in names)

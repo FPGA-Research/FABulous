@@ -144,7 +144,7 @@ class FABulous_API:
         self.writer = writer
         self.plugin_manager = plugin_manager
         if fabric_csv is not None:
-            self.loadFabric(Path(fabric_csv))
+            self.load_fabric(Path(fabric_csv))
 
     def set_writer_output_file(self, output_dir: Path) -> None:
         """Set the output file directory for the write object.
@@ -157,7 +157,7 @@ class FABulous_API:
         logger.info(f"Output file: {output_dir}")
         self.writer.out_file_name = output_dir
 
-    def loadFabric(self, fabric_dir: Path) -> None:
+    def load_fabric(self, fabric_dir: Path) -> None:
         """Load fabric data from a file.
 
         The file suffix selects a parser provider from the plugin manager, which
@@ -489,7 +489,7 @@ class FABulous_API:
         )
         return provider.generate(self.fabric, delay_model, target)
 
-    def getBels(self) -> list[Bel]:
+    def get_bels(self) -> list[Bel]:
         """Return all unique Bels within a fabric.
 
         Returns
@@ -744,7 +744,7 @@ class FABulous_API:
             case other:
                 raise ValueError(f"No fabric macro flow for {other.value}")
 
-    def genTileMacro(
+    def gen_tile_macro(
         self,
         tile_dir: Path,
         io_pin_config: Path,

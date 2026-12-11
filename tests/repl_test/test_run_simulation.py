@@ -23,7 +23,7 @@ _CMD_MODULE = "fabulous.fabulous_repl.cmd_user_design"
 
 def _make_bitstream(cli: FABulousREPL) -> Path:
     """Create a dummy ``.bin`` bitstream inside the project."""
-    bitstream = cli.projectDir / "sequential_16bit_en.bin"
+    bitstream = cli.project_dir / "sequential_16bit_en.bin"
     bitstream.write_bytes(b"\x00\x00\x00\x00")
     return bitstream
 
@@ -86,7 +86,7 @@ def test_gl_sim_libs_forwarded(cli: FABulousREPL, mocker: MockerFixture) -> None
         f"run_simulation --gl fst {bitstream} --gl-sim-libs a/*.v --gl-sim-libs b.v",
     )
 
-    assert collect.call_args.args[0] == cli.projectDir
+    assert collect.call_args.args[0] == cli.project_dir
     assert collect.call_args.args[1] == ["a/*.v", "b.v"]
 
 

@@ -617,7 +617,7 @@ class Netlist:
 
     def __init__(self, yj: YosysJson) -> None:
         self.yj = yj
-        self.top_name, self.top = yj.getTopModule()
+        self.top_name, self.top = yj.get_top_module()
 
     def port_net(self, name: str) -> BitVector:
         """Net IDs bound to top-level port `name`."""
@@ -638,12 +638,12 @@ class Netlist:
     def driver(self, bit: Bit) -> tuple[str, str]:
         """The `(instance, port)` driving net `bit` (`("", "z")` if undriven)."""
         assert isinstance(bit, int)
-        return self.yj.getNetPortSrcSinks(bit)[0]
+        return self.yj.get_net_port_src_sinks(bit)[0]
 
     def sinks(self, bit: Bit) -> list[tuple[str, str]]:
         """The `(instance, port)` terminals driven by net `bit`."""
         assert isinstance(bit, int)
-        return self.yj.getNetPortSrcSinks(bit)[1]
+        return self.yj.get_net_port_src_sinks(bit)[1]
 
 
 class GridConnectivity:

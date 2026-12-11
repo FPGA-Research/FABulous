@@ -222,7 +222,7 @@ def parse_bel_file(
 
     # Gathers port name and direction, filters out configbits as they show in ports.
     # modules should only contain one module
-    module_name, module_info = yosys_json.getTopModule()
+    module_name, module_info = yosys_json.get_top_module()
     for port_name, details in module_info.ports.items():
         if "ConfigBits" in port_name:
             continue

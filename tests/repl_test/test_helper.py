@@ -393,16 +393,16 @@ def test_clone_tile_various_src(
     if src_kind == "name":
         run_cmd(cli, "clone_tile LUT4AB MY_TILE")
     elif src_kind == "absolute":
-        src_path = str((cli.projectDir / "Tile" / "LUT4AB").resolve())
+        src_path = str((cli.project_dir / "Tile" / "LUT4AB").resolve())
         run_cmd(cli, f"clone_tile {src_path} MY_TILE")
     else:
         external_src = tmp_path / "external" / "LUT4AB"
-        shutil.copytree(cli.projectDir / "Tile" / "LUT4AB", external_src)
+        shutil.copytree(cli.project_dir / "Tile" / "LUT4AB", external_src)
         run_cmd(cli, f"clone_tile {external_src} MY_TILE")
 
     normalize_and_check_for_errors(caplog.text)
 
-    dst_dir = cli.projectDir / "Tile" / "MY_TILE"
+    dst_dir = cli.project_dir / "Tile" / "MY_TILE"
     assert dst_dir.is_dir()
     assert (dst_dir / "MY_TILE.csv").exists()
     assert not (dst_dir / "LUT4AB.csv").exists()
@@ -411,7 +411,7 @@ def test_clone_tile_various_src(
     assert "MY_TILE" in csv_content
     assert "LUT4AB" not in csv_content
 
-    fabric_csv = cli.csvFile.read_text(encoding="utf-8")
+    fabric_csv = cli.csv_file.read_text(encoding="utf-8")
     assert f"Tile,./{Path('Tile', 'MY_TILE', 'MY_TILE.csv')!s}" in fabric_csv
 
     lines = fabric_csv.splitlines()
@@ -429,7 +429,7 @@ def test_clone_supertile_creates_subtile_and_supertile_entries(
     run_cmd(cli, "clone_tile DSP MY_DSP")
     normalize_and_check_for_errors(caplog.text)
 
-    csv_text = cli.csvFile.read_text(encoding="utf-8")
+    csv_text = cli.csv_file.read_text(encoding="utf-8")
     assert (
         f"Tile,./{Path('Tile', 'MY_DSP', 'MY_DSP_bot', 'MY_DSP_bot.csv')!s}" in csv_text
     )
@@ -457,9 +457,9 @@ def test_clone_tile_error_cases(
 ) -> None:
     """Error cases log an ERROR with an informative message."""
     if "LUT4AB_copy" in cmd:
-        (cli.projectDir / "Tile" / "LUT4AB_copy").mkdir(parents=True)
+        (cli.project_dir / "Tile" / "LUT4AB_copy").mkdir(parents=True)
     if "EMPTY_DIR" in cmd:
-        (cli.projectDir / "Tile" / "EMPTY_DIR").mkdir(parents=True)
+        (cli.project_dir / "Tile" / "EMPTY_DIR").mkdir(parents=True)
 
     run_cmd(cli, cmd)
 
@@ -478,8 +478,8 @@ def test_clone_tile_dst_absolute_path(
     assert dst_path.is_dir()
     assert (dst_path / "MY_TILE.csv").exists()
 
-    csv_text = cli.csvFile.read_text(encoding="utf-8")
-    expected_rel = dst_path.relative_to(cli.projectDir.resolve(), walk_up=True)
+    csv_text = cli.csv_file.read_text(encoding="utf-8")
+    expected_rel = dst_path.relative_to(cli.project_dir.resolve(), walk_up=True)
     assert f"Tile,./{Path(expected_rel, 'MY_TILE.csv')!s}" in csv_text
 
 
@@ -487,14 +487,14 @@ def test_clone_tile_dst_path_with_separator(
     cli: FABulousREPL, caplog: pytest.LogCaptureFixture
 ) -> None:
     """A dst argument containing a path separator is treated as a path, not a name."""
-    dst_path = cli.projectDir / "Tile" / "subdir" / "MY_TILE"
+    dst_path = cli.project_dir / "Tile" / "subdir" / "MY_TILE"
     run_cmd(cli, f"clone_tile LUT4AB {dst_path}")
     normalize_and_check_for_errors(caplog.text)
 
     assert dst_path.is_dir()
     assert (dst_path / "MY_TILE.csv").exists()
 
-    csv_text = cli.csvFile.read_text(encoding="utf-8")
+    csv_text = cli.csv_file.read_text(encoding="utf-8")
     assert f"Tile,./{Path('Tile', 'subdir', 'MY_TILE', 'MY_TILE.csv')!s}" in csv_text
 
 
@@ -502,16 +502,16 @@ def test_clone_tile_no_register_skips_fabric_csv(
     cli: FABulousREPL, caplog: pytest.LogCaptureFixture
 ) -> None:
     """--no-register clones the tile directory but leaves fabric.csv unchanged."""
-    csv_before = cli.csvFile.read_text(encoding="utf-8")
+    csv_before = cli.csv_file.read_text(encoding="utf-8")
 
     run_cmd(cli, "clone_tile LUT4AB MY_TILE --no-register")
     normalize_and_check_for_errors(caplog.text)
 
-    dst_dir = cli.projectDir / "Tile" / "MY_TILE"
+    dst_dir = cli.project_dir / "Tile" / "MY_TILE"
     assert dst_dir.is_dir()
     assert (dst_dir / "MY_TILE.csv").exists()
 
-    csv_after = cli.csvFile.read_text(encoding="utf-8")
+    csv_after = cli.csv_file.read_text(encoding="utf-8")
     assert csv_after == csv_before
     assert "MY_TILE" not in csv_after
 
@@ -567,7 +567,7 @@ def test_failing_command_reports_original_exception(
     monkeypatch.delenv("FABULOUS_TESTING")
     log_file = tmp_path / "fabulous.log"
     setup_logger(verbosity=0, debug=False, log_file=log_file)
-    mocker.patch.object(cli.fabulous_api, "loadFabric", side_effect=error)
+    mocker.patch.object(cli.fabulous_api, "load_fabric", side_effect=error)
 
     cli.onecmd_plus_hooks("load_fabric")
 

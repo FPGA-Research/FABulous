@@ -45,7 +45,7 @@ class GuiCommandSet(ReplCommandSet):
     DEFAULT_CATEGORY = CMD_TOOLS
 
     @with_category(CMD_GUI)
-    def do_start_FABulator(self, *_ignored: str) -> None:
+    def do_start_fabulator(self, *_ignored: str) -> None:
         """Start FABulator, failing with an install hint if it is not found.
 
         Aliases: start_fabulator, fabulator
@@ -89,7 +89,7 @@ class GuiCommandSet(ReplCommandSet):
 
         if file is None:
             db_file: str = get_file_path(
-                repl.projectDir,
+                repl.project_dir,
                 "odb",
                 last_run=last_run,
                 fabric=fabric,
@@ -152,7 +152,7 @@ class GuiCommandSet(ReplCommandSet):
             raise CommandError("Please specify either --fabric or --tile, not both")
         if file is None:
             gds_file: str = get_file_path(
-                repl.projectDir,
+                repl.project_dir,
                 "gds",
                 last_run=last_run,
                 fabric=fabric,

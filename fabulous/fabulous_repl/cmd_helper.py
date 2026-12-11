@@ -34,7 +34,7 @@ class HelperCommandSet(ReplCommandSet):
                 choices_provider=lambda self: Choices(
                     [
                         CompletionItem(bel.name)
-                        for bel in self._cmd.fabulous_api.getBels()
+                        for bel in self._cmd.fabulous_api.get_bels()
                     ]
                 ),
             ),
@@ -45,7 +45,7 @@ class HelperCommandSet(ReplCommandSet):
         if not repl.fabric_loaded:
             raise CommandError("Need to load fabric first")
 
-        for bel_obj in repl.fabulous_api.getBels():
+        for bel_obj in repl.fabulous_api.get_bels():
             if bel_obj.name == bel:
                 logger.info(f"\n{pprint.pformat(bel_obj, width=200)}")
                 return
@@ -106,12 +106,12 @@ class HelperCommandSet(ReplCommandSet):
     ) -> None:
         """Add RTL files as blackbox primitives to `user_design/custom_prims.v`."""
         repl = self._cmd
-        rtl_files = [f if f.is_absolute() else repl.projectDir / f for f in rtl_files]
+        rtl_files = [f if f.is_absolute() else repl.project_dir / f for f in rtl_files]
         missing = [f for f in rtl_files if not f.is_file()]
         if missing:
             raise CommandError(f"File(s) not found: {', '.join(map(str, missing))}")
 
-        prims_file = repl.projectDir / "user_design" / "custom_prims.v"
+        prims_file = repl.project_dir / "user_design" / "custom_prims.v"
         add_bels_to_prim(
             prims_file,
             [parse_bel_file(f) for f in rtl_files],

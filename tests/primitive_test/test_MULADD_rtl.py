@@ -33,7 +33,7 @@ class MULADDProtocol(Protocol):
     ACC: LogicObject  # [19:0] accumulator (handle)
 
 
-def test_MULADD_verilog_rtl(cocotb_runner: CocotbRunner) -> None:
+def test_muladd_verilog_rtl(cocotb_runner: CocotbRunner) -> None:
     """Test the MULADD module with Verilog source."""
     cocotb_runner(
         sources=[VERILOG_SOURCE_PATH / "Tile" / "DSP" / "DSP_bot" / "MULADD.v"],
@@ -42,7 +42,7 @@ def test_MULADD_verilog_rtl(cocotb_runner: CocotbRunner) -> None:
     )
 
 
-def test_MULADD_vhdl_rtl(cocotb_runner: CocotbRunner) -> None:
+def test_muladd_vhdl_rtl(cocotb_runner: CocotbRunner) -> None:
     cocotb_runner(
         sources=[VHDL_SOURCE_PATH / "Tile" / "DSP" / "DSP_bot" / "MULADD.vhdl"],
         hdl_top_level="MULADD",
@@ -108,44 +108,44 @@ class MULADDModel:
         """Combinational logic that updates whenever inputs change."""
         while True:
             # HDL: assign OPA = ConfigBits[0] ? A_reg : A;
-            OPA = self.A_reg_data if (self.ConfigBits & BIT_0) else self.A
+            opa = self.A_reg_data if (self.ConfigBits & BIT_0) else self.A
 
             # HDL: assign OPB = ConfigBits[1] ? B_reg : B;
-            OPB = self.B_reg_data if (self.ConfigBits & BIT_1) else self.B
+            opb = self.B_reg_data if (self.ConfigBits & BIT_1) else self.B
 
             # HDL: assign OPC = ConfigBits[2] ? C_reg : C;
-            OPC = self.C_reg_data if (self.ConfigBits & BIT_2) else self.C
+            opc = self.C_reg_data if (self.ConfigBits & BIT_2) else self.C
 
             # HDL: assign sum_in = ConfigBits[3] ? ACC : OPC;
-            sum_in = self.ACC if (self.ConfigBits & BIT_3) else OPC
+            sum_in = self.ACC if (self.ConfigBits & BIT_3) else opc
 
             # HDL: assign OPA_extended = ConfigBits[4] ? {OPA[7], OPA} : {1'b0, OPA};
-            OPA_extended = (
-                ((OPA & 0x80) << 1 | OPA) if (self.ConfigBits & BIT_4) else OPA
+            opa_extended = (
+                ((opa & 0x80) << 1 | opa) if (self.ConfigBits & BIT_4) else opa
             )
 
             # HDL: assign OPB_extended = ConfigBits[4] ? {OPB[7], OPB} : {1'b0, OPB};
-            OPB_extended = (
-                ((OPB & 0x80) << 1 | OPB) if (self.ConfigBits & BIT_4) else OPB
+            opb_extended = (
+                ((opb & 0x80) << 1 | opb) if (self.ConfigBits & BIT_4) else opb
             )
 
             # OPA_extended and OPB_extended are signed [8:0] in HDL.
             # Convert their 9-bit two's-complement representation to
             # Python's signed integer representation.
             if self.ConfigBits & BIT_4:
-                OPA_signed = (
-                    OPA_extended - 0x200 if OPA_extended & 0x100 else OPA_extended
+                opa_signed = (
+                    opa_extended - 0x200 if opa_extended & 0x100 else opa_extended
                 )
 
-                OPB_signed = (
-                    OPB_extended - 0x200 if OPB_extended & 0x100 else OPB_extended
+                opb_signed = (
+                    opb_extended - 0x200 if opb_extended & 0x100 else opb_extended
                 )
             else:
-                OPA_signed = OPA_extended
-                OPB_signed = OPB_extended
+                opa_signed = opa_extended
+                opb_signed = opb_extended
 
             # HDL: assign product_signed = OPA_extended * OPB_extended;
-            product_signed = (OPA_signed * OPB_signed) & 0x3FFFF
+            product_signed = (opa_signed * opb_signed) & 0x3FFFF
 
             # HDL: assign product_extended with sign extension
             if self.ConfigBits & BIT_4:  # Sign extension
