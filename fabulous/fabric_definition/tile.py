@@ -95,7 +95,7 @@ class Tile:
         The list of wires of the tile
     tileDir : Path
         The path to the tile folder
-    partOfSuperTile : bool
+    part_of_super_tile : bool
         Whether the tile is part of a super tile. Default is False.
     pin_order_config : dict
         Configuration for pin ordering on each side of the tile.
@@ -110,7 +110,7 @@ class Tile:
     with_user_clk: bool = False
     wire_list: list[Wire] = field(default_factory=list)
     tileDir: Path = Path()
-    partOfSuperTile: bool = False
+    part_of_super_tile: bool = False
     pin_order_config: dict = field(default_factory=dict)
 
     def __init__(

@@ -402,7 +402,7 @@ class SmGeometry:
                     offset=port.y_offset,
                     wire_direction=port.wire_direction,
                     group_id=PortGeometry.next_id,
-                    groupWires=port.wire_count,
+                    group_wires=port.wire_count,
                 )
 
                 self.port_geoms.append(port_geom)
@@ -425,7 +425,7 @@ class SmGeometry:
                     offset=port.y_offset,
                     wire_direction=port.wire_direction,
                     group_id=PortGeometry.next_id,
-                    groupWires=port.wire_count,
+                    group_wires=port.wire_count,
                 )
 
                 self.port_geoms.append(port_geom)
@@ -448,7 +448,7 @@ class SmGeometry:
                     offset=port.x_offset,
                     wire_direction=port.wire_direction,
                     group_id=PortGeometry.next_id,
-                    groupWires=port.wire_count,
+                    group_wires=port.wire_count,
                 )
 
                 self.port_geoms.append(port_geom)
@@ -471,7 +471,7 @@ class SmGeometry:
                     offset=port.x_offset,
                     wire_direction=port.wire_direction,
                     group_id=PortGeometry.next_id,
-                    groupWires=port.wire_count,
+                    group_wires=port.wire_count,
                 )
 
                 self.port_geoms.append(port_geom)

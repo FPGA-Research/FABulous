@@ -215,8 +215,8 @@ def test_iter_supertile_anchors_yields_top_left_anchor(tmp_path: Path) -> None:
     """
     supertile = _supertile(tmp_path)
     top, bot = supertile.tiles
-    top.partOfSuperTile = True
-    bot.partOfSuperTile = True
+    top.part_of_super_tile = True
+    bot.part_of_super_tile = True
     fabric = Fabric(
         fabric_dir=tmp_path,
         tile=[[top], [bot]],
@@ -389,7 +389,7 @@ def test_holed_supertile_wires_the_cells_it_occupies(
     ]
     tiles = [tile for row in tileMap for tile in row if tile is not None]
     for tile in tiles:
-        tile.partOfSuperTile = True
+        tile.part_of_super_tile = True
     supertile = SuperTile(
         name="Holed",
         tileDir=tmp_path,

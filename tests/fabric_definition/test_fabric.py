@@ -297,7 +297,7 @@ def test_supertile_cells_need_exactly_one_complete_placement(
     sub_names = {name for row in tile_map for name in row}
     tiles = {name: make_empty_tile(name) for row in grid for name in row}
     for name in sub_names:
-        tiles[name].partOfSuperTile = True
+        tiles[name].part_of_super_tile = True
     super_tile = SuperTile(
         name="ST",
         tileDir=Path(),
