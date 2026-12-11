@@ -59,8 +59,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 22.04 allows user namespaces, latest blocks them and needs proot.
-        os: [ubuntu-22.04, ubuntu-latest]
+        # 22.04 allows user namespaces, newer versions block them and need proot.
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-latest]
     # Fresh runners without Nix, so a missing dependency cannot be hidden.
     runs-on: ${{ matrix.os }}
     steps:
@@ -74,7 +74,7 @@ jobs:
           chmod +x FABulous-x86_64.AppImage
           ./FABulous-x86_64.AppImage true 2> launch.log || { cat launch.log; exit 1; }
           cat launch.log
-          expected=${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
+          expected=${{ matrix.os == 'ubuntu-22.04' && '0' || '1' }}
           [ "$(grep -c 'using proot' launch.log)" = "$expected" ]
 
       - name: Run the fabric flow
