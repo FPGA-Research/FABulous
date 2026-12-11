@@ -416,7 +416,7 @@ class Fabric:
                         port.source_name != NULL_PORT_NAME
                         and port.destination_name == NULL_PORT_NAME
                     ):
-                        source_name, destName = resolve_wire_pair(
+                        source_name, dest_name = resolve_wire_pair(
                             self.common_wire_pair,
                             port.source_name,
                             port.destination_name,
@@ -430,7 +430,7 @@ class Fabric:
                                     source=f"{source_name}{i}",
                                     x_offset=value,
                                     y_offset=port.y_offset,
-                                    destination=f"{destName}{i}",
+                                    destination=f"{dest_name}{i}",
                                     source_tile=f"X{x}Y{y}",
                                     destination_tile=(
                                         f"X{x + value}Y{y + port.y_offset}"
@@ -446,7 +446,7 @@ class Fabric:
                                     source=f"{source_name}{i}",
                                     x_offset=port.x_offset,
                                     y_offset=value,
-                                    destination=f"{destName}{i}",
+                                    destination=f"{dest_name}{i}",
                                     source_tile=f"X{x}Y{y}",
                                     destination_tile=(
                                         f"X{x + port.x_offset}Y{y + value}"

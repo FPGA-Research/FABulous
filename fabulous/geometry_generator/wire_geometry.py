@@ -35,7 +35,7 @@ class WireGeometry:
         self.name = name
         self.path = []
 
-    def addPathLoc(self, pathLoc: Location) -> None:
+    def add_path_loc(self, pathLoc: Location) -> None:
         """Add a location point to the wire path.
 
         Parameters
@@ -45,7 +45,7 @@ class WireGeometry:
         """
         self.path.append(pathLoc)
 
-    def saveToCSV(self, writer: "Writer") -> None:
+    def save_to_csv(self, writer: "Writer") -> None:
         """Save wire geometry data to CSV format.
 
         Writes the wire name and all path points with their coordinates
@@ -140,7 +140,7 @@ class StairWires:
         self.tileHeight = 0
         self.wireGeoms = []
 
-    def generateGeometry(
+    def generate_geometry(
         self,
         refX: int,
         refY: int,
@@ -216,10 +216,10 @@ class StairWires:
             nextToEnd = Location(refX - self.groupWires, refY)
             end = Location(refX - self.groupWires, self.tileHeight)
 
-            wireGeom.addPathLoc(start)
-            wireGeom.addPathLoc(nextToStart)
-            wireGeom.addPathLoc(nextToEnd)
-            wireGeom.addPathLoc(end)
+            wireGeom.add_path_loc(start)
+            wireGeom.add_path_loc(nextToStart)
+            wireGeom.add_path_loc(nextToEnd)
+            wireGeom.add_path_loc(end)
             self.wireGeoms.append(wireGeom)
 
             refX -= 1
@@ -243,10 +243,10 @@ class StairWires:
             nextToEnd = Location(refX + self.groupWires, refY)
             end = Location(refX + self.groupWires, self.tileHeight)
 
-            wireGeom.addPathLoc(start)
-            wireGeom.addPathLoc(nextToStart)
-            wireGeom.addPathLoc(nextToEnd)
-            wireGeom.addPathLoc(end)
+            wireGeom.add_path_loc(start)
+            wireGeom.add_path_loc(nextToStart)
+            wireGeom.add_path_loc(nextToEnd)
+            wireGeom.add_path_loc(end)
             self.wireGeoms.append(wireGeom)
 
             refX += 1
@@ -270,10 +270,10 @@ class StairWires:
             nextToEnd = Location(refX, refY + self.groupWires)
             end = Location(0, refY + self.groupWires)
 
-            wireGeom.addPathLoc(start)
-            wireGeom.addPathLoc(nextToStart)
-            wireGeom.addPathLoc(nextToEnd)
-            wireGeom.addPathLoc(end)
+            wireGeom.add_path_loc(start)
+            wireGeom.add_path_loc(nextToStart)
+            wireGeom.add_path_loc(nextToEnd)
+            wireGeom.add_path_loc(end)
             self.wireGeoms.append(wireGeom)
 
             refX += 1
@@ -297,16 +297,16 @@ class StairWires:
             nextToEnd = Location(refX, refY - self.groupWires)
             end = Location(0, refY - self.groupWires)
 
-            wireGeom.addPathLoc(start)
-            wireGeom.addPathLoc(nextToStart)
-            wireGeom.addPathLoc(nextToEnd)
-            wireGeom.addPathLoc(end)
+            wireGeom.add_path_loc(start)
+            wireGeom.add_path_loc(nextToStart)
+            wireGeom.add_path_loc(nextToEnd)
+            wireGeom.add_path_loc(end)
             self.wireGeoms.append(wireGeom)
 
             refX += 1
             refY -= 1
 
-    def saveToCSV(self, writer: "Writer") -> None:
+    def save_to_csv(self, writer: "Writer") -> None:
         """Save all stair wire geometries to CSV format.
 
         Writes all individual wire geometries in the stair structure
@@ -318,7 +318,7 @@ class StairWires:
             The CSV writer object to use for output
         """
         for wireGeom in self.wireGeoms:
-            wireGeom.saveToCSV(writer)
+            wireGeom.save_to_csv(writer)
 
 
 class WireConstraints:

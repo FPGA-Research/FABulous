@@ -11,7 +11,7 @@ from fabulous.geometry_generator.port_geometry import PortGeometry, PortType
 class BelGeometry:
     """A data structure representing the geometry of a bel.
 
-    Dimensions, coordinates and port lists start empty; `generateGeometry`
+    Dimensions, coordinates and port lists start empty; `generate_geometry`
     fills in the name, source and layout.
 
     Attributes
@@ -24,9 +24,9 @@ class BelGeometry:
         Width of the bel
     height : int
         Height of the bel
-    relX : int
+    rel_x : int
         X coordinate of the bel, relative within the tile
-    relY : int
+    rel_y : int
         Y coordinate of the bel, relative within the tile
     internal_inputs : list[str]
         Internal input port names of the bel
@@ -46,8 +46,8 @@ class BelGeometry:
     src: Path
     width: int
     height: int
-    relX: int
-    relY: int
+    rel_x: int
+    rel_y: int
     internal_inputs: list[str]
     internal_outputs: list[str]
     external_inputs: list[str]
@@ -58,8 +58,8 @@ class BelGeometry:
     def __init__(self) -> None:
         self.width = 0
         self.height = 0
-        self.relX = 0
-        self.relY = 0
+        self.rel_x = 0
+        self.rel_y = 0
         self.internal_inputs = []
         self.internal_outputs = []
         self.external_inputs = []
@@ -67,7 +67,7 @@ class BelGeometry:
         self.internal_port_geoms = []
         self.external_port_geoms = []
 
-    def generateGeometry(self, bel: Bel, padding: int) -> None:
+    def generate_geometry(self, bel: Bel, padding: int) -> None:
         """Generate the geometry for a BEL (Basic Element).
 
         Creates the geometric representation of a BEL including its dimensions
@@ -118,11 +118,11 @@ class BelGeometry:
             port_geom = PortGeometry(
                 name=port_name,
                 source_name=port_name,
-                destName=port_name,
+                dest_name=port_name,
                 type=PortType.BEL,
                 io_direction=IO.INPUT,
-                relX=internal_port_x,
-                relY=internal_port_y,
+                rel_x=internal_port_x,
+                rel_y=internal_port_y,
             )
             self.internal_port_geoms.append(port_geom)
             internal_port_y += 1
@@ -132,11 +132,11 @@ class BelGeometry:
             port_geom = PortGeometry(
                 name=port_name,
                 source_name=port_name,
-                destName=port_name,
+                dest_name=port_name,
                 type=PortType.BEL,
                 io_direction=IO.OUTPUT,
-                relX=internal_port_x,
-                relY=internal_port_y,
+                rel_x=internal_port_x,
+                rel_y=internal_port_y,
             )
             self.internal_port_geoms.append(port_geom)
             internal_port_y += 1
@@ -148,11 +148,11 @@ class BelGeometry:
             port_geom = PortGeometry(
                 name=port_name,
                 source_name=port_name,
-                destName=port_name,
+                dest_name=port_name,
                 type=PortType.BEL,
                 io_direction=IO.INPUT,
-                relX=external_port_x,
-                relY=external_port_y,
+                rel_x=external_port_x,
+                rel_y=external_port_y,
             )
             self.external_port_geoms.append(port_geom)
             external_port_y += 1
@@ -162,16 +162,16 @@ class BelGeometry:
             port_geom = PortGeometry(
                 name=port_name,
                 source_name=port_name,
-                destName=port_name,
+                dest_name=port_name,
                 type=PortType.BEL,
                 io_direction=IO.OUTPUT,
-                relX=external_port_x,
-                relY=external_port_y,
+                rel_x=external_port_x,
+                rel_y=external_port_y,
             )
             self.external_port_geoms.append(port_geom)
             external_port_y += 1
 
-    def adjustPos(self, relX: int, relY: int) -> None:
+    def adjust_pos(self, rel_x: int, rel_y: int) -> None:
         """Adjust the position of the BEL within its containing tile.
 
         Updates the relative X and Y coordinates of the BEL to position
@@ -179,15 +179,15 @@ class BelGeometry:
 
         Parameters
         ----------
-        relX : int
+        rel_x : int
             New relative X coordinate within the tile
-        relY : int
+        rel_y : int
             New relative Y coordinate within the tile
         """
-        self.relX = relX
-        self.relY = relY
+        self.rel_x = rel_x
+        self.rel_y = rel_y
 
-    def saveToCSV(self, writer: "Writer") -> None:
+    def save_to_csv(self, writer: "Writer") -> None:
         """Save BEL geometry data to CSV format.
 
         Writes the BEL geometry information including name, source file,
@@ -204,8 +204,8 @@ class BelGeometry:
                 ["BEL"],
                 ["Name"] + [self.name],
                 ["Src"] + [self.src],
-                ["RelX"] + [str(self.relX)],
-                ["RelY"] + [str(self.relY)],
+                ["RelX"] + [str(self.rel_x)],
+                ["RelY"] + [str(self.rel_y)],
                 ["Width"] + [str(self.width)],
                 ["Height"] + [str(self.height)],
                 [],
@@ -213,7 +213,7 @@ class BelGeometry:
         )
 
         for port_geom in self.internal_port_geoms:
-            port_geom.saveToCSV(writer)
+            port_geom.save_to_csv(writer)
 
         for port_geom in self.external_port_geoms:
-            port_geom.saveToCSV(writer)
+            port_geom.save_to_csv(writer)

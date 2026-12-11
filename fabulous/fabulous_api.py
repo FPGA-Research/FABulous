@@ -439,8 +439,8 @@ class FABulous_API:
         geom_padding : int
             Padding value for geometry generation, by default 8.
         """
-        self.geometry_generator.generateGeometry(geom_padding)
-        self.geometry_generator.saveToCSV(self.writer.outFileName)
+        self.geometry_generator.generate_geometry(geom_padding)
+        self.geometry_generator.save_to_csv(self.writer.outFileName)
 
     def gen_top_wrapper(self) -> None:
         """Generate the top wrapper for the fabric.
