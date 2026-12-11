@@ -497,7 +497,7 @@ class FABulous_API:
         list[Bel]
             List of all unique Bel objects in the fabric.
         """
-        return self.fabric.getAllUniqueBels()
+        return self.fabric.get_all_unique_bels()
 
     @overload
     def getTile(

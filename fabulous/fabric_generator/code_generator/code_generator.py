@@ -101,7 +101,7 @@ class CodeGenerator(abc.ABC):
     def add_comment(
         self,
         comment: str,
-        onNewLine: bool = False,
+        on_new_line: bool = False,
         end: str = "",
         indent_level: int = 0,
     ) -> None:
@@ -111,7 +111,7 @@ class CodeGenerator(abc.ABC):
         ----------
         comment : str
             The comment text to add.
-        onNewLine : bool
+        on_new_line : bool
             If True, put the comment on a new line. Defaults to False.
         end : str
             The end token of the comment. Defaults to an empty string "".
@@ -209,8 +209,8 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addParameter(
-        self, name: str, storage_type: str, value: int | str, indentLevel: int = 0
+    def add_parameter(
+        self, name: str, storage_type: str, value: int | str, indent_level: int = 0
     ) -> None:
         """Add a parameter.
 
@@ -223,7 +223,7 @@ class CodeGenerator(abc.ABC):
         value : int | str
             Value of the parameter; a bare integer, or a sized literal such as
             `"8'b0"` for a vector parameter.
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -312,7 +312,7 @@ class CodeGenerator(abc.ABC):
         msb_index: str | int,
         reg: bool = False,
         attribute: str = "",
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a vector port.
 
@@ -328,7 +328,7 @@ class CodeGenerator(abc.ABC):
             port is a register. Only useful with Verilog.
         attribute : str
             Add a FABulous ATTRIBUTE to the port.
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -489,7 +489,7 @@ class CodeGenerator(abc.ABC):
         self,
         comp_name: str,
         comp_ins_name: str,
-        portsPairs: list[tuple[str, str]],
+        ports_pairs: list[tuple[str, str]],
         param_pairs: list[tuple[str, str]] | None = None,
         emulate_param_pairs: list[tuple[str, str]] | None = None,
         add_keep: bool = False,
@@ -508,7 +508,7 @@ class CodeGenerator(abc.ABC):
             Name of the component.
         comp_ins_name : str
             Name of the component instance.
-        portsPairs : list[tuple[str, str]]
+        ports_pairs : list[tuple[str, str]]
             List of tuples pairing component ports with signals.
         param_pairs : list[tuple[str, str]] | None
             List of tuples pairing parameter ports with parameter signals.

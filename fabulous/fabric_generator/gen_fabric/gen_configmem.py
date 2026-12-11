@@ -67,39 +67,41 @@ def generate_config_mem(
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
         max_bits = memory.frame_bits_per_row * memory.max_frames_per_col
         writer.add_preproc_if_def("EMULATION")
-        writer.addParameter(
+        writer.add_parameter(
             "Emulate_Bitstream",
             f"[{max_bits - 1}:0]",
             f"{max_bits}'b0",
-            indentLevel=2,
+            indent_level=2,
         )
         writer.add_preproc_endif()
     if config_bit_mode is ConfigBitMode.FRAME_BASED:
         if memory.max_frames_per_col != 0:
-            writer.addParameter(
-                "MaxFramesPerCol", "integer", memory.max_frames_per_col, indentLevel=2
+            writer.add_parameter(
+                "MaxFramesPerCol", "integer", memory.max_frames_per_col, indent_level=2
             )
         if memory.frame_bits_per_row != 0:
-            writer.addParameter(
-                "FrameBitsPerRow", "integer", memory.frame_bits_per_row, indentLevel=2
+            writer.add_parameter(
+                "FrameBitsPerRow", "integer", memory.frame_bits_per_row, indent_level=2
             )
-    writer.addParameter("NoConfigBits", "integer", memory.config_bits, indentLevel=2)
+    writer.add_parameter("NoConfigBits", "integer", memory.config_bits, indent_level=2)
     writer.add_parameter_end(indent_level=1)
     writer.add_port_start(indent_level=1)
     match config_bit_mode:
         case ConfigBitMode.FRAME_BASED:
             writer.add_port_vector(
-                "FrameData", IO.INPUT, "FrameBitsPerRow - 1", indentLevel=2
+                "FrameData", IO.INPUT, "FrameBitsPerRow - 1", indent_level=2
             )
             writer.add_port_vector(
-                "FrameStrobe", IO.INPUT, "MaxFramesPerCol - 1", indentLevel=2
+                "FrameStrobe", IO.INPUT, "MaxFramesPerCol - 1", indent_level=2
             )
         case ConfigBitMode.FLIPFLOP_CHAIN:
             writer.add_port_scalar("CONF_CLK", IO.INPUT, indent_level=2)
             writer.add_port_scalar("CONFin", IO.INPUT, indent_level=2)
             writer.add_port_scalar("CONFout", IO.OUTPUT, indent_level=2)
-    writer.add_port_vector("ConfigBits", IO.OUTPUT, "NoConfigBits - 1", indentLevel=2)
-    writer.add_port_vector("ConfigBits_N", IO.OUTPUT, "NoConfigBits - 1", indentLevel=2)
+    writer.add_port_vector("ConfigBits", IO.OUTPUT, "NoConfigBits - 1", indent_level=2)
+    writer.add_port_vector(
+        "ConfigBits_N", IO.OUTPUT, "NoConfigBits - 1", indent_level=2
+    )
     writer.add_port_end(indent_level=1)
     writer.add_header_end(f"{name}_ConfigMem")
     writer.add_new_line()
@@ -125,7 +127,7 @@ def generate_config_mem(
                 writer.add_instantiation(
                     comp_name="config_latch",
                     comp_ins_name=f"Inst_{frame_name}_bit{crosspoint.data_bit}",
-                    portsPairs=[
+                    ports_pairs=[
                         ("D", f"FrameData[{crosspoint.data_bit}]"),
                         ("E", f"FrameStrobe[{crosspoint.frame}]"),
                         ("Q", f"ConfigBits[{bit}]"),
@@ -140,7 +142,7 @@ def generate_config_mem(
                 writer.add_instantiation(
                     comp_name="config_dff",
                     comp_ins_name=f"Inst_ConfigBit_FF{bit}",
-                    portsPairs=[
+                    ports_pairs=[
                         ("D", d_source),
                         ("CLK", "CONF_CLK"),
                         ("Q", f"ConfigBits[{bit}]"),

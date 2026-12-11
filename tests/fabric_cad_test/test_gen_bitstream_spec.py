@@ -173,7 +173,7 @@ def test_spec_is_internally_consistent(generated_fabric: Fabric) -> None:
     assert arch["DesyncBit"] == fabric.desync_flag
     # the flag must mirror the detector on the actual fabric
     assert arch["IncludeBorderRows"] == border_rows_have_config_bits(fabric)
-    assert arch["MultiClkDomains"] == fabric.multiClkDomains
+    assert arch["MultiClkDomains"] == fabric.multi_clk_domains
 
     # TileMap covers the whole grid; NULL cells are mapped but carry no specs
     assert set(spec["TileMap"]) == _all_tile_locations(fabric)
@@ -215,7 +215,7 @@ def test_multi_clk_domains_defaults_off(generated_fabric: Fabric) -> None:
 def test_multi_clk_domains_flag_propagates(generated_fabric: Fabric) -> None:
     """Setting the fabric flag propagates into the spec's ArchSpecs."""
     fabric = generated_fabric
-    fabric.multiClkDomains = True
+    fabric.multi_clk_domains = True
     spec = generate_bitstream_spec(fabric)
     assert spec["ArchSpecs"]["MultiClkDomains"] is True
 

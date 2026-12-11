@@ -36,7 +36,7 @@ class Gen_IO:
         GEN_IO will be inverted.
     clocked : bool
         Adds a register to GEN_IO.
-    clockedComb: bool
+    clocked_comb: bool
         Creates two signals for every GEN_IO.
         <prefix><Number>_Q: The clocked signal.
         <prefix><Number>: The original combinatorial signal.
@@ -46,7 +46,7 @@ class Gen_IO:
         If the GEN_IO is an OUTPUT, then there will be two signals connected
         to the switch matrix, <prefix><Number>_Q is the clocked output signal
         and <prefix><Number> is the combinatorial output signal.
-    clockedMux: bool
+    clocked_mux: bool
         GEN_IO will be multiplexed between the combinatorial and clocked signal.
         The multiplexer can be switched via config bits.
     """
@@ -60,5 +60,5 @@ class Gen_IO:
     config_access: bool = False
     inverted: bool = False
     clocked: bool = False
-    clockedComb: bool = False
-    clockedMux: bool = False
+    clocked_comb: bool = False
+    clocked_mux: bool = False
