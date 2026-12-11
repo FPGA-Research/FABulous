@@ -189,7 +189,7 @@ class TimingCommandSet(ReplCommandSet):
         for output_path in artifact_name_by_output:
             logger.info(f"Output timing model file: {output_path}")
 
-        tm_config_resolved, artifacts = repl.fabulousAPI.timing_model_interface(
+        tm_config_resolved, artifacts = repl.fabulous_api.timing_model_interface(
             mode=mode,
             debug=repl.debug,
             manual_config=manual_config,

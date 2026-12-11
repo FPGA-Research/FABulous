@@ -57,8 +57,8 @@ def test_supertile_bottom_child_usrclk_connects_to_global(
     fabric = Fabric(
         fabric_dir=top.tileDir,
         tile=[[top], [bot]],
-        numberOfRows=2,
-        numberOfColumns=1,
+        number_of_rows=2,
+        number_of_columns=1,
         super_tile_dic={"ST": supertile},
     )
 

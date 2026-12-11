@@ -56,7 +56,7 @@ class FabricGenCommandSet(ReplCommandSet):
                 choices_provider=lambda self: Choices(
                     [
                         CompletionItem(tile.name)
-                        for tile in self._cmd.fabulousAPI.getTiles()
+                        for tile in self._cmd.fabulous_api.get_tiles()
                     ]
                 ),
             ),
@@ -71,7 +71,7 @@ class FabricGenCommandSet(ReplCommandSet):
         Logs generation processes for each specified tile.
         """
         repl = self._cmd
-        fabric = repl.fabulousAPI.fabric
+        fabric = repl.fabulous_api.fabric
         if fabric.config_bit_mode is not ConfigBitMode.FRAME_BASED:
             raise CommandError(
                 f"A {fabric.config_bit_mode.value} fabric shifts its configuration "
@@ -81,13 +81,13 @@ class FabricGenCommandSet(ReplCommandSet):
         logger.info(f"Generating Config Memory for {' '.join(tiles)}")
         for i in tiles:
             logger.info(f"Generating configMem for {i}")
-            tile = fabric.getTileByName(i)
+            tile = fabric.get_tile_by_name(i)
             if not isinstance(tile, Tile):
-                repl.fabulousAPI.gen_super_tile_config_mem(i)
+                repl.fabulous_api.gen_super_tile_config_mem(i)
                 logger.info(f"Generated configMem for super tile {i}")
                 continue
             generate_tile_config_mem(
-                repl.fabulousAPI.writer, tile, config_bit_mode=fabric.config_bit_mode
+                repl.fabulous_api.writer, tile, config_bit_mode=fabric.config_bit_mode
             )
         logger.info("ConfigMem generation complete")
 
@@ -101,7 +101,7 @@ class FabricGenCommandSet(ReplCommandSet):
                 choices_provider=lambda self: Choices(
                     [
                         CompletionItem(tile.name)
-                        for tile in self._cmd.fabulousAPI.getTiles()
+                        for tile in self._cmd.fabulous_api.get_tiles()
                     ]
                 ),
             ),
@@ -109,20 +109,20 @@ class FabricGenCommandSet(ReplCommandSet):
     ) -> None:
         """Generate switch matrix of given tile.
 
-        Parsing input arguments and calling `genSwitchMatrix`.
+        Parsing input arguments and calling `gen_switch_matrix`.
 
         Also logs generation process for each specified tile.
         """
         repl = self._cmd
-        fabric = repl.fabulousAPI.fabric
+        fabric = repl.fabulous_api.fabric
         logger.info(f"Generating switch matrix for {' '.join(tiles)}")
         for i in tiles:
             logger.info(f"Generating switch matrix for {i}")
-            directory = fabric.getTileByName(i).directory
-            repl.fabulousAPI.setWriterOutputFile(
+            directory = fabric.get_tile_by_name(i).directory
+            repl.fabulous_api.set_writer_output_file(
                 directory / f"{i}_switch_matrix.{repl.extension}"
             )
-            repl.fabulousAPI.genSwitchMatrix(i)
+            repl.fabulous_api.gen_switch_matrix(i)
         logger.info("Switch matrix generation complete")
 
     @with_annotated
@@ -135,7 +135,7 @@ class FabricGenCommandSet(ReplCommandSet):
                 choices_provider=lambda self: Choices(
                     [
                         CompletionItem(tile.name)
-                        for tile in self._cmd.fabulousAPI.getTiles()
+                        for tile in self._cmd.fabulous_api.get_tiles()
                     ]
                 ),
             ),
@@ -143,18 +143,18 @@ class FabricGenCommandSet(ReplCommandSet):
     ) -> None:
         """Generate given tile with switch matrix and configuration memory.
 
-        Parsing input arguments, call functions such as `genSwitchMatrix` and
+        Parsing input arguments, call functions such as `gen_switch_matrix` and
         `generate_tile_config_mem`. Handle both regular tiles and super tiles
         with sub-tiles.
 
         Also logs generation process for each specified tile and sub-tile.
         """
         repl = self._cmd
-        fabric = repl.fabulousAPI.fabric
+        fabric = repl.fabulous_api.fabric
         frame_based = fabric.config_bit_mode is ConfigBitMode.FRAME_BASED
         logger.info(f"Generating tile {' '.join(tiles)}")
         for t in tiles:
-            holder = fabric.getTileByName(t)
+            holder = fabric.get_tile_by_name(t)
             if isinstance(holder, SuperTile):
                 sub_tiles = [child.name for child in holder.tiles]
                 logger.info(
@@ -163,7 +163,7 @@ class FabricGenCommandSet(ReplCommandSet):
                 )
                 for st in sub_tiles:
                     # `holder.tiles` are copies; the memory lives on the tile type.
-                    sub_tile = fabric.getTileByName(st)
+                    sub_tile = fabric.get_tile_by_name(st)
                     if not isinstance(sub_tile, Tile):
                         raise TypeError(
                             f"{st} under {t} resolves to a supertile; a "
@@ -173,10 +173,10 @@ class FabricGenCommandSet(ReplCommandSet):
                     # Gen switch matrix
                     logger.info(f"Generating switch matrix for tile {t}")
                     logger.info(f"Generating switch matrix for {st}")
-                    repl.fabulousAPI.setWriterOutputFile(
+                    repl.fabulous_api.set_writer_output_file(
                         sub_tile.directory / f"{st}_switch_matrix.{repl.extension}"
                     )
-                    repl.fabulousAPI.genSwitchMatrix(st)
+                    repl.fabulous_api.gen_switch_matrix(st)
                     logger.info(f"Generated switch matrix for {st}")
 
                     # Gen config mem
@@ -184,7 +184,7 @@ class FabricGenCommandSet(ReplCommandSet):
                         logger.info(f"Generating configMem for tile {t}")
                         logger.info(f"Generating ConfigMem for {st}")
                         generate_tile_config_mem(
-                            repl.fabulousAPI.writer,
+                            repl.fabulous_api.writer,
                             sub_tile,
                             config_bit_mode=fabric.config_bit_mode,
                         )
@@ -193,32 +193,32 @@ class FabricGenCommandSet(ReplCommandSet):
                     # Gen tile
                     logger.info(f"Generating subtile for tile {t}")
                     logger.info(f"Generating subtile {st}")
-                    repl.fabulousAPI.setWriterOutputFile(
+                    repl.fabulous_api.set_writer_output_file(
                         sub_tile.directory / f"{st}.{repl.extension}"
                     )
-                    repl.fabulousAPI.genTile(st)
+                    repl.fabulous_api.gen_tile(st)
                     logger.info(f"Generated subtile {st}")
 
                 # Gen supertile switch matrix (no-op if no supertile_matrix file)
                 logger.info(f"Generating switch matrix for super tile {t}")
-                repl.fabulousAPI.setWriterOutputFile(
+                repl.fabulous_api.set_writer_output_file(
                     holder.directory / f"{t}_switch_matrix.{repl.extension}"
                 )
-                repl.fabulousAPI.gen_super_tile_switch_matrix(t)
+                repl.fabulous_api.gen_super_tile_switch_matrix(t)
                 logger.info(f"Generated switch matrix for super tile {t}")
 
                 # Gen supertile ConfigMem (no-op if no ST config bits)
                 if frame_based:
                     logger.info(f"Generating ConfigMem for super tile {t}")
-                    repl.fabulousAPI.gen_super_tile_config_mem(t)
+                    repl.fabulous_api.gen_super_tile_config_mem(t)
                     logger.info(f"Generated ConfigMem for super tile {t}")
 
                 # Gen super tile
                 logger.info(f"Generating super tile {t}")
-                repl.fabulousAPI.setWriterOutputFile(
+                repl.fabulous_api.set_writer_output_file(
                     holder.directory / f"{t}.{repl.extension}"
                 )
-                repl.fabulousAPI.gen_super_tile(t)
+                repl.fabulous_api.gen_super_tile(t)
                 logger.info(f"Generated super tile {t}")
                 continue
 
@@ -235,10 +235,10 @@ class FabricGenCommandSet(ReplCommandSet):
 
             logger.info(f"Generating tile {t}")
             # Gen tile
-            repl.fabulousAPI.setWriterOutputFile(
+            repl.fabulous_api.set_writer_output_file(
                 holder.directory / f"{t}.{repl.extension}"
             )
-            repl.fabulousAPI.genTile(t)
+            repl.fabulous_api.gen_tile(t)
             logger.info(f"Generated tile {t}")
 
         logger.info("Tile generation complete")
@@ -255,19 +255,19 @@ class FabricGenCommandSet(ReplCommandSet):
     def do_gen_fabric(self, *_ignored: str) -> None:
         """Generate fabric based on the loaded fabric.
 
-        Calling `gen_all_tile` and `genFabric`.
+        Calling `gen_all_tile` and `gen_fabric`.
 
         Logs start and completion of fabric generation process.
         """
         repl = self._cmd
-        logger.info(f"Generating fabric {repl.fabulousAPI.fabric.name}")
+        logger.info(f"Generating fabric {repl.fabulous_api.fabric.name}")
         repl.onecmd_plus_hooks("gen_all_tile")
         if repl.exit_code != 0:
             raise CommandError("Tile generation failed")
-        repl.fabulousAPI.setWriterOutputFile(
-            repl.projectDir / f"Fabric/{repl.fabulousAPI.fabric.name}.{repl.extension}"
+        repl.fabulous_api.set_writer_output_file(
+            repl.projectDir / f"Fabric/{repl.fabulous_api.fabric.name}.{repl.extension}"
         )
-        repl.fabulousAPI.genFabric()
+        repl.fabulous_api.gen_fabric()
         logger.info("Fabric generation complete")
 
     @with_annotated
@@ -284,7 +284,7 @@ class FabricGenCommandSet(ReplCommandSet):
     ) -> None:
         """Generate geometry of fabric for FABulator.
 
-        Checking if fabric is loaded, and calling 'genGeometry' and passing on padding
+        Checking if fabric is loaded, and calling 'gen_geometry' and passing on padding
         value. Default padding is '8'.
 
         Also logs geometry generation, the used padding value and any warning about
@@ -292,25 +292,25 @@ class FabricGenCommandSet(ReplCommandSet):
         padding is not within the valid range of 4 to 32.
         """
         repl = self._cmd
-        logger.info(f"Generating geometry for {repl.fabulousAPI.fabric.name}")
-        geom_file = repl.projectDir / f"{repl.fabulousAPI.fabric.name}_geometry.csv"
-        repl.fabulousAPI.setWriterOutputFile(geom_file)
+        logger.info(f"Generating geometry for {repl.fabulous_api.fabric.name}")
+        geom_file = repl.projectDir / f"{repl.fabulous_api.fabric.name}_geometry.csv"
+        repl.fabulous_api.set_writer_output_file(geom_file)
 
-        repl.fabulousAPI.genGeometry(padding)
+        repl.fabulous_api.gen_geometry(padding)
         logger.info("Geometry generation complete")
         logger.info(f"{geom_file} can now be imported into FABulator")
 
-    def do_gen_bitStream_spec(self, *_ignored: str) -> None:
+    def do_gen_bitstream_spec(self, *_ignored: str) -> None:
         """Generate bitstream specification of the fabric.
 
-        By calling `genBitStreamSpec` and saving the specification to a binary and CSV
+        By calling `gen_bitstream_spec` and saving the specification to a binary and CSV
         file.
 
         Also logs the paths of the output files.
         """
         repl = self._cmd
         logger.info("Generating bitstream specification")
-        spec_object = repl.fabulousAPI.genBitStreamSpec()
+        spec_object = repl.fabulous_api.gen_bitstream_spec()
 
         logger.info(f"output file: {repl.projectDir}/{META_DATA_DIR}/bitStreamSpec.bin")
         with Path(f"{repl.projectDir}/{META_DATA_DIR}/bitStreamSpec.bin").open(
@@ -330,14 +330,14 @@ class FabricGenCommandSet(ReplCommandSet):
         logger.info("Bitstream specification generation complete")
 
     def do_gen_top_wrapper(self, *_ignored: str) -> None:
-        """Generate top wrapper of the fabric by calling `genTopWrapper`."""
+        """Generate top wrapper of the fabric by calling `gen_top_wrapper`."""
         repl = self._cmd
         logger.info("Generating top wrapper")
-        repl.fabulousAPI.setWriterOutputFile(
+        repl.fabulous_api.set_writer_output_file(
             repl.projectDir
-            / f"Fabric/{repl.fabulousAPI.fabric.name}_top.{repl.extension}"
+            / f"Fabric/{repl.fabulous_api.fabric.name}_top.{repl.extension}"
         )
-        repl.fabulousAPI.genTopWrapper()
+        repl.fabulous_api.gen_top_wrapper()
         logger.info("Top wrapper generation complete")
 
     def do_run_fab(self, *_ignored: str) -> None:
@@ -352,7 +352,7 @@ class FabricGenCommandSet(ReplCommandSet):
             CommandPipeline(self._cmd)
             .add_step("gen_io_fabric")
             .add_step("gen_fabric", "Fabric generation failed")
-            .add_step("gen_bitStream_spec", "Bitstream specification generation failed")
+            .add_step("gen_bitstream_spec", "Bitstream specification generation failed")
             .add_step("gen_top_wrapper", "Top wrapper generation failed")
             .add_step("gen_routing_model", "Routing model generation failed")
             .add_step("gen_geometry", "Geometry generation failed")
@@ -399,7 +399,7 @@ class FabricGenCommandSet(ReplCommandSet):
         """
         repl = self._cmd
         logger.info("Generating routing model")
-        artifacts = repl.fabulousAPI.gen_routing_model(tool=backend)
+        artifacts = repl.fabulous_api.gen_routing_model(tool=backend)
         write_pnr_model(artifacts, repl.projectDir / META_DATA_DIR)
         logger.info("Generated routing model")
 
@@ -424,7 +424,7 @@ class FabricGenCommandSet(ReplCommandSet):
                 choices_provider=lambda self: Choices(
                     [
                         CompletionItem(tile.name)
-                        for tile in self._cmd.fabulousAPI.getTiles()
+                        for tile in self._cmd.fabulous_api.get_tiles()
                     ]
                 ),
             ),
@@ -437,7 +437,7 @@ class FabricGenCommandSet(ReplCommandSet):
         """
         repl = self._cmd
         for tile in tiles:
-            repl.fabulousAPI.gen_io_bel_for_tile(tile)
+            repl.fabulous_api.gen_io_bel_for_tile(tile)
 
     def do_gen_io_fabric(self, _args: str) -> None:
         """Generate I/O BELs for the entire fabric.
@@ -452,7 +452,7 @@ class FabricGenCommandSet(ReplCommandSet):
             Command arguments (unused for this command).
         """
         repl = self._cmd
-        repl.fabulousAPI.gen_fabric_io_bels()
+        repl.fabulous_api.gen_fabric_io_bels()
 
     @with_annotated
     def do_gen_io_pin_config(
@@ -475,14 +475,14 @@ class FabricGenCommandSet(ReplCommandSet):
         repl = self._cmd
         logger.info(f"Generating IO pin config for {tile}")
 
-        tile_obj = repl.fabulousAPI.get_tile(tile, raises_on_miss=True)
+        tile_obj = repl.fabulous_api.get_tile(tile, raises_on_miss=True)
 
         output_path = output
         if output_path is None:
             output_path = tile_obj.tileDir.parent / "io_pin_order.yaml"
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        repl.fabulousAPI.gen_io_pin_order_config(tile_obj, output_path)
+        repl.fabulous_api.gen_io_pin_order_config(tile_obj, output_path)
 
         logger.info(f"Generated IO pin config at {output_path}")
         logger.info("IO pin config generation complete")
@@ -499,9 +499,9 @@ class FabricGenCommandSet(ReplCommandSet):
             Command arguments (unused for this command).
         """
         repl = self._cmd
-        for tile in repl.fabulousAPI.fabric.get_all_unique_tiles():
+        for tile in repl.fabulous_api.fabric.get_all_unique_tiles():
             output_path = tile.tileDir.parent / "io_pin_order.yaml"
-            repl.fabulousAPI.gen_io_pin_order_config(tile, output_path)
+            repl.fabulous_api.gen_io_pin_order_config(tile, output_path)
             logger.info(f"Generated IO pin config at {output_path}")
         logger.info("IO pin config generation complete")
 

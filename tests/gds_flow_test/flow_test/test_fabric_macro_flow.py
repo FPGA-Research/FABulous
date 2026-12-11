@@ -455,8 +455,8 @@ class TestComputeRowAndColumnSizes:
     ) -> None:
         """Test that non-uniform tile sizes in a column raise error."""
         # Override fabric dimensions for this test
-        mock_fabric.numberOfRows = 2
-        mock_fabric.numberOfColumns = 1
+        mock_fabric.number_of_rows = 2
+        mock_fabric.number_of_columns = 1
 
         tile1: MagicMock = mocker.MagicMock()
         tile1.name = "tile1"

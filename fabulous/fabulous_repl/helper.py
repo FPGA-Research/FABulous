@@ -1072,12 +1072,12 @@ def start_fabulator(settings: "GlobalSettings") -> None:
     if fabulator_root is None:
         raise EnvironmentNotSet(
             "FABulator installation not found (FAB_FABULATOR_ROOT not set). "
-            "Run `install_FABulator` (or `FABulous install fabulator`)."
+            "Run `install_fabulator` (or `FABulous install fabulator`)."
         )
     if not (fabulator_root / "pom.xml").is_file():
         raise EnvironmentNotSet(
             f"FAB_FABULATOR_ROOT is set to {fabulator_root} but it contains no "
-            "FABulator pom.xml. Run `install_FABulator` (or "
+            "FABulator pom.xml. Run `install_fabulator` (or "
             "`FABulous install fabulator`)."
         )
 

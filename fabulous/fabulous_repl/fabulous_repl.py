@@ -118,7 +118,7 @@ class FABulousREPL(Cmd):
 
     Parameters
     ----------
-    writerType : str
+    writer_type : str
         The writer type to use for generating fabric.
     force : bool
         If True, force operations without confirmation, by default False
@@ -143,7 +143,7 @@ class FABulousREPL(Cmd):
         Introduction message displayed when REPL starts
     prompt : str
         Command prompt string displayed to users
-    fabulousAPI : FABulous_API
+    fabulous_api : FABulous_API
         Instance of the FABulous API for fabric operations
     projectDir : Path
         Current project directory path
@@ -174,7 +174,7 @@ class FABulousREPL(Cmd):
 
     intro: str = INTO_STRING
     prompt: str = "FABulous> "
-    fabulousAPI: FABulous_API
+    fabulous_api: FABulous_API
     projectDir: Path
     all_tile: list[str]
     csvFile: Path
@@ -187,7 +187,7 @@ class FABulousREPL(Cmd):
 
     def __init__(
         self,
-        writerType: str,
+        writer_type: str,
         force: bool = False,
         interactive: bool = False,
         verbose: bool = False,
@@ -232,12 +232,12 @@ class FABulousREPL(Cmd):
             self.max_job = max_job
 
         try:
-            hdl_type = HDLType(writerType)
+            hdl_type = HDLType(writer_type)
             writer = self.plugin_manager.make_writer(hdl_type)
         except (ValueError, PluginError) as exc:
-            logger.critical(f"Cannot build a code generator for {writerType!r}: {exc}")
+            logger.critical(f"Cannot build a code generator for {writer_type!r}: {exc}")
             sys.exit(1)
-        self.fabulousAPI = FABulous_API(writer, plugin_manager=self.plugin_manager)
+        self.fabulous_api = FABulous_API(writer, plugin_manager=self.plugin_manager)
 
         self.projectDir = get_context().proj_dir
         self.add_settable(
@@ -263,7 +263,7 @@ class FABulousREPL(Cmd):
             logger.info("Setting to use editor from .FABulous/.env file")
             self.editor = e
 
-        self.extension = self.fabulousAPI.writer.file_extension.removeprefix(".")
+        self.extension = self.fabulous_api.writer.file_extension.removeprefix(".")
 
         # cmd2's own builtins cannot be decorated at definition time, so they are
         # categorized here. FABulous commands live in CommandSets and take their

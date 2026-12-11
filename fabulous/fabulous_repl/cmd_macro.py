@@ -126,7 +126,7 @@ def _flow_step_ids(
     cmd2 passes the app as `repl` because this function is not defined on a
     `CommandSet`. `arg_tokens` carries the subcommand name under its parser dest.
     """
-    api = repl.fabulousAPI
+    api = repl.fabulous_api
     if arg_tokens["subcommand"] == ["stitch"]:
         flow = api.fabric_flow_cls
     else:
@@ -276,7 +276,7 @@ class MacroFlowCommandSet(ReplCommandSet):
                 choices_provider=lambda self: Choices(
                     [
                         CompletionItem(tile.name)
-                        for tile in self._cmd.fabulousAPI.getTiles()
+                        for tile in self._cmd.fabulous_api.get_tiles()
                     ]
                 ),
             ),
@@ -338,12 +338,12 @@ class MacroFlowCommandSet(ReplCommandSet):
             raise FileNotFoundError(f"Tile directory {tile_dir} does not exist")
 
         if not io_pin_config:
-            tile_obj = repl.fabulousAPI.get_tile(tile, raises_on_miss=True)
-            repl.fabulousAPI.gen_io_pin_order_config(tile_obj, pin_order_file)
+            tile_obj = repl.fabulous_api.get_tile(tile, raises_on_miss=True)
+            repl.fabulous_api.gen_io_pin_order_config(tile_obj, pin_order_file)
         else:
             pin_order_file = io_pin_config.resolve()
 
-        repl.fabulousAPI.genTileMacro(
+        repl.fabulous_api.genTileMacro(
             tile_dir,
             pin_order_file,
             tile_dir / "macro",
@@ -401,7 +401,7 @@ class MacroFlowCommandSet(ReplCommandSet):
         # hardened for tiles since dropped from the fabric.
         tile_macro_paths: dict[str, Path] = {
             tile.name: repl.projectDir / "Tile" / tile.name / "macro" / "final_views"
-            for tile in repl.fabulousAPI.fabric.get_all_unique_tiles()
+            for tile in repl.fabulous_api.fabric.get_all_unique_tiles()
         }
         unhardened = sorted(
             name for name, path in tile_macro_paths.items() if not path.is_dir()
@@ -414,11 +414,11 @@ class MacroFlowCommandSet(ReplCommandSet):
 
         (repl.projectDir / "gds").mkdir(exist_ok=True)
         (repl.projectDir / "Fabric" / "macro").mkdir(exist_ok=True)
-        repl.fabulousAPI.fabric_stitching(
+        repl.fabulous_api.fabric_stitching(
             tile_macro_paths,
             repl.projectDir
             / "Fabric"
-            / f"{repl.fabulousAPI.fabric.name}.{repl.extension}",
+            / f"{repl.fabulous_api.fabric.name}.{repl.extension}",
             repl.projectDir / "Fabric" / "macro",
             base_config_path=repl.projectDir / "Fabric" / "gds_config.yaml",
             frm=resume.frm,
@@ -458,7 +458,7 @@ class MacroFlowCommandSet(ReplCommandSet):
         repl = self._cmd
         (repl.projectDir / "Fabric" / "macro").mkdir(exist_ok=True)
         tile_opt_config = Path(tile_opt_info) if tile_opt_info else None
-        repl.fabulousAPI.full_fabric_automation(
+        repl.fabulous_api.full_fabric_automation(
             repl.projectDir,
             repl.projectDir / "Fabric" / "macro",
             base_config_path=repl.projectDir / "Fabric" / "gds_config.yaml",

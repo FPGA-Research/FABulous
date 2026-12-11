@@ -50,8 +50,8 @@ def test_generate_fabric_uses_fabric_name(mocker: MockerFixture) -> None:
     fabric.config_bit_mode = ConfigBitMode.FLIPFLOP_CHAIN
     fabric.maxFramesPerCol = 20
     fabric.frameBitsPerRow = 32
-    fabric.numberOfRows = 0
-    fabric.numberOfColumns = 0
+    fabric.number_of_rows = 0
+    fabric.number_of_columns = 0
 
     writer = mocker.create_autospec(CodeGenerator)
 
@@ -220,8 +220,8 @@ def test_iter_supertile_anchors_yields_top_left_anchor(tmp_path: Path) -> None:
     fabric = Fabric(
         fabric_dir=tmp_path,
         tile=[[top], [bot]],
-        numberOfRows=2,
-        numberOfColumns=1,
+        number_of_rows=2,
+        number_of_columns=1,
         super_tile_dic={"DSP": supertile},
     )
 
@@ -240,8 +240,8 @@ def test_flipflop_chain_declares_chain_ports(
     fabric = Fabric(
         fabric_dir=tile.tileDir,
         tile=[[tile]],
-        numberOfRows=1,
-        numberOfColumns=1,
+        number_of_rows=1,
+        number_of_columns=1,
         config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN,
     )
     writer = code_generator_factory(".v", "eFPGA")
@@ -273,8 +273,8 @@ def test_flipflop_chain_conf_data_width_matches_tile_count(
     fabric = Fabric(
         fabric_dir=t.tileDir,
         tile=grid,
-        numberOfRows=2,
-        numberOfColumns=3,
+        number_of_rows=2,
+        number_of_columns=3,
         config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN,
     )
     writer = code_generator_factory(".v", "eFPGA")
@@ -303,8 +303,8 @@ def test_flipflop_chain_links_consecutive_tiles(
     fabric = Fabric(
         fabric_dir=t.tileDir,
         tile=[[t, t, t]],
-        numberOfRows=1,
-        numberOfColumns=3,
+        number_of_rows=1,
+        number_of_columns=3,
         config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN,
     )
     writer = code_generator_factory(".v", "eFPGA")
@@ -349,8 +349,8 @@ def test_user_clk_chains_from_side(
     fabric = Fabric(
         fabric_dir=tile.tileDir,
         tile=[[tile] * 3 for _ in range(3)],
-        numberOfRows=3,
-        numberOfColumns=3,
+        number_of_rows=3,
+        number_of_columns=3,
         userCLKSide=side,
     )
     writer = code_generator_factory(".v", "eFPGA")
@@ -400,8 +400,8 @@ def test_holed_supertile_wires_the_cells_it_occupies(
     fabric = Fabric(
         fabric_dir=tmp_path,
         tile=tileMap,
-        numberOfRows=len(layout),
-        numberOfColumns=len(layout[0]),
+        number_of_rows=len(layout),
+        number_of_columns=len(layout[0]),
         super_tile_dic={"Holed": supertile},
         config_bit_mode=ConfigBitMode.FRAME_BASED,
     )

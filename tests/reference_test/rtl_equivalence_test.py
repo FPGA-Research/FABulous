@@ -136,7 +136,7 @@ def test_rtl_equivalence(
         regenerated=regenerated,
         models_pack=models_pack.relative_to(regenerated),
         language=ref_project.language,
-        top=f"{cli.fabulousAPI.fabric.name}_top",
+        top=f"{cli.fabulous_api.fabric.name}_top",
         work_dir=tmp_path / "equivalence",
     )
     if failures:

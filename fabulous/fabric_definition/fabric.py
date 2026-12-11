@@ -90,9 +90,9 @@ class Fabric:
         The tile map of the fabric
     name : str
         The name of the fabric
-    numberOfRows : int
+    number_of_rows : int
         The number of rows of the fabric
-    numberOfColumns : int
+    number_of_columns : int
         The number of columns of the fabric
     config_bit_mode : ConfigBitMode
         The configuration bit mode of the fabric.
@@ -152,8 +152,8 @@ class Fabric:
     tile: list[list[Tile | None]] = field(default_factory=list)
 
     name: str = DEFAULT_FABRIC_NAME
-    numberOfRows: int = DEFAULT_NUMBER_OF_ROWS
-    numberOfColumns: int = DEFAULT_NUMBER_OF_COLUMNS
+    number_of_rows: int = DEFAULT_NUMBER_OF_ROWS
+    number_of_columns: int = DEFAULT_NUMBER_OF_COLUMNS
     config_bit_mode: ConfigBitMode = DEFAULT_CONFIG_BIT_MODE
     frameBitsPerRow: int = FRAME_BITS_PER_ROW
     maxFramesPerCol: int = MAX_FRAMES_PER_COL
@@ -185,16 +185,16 @@ class Fabric:
         The wires are used during model generation to work with wire that going cross
         tile.
         """
-        if self.numberOfRows > MAX_FABRIC_ROWS:
+        if self.number_of_rows > MAX_FABRIC_ROWS:
             raise ValueError(
                 "Due to bitstream limitations, "
-                f"numberOfRows must be less than or equal to {MAX_FABRIC_ROWS}."
+                f"number_of_rows must be less than or equal to {MAX_FABRIC_ROWS}."
             )
 
-        if self.numberOfColumns > MAX_FABRIC_COLUMNS:
+        if self.number_of_columns > MAX_FABRIC_COLUMNS:
             raise ValueError(
                 "Due to bitstream limitations, "
-                f"numberOfColumns must be less than or equal to "
+                f"number_of_columns must be less than or equal to "
                 f"{MAX_FABRIC_COLUMNS}."
             )
 
@@ -585,8 +585,8 @@ class Fabric:
             A formatted string showing the fabric layout and key parameters.
         """
         fabric = ""
-        for i in range(self.numberOfRows):
-            for j in range(self.numberOfColumns):
+        for i in range(self.number_of_rows):
+            for j in range(self.number_of_columns):
                 grid_tile = self.tile[i][j]
                 if grid_tile is None:
                     fabric += "Null".ljust(15) + "\t"
@@ -595,8 +595,8 @@ class Fabric:
             fabric += "\n"
 
         fabric += "\n"
-        fabric += f"numberOfColumns: {self.numberOfColumns}\n"
-        fabric += f"numberOfRows: {self.numberOfRows}\n"
+        fabric += f"number_of_columns: {self.number_of_columns}\n"
+        fabric += f"number_of_rows: {self.number_of_rows}\n"
         fabric += f"config_bit_mode: {self.config_bit_mode}\n"
         fabric += f"frameBitsPerRow: {self.frameBitsPerRow}\n"
         fabric += f"maxFramesPerCol: {self.maxFramesPerCol}\n"
@@ -626,7 +626,7 @@ class Fabric:
             for x, tile in enumerate(row):
                 yield (x, y), tile
 
-    def getTileByName(self, name: str) -> Tile | SuperTile:
+    def get_tile_by_name(self, name: str) -> Tile | SuperTile:
         """Get a tile or supertile by its name from the fabric.
 
         Searches the used tiles, then the unused tiles, then the supertiles.
@@ -724,10 +724,10 @@ class Fabric:
         ValueError
             Tile coordinates are out of range.
         """
-        if x < 0 or x >= self.numberOfColumns or y < 0 or y >= self.numberOfRows:
+        if x < 0 or x >= self.number_of_columns or y < 0 or y >= self.number_of_rows:
             raise ValueError(
-                f"Invalid tile coordinates: ({x},{y}) max (0,0) - ({self.numberOfRows},"
-                f"{self.numberOfColumns})"
+                f"Invalid tile coordinates: ({x},{y}) max (0,0) - "
+                f"({self.number_of_rows},{self.number_of_columns})"
             )
         grid_tile = self.tile[y][x]
         if grid_tile is None:
@@ -791,8 +791,8 @@ class Fabric:
             (NORTH or SOUTH) as priority.
         """
         is_north = y == 0
-        is_south = y == self.numberOfRows - 1
-        is_east = x == self.numberOfColumns - 1
+        is_south = y == self.number_of_rows - 1
+        is_east = x == self.number_of_columns - 1
         is_west = x == 0
 
         # Priority: corners get vertical sides (NORTH/SOUTH)

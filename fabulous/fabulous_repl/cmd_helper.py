@@ -34,7 +34,7 @@ class HelperCommandSet(ReplCommandSet):
                 choices_provider=lambda self: Choices(
                     [
                         CompletionItem(bel.name)
-                        for bel in self._cmd.fabulousAPI.getBels()
+                        for bel in self._cmd.fabulous_api.getBels()
                     ]
                 ),
             ),
@@ -45,7 +45,7 @@ class HelperCommandSet(ReplCommandSet):
         if not repl.fabric_loaded:
             raise CommandError("Need to load fabric first")
 
-        for bel_obj in repl.fabulousAPI.getBels():
+        for bel_obj in repl.fabulous_api.getBels():
             if bel_obj.name == bel:
                 logger.info(f"\n{pprint.pformat(bel_obj, width=200)}")
                 return
@@ -61,7 +61,7 @@ class HelperCommandSet(ReplCommandSet):
                 choices_provider=lambda self: Choices(
                     [
                         CompletionItem(tile.name)
-                        for tile in self._cmd.fabulousAPI.getTiles()
+                        for tile in self._cmd.fabulous_api.get_tiles()
                     ]
                 ),
             ),
@@ -72,7 +72,7 @@ class HelperCommandSet(ReplCommandSet):
         if not repl.fabric_loaded:
             raise CommandError("Need to load fabric first")
 
-        tile_obj = repl.fabulousAPI.get_tile(tile)
+        tile_obj = repl.fabulous_api.get_tile(tile)
         if tile_obj is None:
             raise CommandError(f"Tile {tile} not found in fabric")
         logger.info(f"\n{pprint.pformat(tile_obj, width=200)}")

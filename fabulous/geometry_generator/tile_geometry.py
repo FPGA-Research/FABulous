@@ -143,7 +143,7 @@ class TileGeometry:
             + 2 * padding
         )
 
-    def adjustDimensions(
+    def adjust_dimensions(
         self,
         maxWidthInColumn: int,
         maxHeightInRow: int,
@@ -204,7 +204,7 @@ class TileGeometry:
             belY += belGeom.height
             belY += belPadding
 
-    def generateWires(self, padding: int) -> None:
+    def generate_wires(self, padding: int) -> None:
         """Generate all wire geometries for the tile.
 
         Creates wire geometries for BEL connections, direct connections to
@@ -237,7 +237,7 @@ class TileGeometry:
                 self.smGeometry.relX + self.smGeometry.width
             )
 
-            for portGeom in belGeom.internalPortGeoms:
+            for portGeom in belGeom.internal_port_geoms:
                 wireName = f"{portGeom.source_name} ⟶ {portGeom.destName}"
                 wireGeom = WireGeometry(wireName)
                 start = Location(

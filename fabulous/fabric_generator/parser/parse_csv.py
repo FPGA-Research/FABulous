@@ -1220,8 +1220,8 @@ def parseFabricCSV(file_name: str | Path) -> Fabric:
     return Fabric(
         fabric_dir=csv_file,
         tile=fabric_tiles,
-        numberOfColumns=width,
-        numberOfRows=height,
+        number_of_columns=width,
+        number_of_rows=height,
         config_bit_mode=config_bit_mode,
         frameBitsPerRow=frameBitsPerRow,
         maxFramesPerCol=maxFramesPerCol,

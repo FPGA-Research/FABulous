@@ -708,7 +708,7 @@ def script_cmd(
                 raise typer.Exit(1)
 
     repl = FABulousREPL(
-        writerType=get_context().proj_lang,
+        writer_type=get_context().proj_lang,
         force=force,
         debug=get_context().debug,
         extra_plugins=plugin,

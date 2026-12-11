@@ -136,7 +136,7 @@ def fabulous_after_fabric_loaded(api):
     fabric = api.fabric
     logger.info(
         f"hello: loaded '{fabric.name}', "
-        f"{fabric.numberOfRows} rows x {fabric.numberOfColumns} columns"
+        f"{fabric.number_of_rows} rows x {fabric.number_of_columns} columns"
     )
 ```
 

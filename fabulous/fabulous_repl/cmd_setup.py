@@ -62,7 +62,7 @@ class SetupCommandSet(ReplCommandSet):
         install_oss_cad_suite(dest_dir, update)
 
     @with_annotated
-    def do_install_FABulator(
+    def do_install_fabulator(
         self,
         destination_folder: Annotated[
             Path | None,
@@ -110,22 +110,22 @@ class SetupCommandSet(ReplCommandSet):
                     "Found fabric.csv in the project directory loading that file as "
                     "the definition of the fabric"
                 )
-                repl.fabulousAPI.loadFabric(repl.csvFile)
+                repl.fabulous_api.loadFabric(repl.csvFile)
             else:
                 raise FileNotFoundError(
                     f"No argument is given and the csv file is set at {repl.csvFile}, "
                     "but the file does not exist"
                 )
         else:
-            repl.fabulousAPI.loadFabric(file)
+            repl.fabulous_api.loadFabric(file)
             repl.csvFile = file
 
         repl.fabric_loaded = True
         tile_by_path = [
             f.stem for f in (repl.projectDir / "Tile/").iterdir() if f.is_dir()
         ]
-        tile_by_fabric = list(repl.fabulousAPI.fabric.tile_dic.keys())
-        super_tile_by_fabric = list(repl.fabulousAPI.fabric.super_tile_dic.keys())
+        tile_by_fabric = list(repl.fabulous_api.fabric.tile_dic.keys())
+        super_tile_by_fabric = list(repl.fabulous_api.fabric.super_tile_dic.keys())
         repl.all_tile = list(
             set(tile_by_path) & set(tile_by_fabric + super_tile_by_fabric)
         )
@@ -240,7 +240,7 @@ class SetupCommandSet(ReplCommandSet):
             "Format conversion only; connectivity is not validated against any "
             "tile configuration."
         )
-        self._cmd.fabulousAPI.add_list_to_matrix(
+        self._cmd.fabulous_api.add_list_to_matrix(
             input_file, output_file, preserve_list_order
         )
         logger.info(f"Converted {input_file} to {output_file}")
@@ -273,7 +273,7 @@ class SetupCommandSet(ReplCommandSet):
             "Format conversion only; connectivity is not validated against any "
             "tile configuration."
         )
-        self._cmd.fabulousAPI.add_matrix_to_list(
+        self._cmd.fabulous_api.add_matrix_to_list(
             input_file, output_file, preserve_list_order
         )
         logger.info(f"Converted {input_file} to {output_file}")

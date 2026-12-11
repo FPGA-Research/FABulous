@@ -463,7 +463,7 @@ class UserDesignCommandSet(ReplCommandSet):
         if not repl.fabric_loaded:
             raise CommandError("Need to load fabric first")
         project_dir = get_context().proj_dir
-        repl.fabulousAPI.generate_user_design_top_wrapper(
+        repl.fabulous_api.generate_user_design_top_wrapper(
             project_dir / user_design,
             project_dir / user_design_top_wrapper,
         )
@@ -581,10 +581,10 @@ class UserDesignCommandSet(ReplCommandSet):
         for p in files:
             if not p.is_absolute():
                 p = repl.projectDir / p
-            resolvePath: Path = p.absolute()
-            if not resolvePath.exists():
-                raise FileNotFoundError(f"{resolvePath} does not exist")
-            paths.append(resolvePath)
+            resolve_path: Path = p.absolute()
+            if not resolve_path.exists():
+                raise FileNotFoundError(f"{resolve_path} does not exist")
+            paths.append(resolve_path)
 
         # Output paths must be absolute: the task runs with cwd=.FABulous/.
         json_file = json or paths[0].with_suffix(".json")

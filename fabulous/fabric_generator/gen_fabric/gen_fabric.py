@@ -122,14 +122,14 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         writer.add_port_vector(
             "FrameData",
             IO.INPUT,
-            f"(FrameBitsPerRow*{fabric.numberOfRows})-1",
+            f"(FrameBitsPerRow*{fabric.number_of_rows})-1",
             indent_level=2,
         )
         writer.add_comment("CONFIG_PORT", on_new_line=False)
         writer.add_port_vector(
             "FrameStrobe",
             IO.INPUT,
-            f"(MaxFramesPerCol*{fabric.numberOfColumns})-1",
+            f"(MaxFramesPerCol*{fabric.number_of_columns})-1",
             indent_level=2,
         )
         writer.add_comment("CONFIG_PORT", on_new_line=False)
@@ -193,22 +193,22 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         # FrameStrobe      =>     Tile_X1_FrameStrobe
         # MaxFramesPerCol : integer := 20;
         # FrameBitsPerRow : integer := 32;
-        for y in range(fabric.numberOfRows):
+        for y in range(fabric.number_of_rows):
             writer.add_connection_vector(f"Row_Y{y}_FrameData", "FrameBitsPerRow -1")
 
-        for x in range(fabric.numberOfColumns):
+        for x in range(fabric.number_of_columns):
             writer.add_connection_vector(
                 f"Column_X{x}_FrameStrobe", "MaxFramesPerCol - 1"
             )
 
-        for y in range(fabric.numberOfRows):
-            for x in range(fabric.numberOfColumns):
+        for y in range(fabric.number_of_rows):
+            for x in range(fabric.number_of_columns):
                 writer.add_connection_vector(
                     f"Tile_X{x}Y{y}_FrameData_O", "FrameBitsPerRow - 1"
                 )
 
-        for y in range(fabric.numberOfRows + 1):
-            for x in range(fabric.numberOfColumns):
+        for y in range(fabric.number_of_rows + 1):
+            for x in range(fabric.number_of_columns):
                 writer.add_connection_vector(
                     f"Tile_X{x}Y{y}_FrameStrobe_O", "MaxFramesPerCol - 1"
                 )
@@ -518,7 +518,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                     # Get all y-positions to the south of this tile
                     # Note: the FrameStrobe signals come from the bottom of the
                     #       fabric, therefore count upwards
-                    for search_y in range(supertile_y + 1, fabric.numberOfRows):
+                    for search_y in range(supertile_y + 1, fabric.number_of_rows):
                         # Previous tile is part of the same supertile.
                         # FrameStrobe signals are connected internally.
                         # Stop the search and be done.
@@ -576,7 +576,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
             if super_tile:
                 name = super_tile.name
                 for i, j in tile_location_offset:
-                    if (base_y + j) not in (0, fabric.numberOfRows - 1):
+                    if (base_y + j) not in (0, fabric.number_of_rows - 1):
                         emulate_param_pairs.append(
                             (
                                 f"Tile_X{i}Y{j}_Emulate_Bitstream",
@@ -585,7 +585,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
                         )
             else:
                 name = tile.name
-                if y not in (0, fabric.numberOfRows - 1):
+                if y not in (0, fabric.number_of_rows - 1):
                     emulate_param_pairs.append(
                         ("Emulate_Bitstream", f"`Tile_X{x}Y{y}_Emulate_Bitstream")
                     )

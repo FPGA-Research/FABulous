@@ -349,7 +349,7 @@ def normalize_and_check_for_errors(caplog_text: str) -> list[str]:
 def make_fabric_from_grid(grid: list[list[Tile | None]]) -> Fabric:
     """Build a real Fabric from a row-major grid of Tile/None positions.
 
-    `numberOfRows`/`numberOfColumns` are derived from the grid shape and
+    `number_of_rows`/`number_of_columns` are derived from the grid shape and
     `tile_dic`` gets one entry per distinct tile name, so the fabric behaves
     like a CSV-parsed one without going through the parser.
 
@@ -371,8 +371,8 @@ def make_fabric_from_grid(grid: list[list[Tile | None]]) -> Fabric:
     return Fabric(
         fabric_dir=Path("/tmp"),
         tile=grid,
-        numberOfRows=len(grid),
-        numberOfColumns=len(grid[0]) if grid else 0,
+        number_of_rows=len(grid),
+        number_of_columns=len(grid[0]) if grid else 0,
         tile_dic=tile_dic,
     )
 

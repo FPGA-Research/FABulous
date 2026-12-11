@@ -340,7 +340,7 @@ class SmGeometry:
         self.height = max(
             southWires + northWires + portsGapWest + 2 * padding, belsReservedSpace
         )
-        self.generatePortsGeometry(padding)
+        self.generate_ports_geometry(padding)
 
         self.southPortsTopY = min(
             [geom.relY for geom in self.portGeoms if geom.side_of_tile == Side.SOUTH]
@@ -351,7 +351,7 @@ class SmGeometry:
             + [0]
         )
 
-    def generatePortsGeometry(self, padding: int) -> None:
+    def generate_ports_geometry(self, padding: int) -> None:
         """Generate the geometry for all ports of the switch matrix.
 
         Creates `PortGeometry` objects for all jump, north, south, east, and west
@@ -484,7 +484,7 @@ class SmGeometry:
             List of BEL geometries to connect to the switch matrix
         """
         for belGeom in belGeomList:
-            for belPortGeom in belGeom.internalPortGeoms:
+            for belPortGeom in belGeom.internal_port_geoms:
                 portX = self.width
                 portY = belGeom.relY - self.relY + belPortGeom.relY
 

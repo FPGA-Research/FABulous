@@ -257,7 +257,7 @@ def test_design_pattern(
         plusargs=[
             f"+FAB_BIT={bitstream}",
             f"+FAB_PCF={pcf}",
-            f"+FAB_NUM_DATA_ROWS={cli.fabulousAPI.fabric.numberOfRows - 2}",
+            f"+FAB_NUM_DATA_ROWS={cli.fabulous_api.fabric.number_of_rows - 2}",
         ],
         testcase=testcase,
     )

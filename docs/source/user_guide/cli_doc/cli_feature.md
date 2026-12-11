@@ -128,7 +128,7 @@ Example `fab_build.fab` (text script of FABulous commands):
 load_fabric
 gen_all_tile
 gen_fabric
-gen_bitStream_spec
+gen_bitstream_spec
 gen_top_wrapper
 ```
 
@@ -151,7 +151,7 @@ Text script example (fab_build.fab):
 load_fabric
 gen_all_tile
 gen_fabric
-gen_bitStream_spec
+gen_bitstream_spec
 gen_top_wrapper
 ```
 

@@ -215,8 +215,8 @@ def mock_fabric(mocker: MockerFixture) -> MagicMock:
     """Create a minimal mock Fabric object for testing."""
     fabric: MagicMock = mocker.MagicMock()
     fabric.name = "TestFabric"
-    fabric.numberOfRows = 2
-    fabric.numberOfColumns = 2
+    fabric.number_of_rows = 2
+    fabric.number_of_columns = 2
     fabric.super_tile_dic = {}
     return fabric
 
