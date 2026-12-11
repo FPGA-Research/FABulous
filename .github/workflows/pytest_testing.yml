@@ -82,13 +82,8 @@ jobs:
         if: needs.restore_test_durations.outputs.restored == 'true'
         run: mv .test_durations_cached .test_durations_fallback
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-      - name: Install FABulous with dev dependencies
-        run: uv sync --locked
-      - name: Set PATH
-        run: |
-          echo "$GITHUB_WORKSPACE/.venv/bin:/usr/local/bin:/usr/bin:/bin:/opt/ghdl/bin:/opt/oss-cad-suite/bin" >> "$GITHUB_PATH"
+      - name: Prepare container environment
+        uses: ./.github/actions/prepare_FABulous_container
 
       - name: Run pytest
         run: >-
