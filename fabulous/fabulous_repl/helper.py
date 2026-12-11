@@ -1102,6 +1102,9 @@ def start_fabulator(settings: "GlobalSettings") -> None:
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL,
                 start_new_session=True,
+                # An AppImage unmounts itself once no process holds the file
+                # descriptors it handed us, so the GUI must inherit them.
+                close_fds=False,
             )
     except (OSError, subprocess.SubprocessError) as e:
         raise CommandError(

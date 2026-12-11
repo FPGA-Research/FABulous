@@ -16,6 +16,10 @@ let
     unset HISTFILE
   '';
   shell = pkgs.writeShellScript "fabulous-shell" ''
+    # The AppImage launcher uses this to test that the bundled store works.
+    if [ "$1" = --probe ]; then
+      exit 0
+    fi
     if [ $# -gt 0 ]; then
       exec -- "$@"
     fi

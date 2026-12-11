@@ -4,10 +4,11 @@
 here=$(dirname "$(readlink -f "$0")")
 
 # User namespaces run at full speed, but Ubuntu 24.04+ blocks them by default.
-# The probe runs `true` in the bundled shell, so it covers every launch step.
-if "$here/userns-chroot" true 2>/dev/null; then
+# The probe starts the bundled shell, so it covers every launch step.
+if error=$("$here/userns-chroot" --probe 2>&1); then
     exec "$here/userns-chroot" "$@"
 fi
 
+echo "$error" >&2
 echo "FABulous: user namespaces are not available, using proot instead (slower)." >&2
 exec "$here/proot" -b "$here/nix:/nix" "$(readlink "$here/entrypoint")" "$@"
