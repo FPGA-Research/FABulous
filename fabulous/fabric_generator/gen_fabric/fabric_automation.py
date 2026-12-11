@@ -10,7 +10,11 @@ from pathlib import Path
 
 from loguru import logger
 
-from fabulous.custom_exception import InvalidFileType, InvalidPortType, SpecMissMatch
+from fabulous.custom_exception import (
+    InvalidFileTypeError,
+    InvalidPortTypeError,
+    SpecMismatchError,
+)
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.define import IO, HDLType, MultiplexerStyle
 from fabulous.fabric_definition.gen_io import GenIO
@@ -999,11 +1003,11 @@ def gen_io_bel(
 
     Raises
     ------
-    InvalidFileType
+    InvalidFileTypeError
         If a wrong bel file suffix is specified.
-    InvalidPortType
+    InvalidPortTypeError
         If an invalid IO type is specified for generative IOs.
-    SpecMissMatch
+    SpecMismatchError
         If the multiplexer style is not supported for generative IOs.
     ValueError
         If `gen_ios` is empty, or if the number of config access ports does not
@@ -1020,7 +1024,7 @@ def gen_io_bel(
     elif language in ["vhdl", "vhd"]:
         language = "vhdl"
     else:
-        raise InvalidFileType(
+        raise InvalidFileTypeError(
             f"File suffix {language} of file {bel_path} is not supported for "
             f"genIOBel generation"
         )
@@ -1106,7 +1110,7 @@ def gen_io_bel(
                     external_ports.append((f"{gio.prefix}{j}", IO.OUTPUT, False))
                     config_access_ports.append((f"{gio.prefix}{j}", gio.inverted))
             else:
-                raise InvalidPortType("Invalid IO type for generative IO")
+                raise InvalidPortTypeError("Invalid IO type for generative IO")
 
     for port, direction, reg in internal_ports:
         writer.add_port_scalar(port, direction, reg, indent_level=2)
@@ -1146,7 +1150,7 @@ def gen_io_bel(
         writer.add_new_line()
         writer.add_comment("gen_io config access", on_new_line=True)
         if len(config_access_ports) != config_bits:
-            raise SpecMissMatch(
+            raise SpecMismatchError(
                 f"Config access ports ({len(config_access_ports)}) do not match the "
                 f"number of config bits ({config_bits})"
             )

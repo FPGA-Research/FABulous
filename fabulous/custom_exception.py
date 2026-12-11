@@ -10,11 +10,11 @@ class CommandError(Exception):
     """Exception raised for errors in the command execution."""
 
 
-class EnvironmentNotSet(Exception):
+class EnvironmentNotSetError(Exception):
     """Exception raised when the environment is not set."""
 
 
-class InvalidFileType(Exception):
+class InvalidFileTypeError(Exception):
     """Exception raised for unsupported file types."""
 
 
@@ -22,39 +22,39 @@ class FabricParsingError(Exception):
     """Exception raised for errors in fabric parsing."""
 
 
-class SpecMissMatch(Exception):
+class SpecMismatchError(Exception):
     """Exception raised when a required FASM file is missing."""
 
 
-class InvalidPortType(Exception):
+class InvalidPortTypeError(Exception):
     """Exception raised for invalid port types."""
 
 
-class InvalidFabricDefinition(Exception):
+class InvalidFabricDefinitionError(Exception):
     """Exception raised for invalid fabric definitions."""
 
 
-class InvalidFabricParameter(Exception):
+class InvalidFabricParameterError(Exception):
     """Exception raised for invalid fabric parameters."""
 
 
-class InvalidSwitchMatrixDefinition(Exception):
+class InvalidSwitchMatrixDefinitionError(Exception):
     """Exception raised for invalid matrix definitions."""
 
 
-class InvalidListFileDefinition(Exception):
+class InvalidListFileDefinitionError(Exception):
     """Exception raised for invalid list file formats."""
 
 
-class InvalidTileDefinition(Exception):
+class InvalidTileDefinitionError(Exception):
     """Exception raised for invalid tile definitions."""
 
 
-class InvalidSupertileDefinition(Exception):
+class InvalidSupertileDefinitionError(Exception):
     """Exception raised for invalid supertile definitions."""
 
 
-class InvalidBelDefinition(Exception):
+class InvalidBelDefinitionError(Exception):
     """Exception raised for invalid BEL definitions."""
 
 
@@ -62,7 +62,7 @@ class PipelineCommandError(Exception):
     """Exception raised for errors in command line arguments."""
 
 
-class InvalidState(Exception):
+class InvalidStateError(Exception):
     """Exception raised for invalid state during fabric generation."""
 
 
@@ -74,7 +74,7 @@ class ProjectUpgradeError(Exception):
     """Exception raised when a project cannot be upgraded to the current layout."""
 
 
-class UnsupportedToolVersion(Exception):
+class UnsupportedToolVersionError(Exception):
     """Exception raised when an external tool is too old to be usable."""
 
 

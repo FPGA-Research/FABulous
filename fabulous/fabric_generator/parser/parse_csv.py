@@ -7,13 +7,13 @@ from pathlib import Path
 from loguru import logger
 
 from fabulous.custom_exception import (
-    InvalidFabricDefinition,
-    InvalidFabricParameter,
-    InvalidFileType,
-    InvalidPortType,
-    InvalidSupertileDefinition,
-    InvalidSwitchMatrixDefinition,
-    InvalidTileDefinition,
+    InvalidFabricDefinitionError,
+    InvalidFabricParameterError,
+    InvalidFileTypeError,
+    InvalidPortTypeError,
+    InvalidSupertileDefinitionError,
+    InvalidSwitchMatrixDefinitionError,
+    InvalidTileDefinitionError,
 )
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.configmem import ConfigMem, empty_config_mem
@@ -67,7 +67,7 @@ def parse_port_line(line: str) -> tuple[list[TilePort], tuple[str, str] | None]:
 
     Raises
     ------
-    InvalidPortType
+    InvalidPortTypeError
         If the port definition is invalid.
 
     Returns
@@ -81,10 +81,10 @@ def parse_port_line(line: str) -> tuple[list[TilePort], tuple[str, str] | None]:
     try:
         wire_direction = Direction[port_type]
     except KeyError:
-        raise InvalidPortType(f"Unknown port type: {port_type}") from None
+        raise InvalidPortTypeError(f"Unknown port type: {port_type}") from None
 
     if len(fields) < 6:
-        raise InvalidPortType(
+        raise InvalidPortTypeError(
             f"Invalid port definition line {line!r}: port type {port_type!r} "
             "requires 6 comma-separated fields (DIRECTION, source_name, "
             "x_offset, y_offset, destination_name, wire_count), "
@@ -101,7 +101,7 @@ def parse_port_line(line: str) -> tuple[list[TilePort], tuple[str, str] | None]:
     # digit is ambiguous once expanded.
     for wire_name in (source_name, destination_name):
         if wire_name != NULL_PORT_NAME and wire_name[-1:].isdigit():
-            raise InvalidPortType(
+            raise InvalidPortTypeError(
                 f"Wire name '{wire_name}' ends in a digit, which is ambiguous: "
                 "wire expansion appends the index as a trailing digit, so a name "
                 "ending in a digit cannot be distinguished from an indexed wire. "
@@ -188,7 +188,7 @@ def parse_port_line(line: str) -> tuple[list[TilePort], tuple[str, str] | None]:
         # SJUMP,NULL,0,0,dest,n    -> INPUT: signal enters tile from supertile SM
         # An SJUMP line is one-way: exactly one of source/destination must be NULL.
         if (source_name == NULL_PORT_NAME) == (destination_name == NULL_PORT_NAME):
-            raise InvalidPortType(
+            raise InvalidPortTypeError(
                 f"Invalid SJUMP line '{line.strip()}': exactly one of source and "
                 "destination must be NULL (use 'SJUMP,src,0,0,NULL,n' for an output "
                 "or 'SJUMP,NULL,0,0,dst,n' for an input)."
@@ -196,7 +196,7 @@ def parse_port_line(line: str) -> tuple[list[TilePort], tuple[str, str] | None]:
         # SJUMP wires terminate at the supertile switch matrix and carry no
         # spatial offset; a nonzero offset is a definition error, not silently 0.
         if x_offset != 0 or y_offset != 0:
-            raise InvalidPortType(
+            raise InvalidPortTypeError(
                 f"Invalid SJUMP line '{line.strip()}': X/Y offset must be 0,0 "
                 f"(got {x_offset},{y_offset})."
             )
@@ -234,7 +234,7 @@ def parse_port_line(line: str) -> tuple[list[TilePort], tuple[str, str] | None]:
         common_wire_pair = None
 
     else:
-        raise InvalidPortType(f"Unknown port type: {port_type}")
+        raise InvalidPortTypeError(f"Unknown port type: {port_type}")
     return (ports, common_wire_pair)
 
 
@@ -314,17 +314,17 @@ def parse_tiles_csv(
         If CARRY port prefix is not a string
     FileExistsError
         If the input does not exist.
-    InvalidFileType
+    InvalidFileTypeError
         If the input file is not a CSV file.
-    InvalidTileDefinition
+    InvalidTileDefinitionError
         If the tile definition is invalid.
-    InvalidPortType
+    InvalidPortTypeError
         If port type is invalid.
     """
     logger.info(f"Reading tile configuration: {file_name}")
 
     if file_name.suffix != ".csv":
-        raise InvalidFileType("File must be a CSV file.")
+        raise InvalidFileTypeError("File must be a CSV file.")
 
     if not file_name.exists():
         raise FileExistsError(f"File {file_name} does not exist.")
@@ -390,27 +390,27 @@ def parse_tiles_csv(
                         tile_carry[carry_prefix][IO.OUTPUT] = f"{temp[1]}0"
                         tile_carry[carry_prefix][IO.INPUT] = f"{temp[4]}0"
                     else:
-                        raise InvalidPortType(
+                        raise InvalidPortTypeError(
                             "There is already a carrychain "
                             f"with the prefix {carry_prefix}"
                         )
                 if "SHARED_" in temp[6]:
                     if "JUMP" not in temp[0]:
-                        raise InvalidTileDefinition(
+                        raise InvalidTileDefinitionError(
                             "LOCAL SHARED_ Ports can only be used with JUMP ports."
                         )
                     local_shared = temp[6].split("_")[1]
                     if local_shared == "":
-                        raise InvalidTileDefinition("SHARED_ cannot be empty.")
+                        raise InvalidTileDefinitionError("SHARED_ cannot be empty.")
                     if local_shared not in ["RESET", "ENABLE"]:
-                        raise InvalidTileDefinition(
+                        raise InvalidTileDefinitionError(
                             f"LOCAL SHARED_ port {local_shared} is not supported. "
                             "Only SHARED_RESET and SHARED_ENABLE are supported."
                         )
                     if local_shared not in local_shared_ports:
                         local_shared_ports[local_shared] = port
                     else:
-                        raise InvalidTileDefinition(
+                        raise InvalidTileDefinitionError(
                             f"LOCAL SHARED_ port {local_shared} already exists."
                         )
 
@@ -430,7 +430,7 @@ def parse_tiles_csv(
                 ):
                     bels.append(parse_bel_file(bel_file_path, bel_prefix))
                 else:
-                    raise InvalidFileType(
+                    raise InvalidFileTypeError(
                         f"File {bel_file_path} is not a .vhdl, .v, or .sv file. "
                         "Please check the BEL file."
                     )
@@ -449,7 +449,7 @@ def parse_tiles_csv(
                 clocked_mux = False
                 pins = int(temp[1])
                 if pins <= 0:
-                    raise InvalidTileDefinition(
+                    raise InvalidTileDefinitionError(
                         f"GEN_IO pins must be greater than 0, but is {pins}"
                     )  # Additional params can be added
                 for param in temp[4:]:
@@ -458,7 +458,7 @@ def parse_tiles_csv(
 
                     if param == "CONFIGACCESS":
                         if temp[2] != "OUTPUT":
-                            raise InvalidTileDefinition(
+                            raise InvalidTileDefinitionError(
                                 "CONFIGACCESS GEN_IO can only be used with OUTPUT, "
                                 f"but is {temp[2]}"
                             )
@@ -476,18 +476,18 @@ def parse_tiles_csv(
                     elif param == "":
                         continue
                     else:
-                        raise InvalidTileDefinition(
+                        raise InvalidTileDefinitionError(
                             f"Unknown parameter {param} in GEN_IO. "
                             "Valid parameters are CONFIGACCESS, INVERTED, CLOCKED, "
                             "CLOCKED_COMB, CLOCKED_MUX."
                         )
 
                     if config_access and (clocked or clocked_comb or clocked_mux):
-                        raise InvalidTileDefinition(
+                        raise InvalidTileDefinitionError(
                             "CONFIGACCESS GEN_IO can not be clocked"
                         )
                     if sum([clocked, clocked_comb, clocked_mux]) > 1:
-                        raise InvalidTileDefinition(
+                        raise InvalidTileDefinitionError(
                             "CLOCKED, CLOCKED_COMB or CLOCKED_MUX can not be combined "
                             "for one GEN_IO"
                         )
@@ -507,13 +507,13 @@ def parse_tiles_csv(
                         )
                     )
                 else:
-                    raise InvalidTileDefinition(
+                    raise InvalidTileDefinitionError(
                         f"GEN_IO with prefix {temp[3]} already exists in tile "
                         f"{tile_name}."
                     )
             elif temp[0] == "MATRIX":
                 if "GENERATE" in temp:
-                    raise InvalidTileDefinition(
+                    raise InvalidTileDefinitionError(
                         f"MATRIX,GENERATE in tile {tile_name} is no longer supported. "
                         "Point MATRIX at a switch matrix file, e.g. "
                         f"MATRIX,./{tile_name}_switch_matrix.list, and generate it "
@@ -527,7 +527,7 @@ def parse_tiles_csv(
             elif temp[0] == "INCLUDE":
                 p = file_name.parent.joinpath(temp[1])
                 if not p.exists():
-                    raise InvalidTileDefinition(
+                    raise InvalidTileDefinitionError(
                         f"Cannot find {str(p)} in tile {tile_name}"
                     )
                 with p.open() as f:
@@ -544,7 +544,7 @@ def parse_tiles_csv(
                         common_wire_pairs.append(common_wire_pair)
 
             else:
-                raise InvalidTileDefinition(
+                raise InvalidTileDefinitionError(
                     f"Unknown tile description {temp[0]} in tile {tile_name}. "
                     f"Valid descriptions are {', '.join(d.value for d in Direction)}, "
                     "BEL, GEN_IO, MATRIX, CONFIGMEM, and INCLUDE."
@@ -553,21 +553,21 @@ def parse_tiles_csv(
         with_user_clk = any(bel.with_user_clk for bel in bels)
 
         if matrix_dir is None:
-            raise InvalidTileDefinition(
+            raise InvalidTileDefinitionError(
                 f"Tile {tile_name!r} has no MATRIX line; a switch matrix "
                 "(.csv/.list) or hand-written HDL file is required."
             )
 
         if generate_matrix_list:
             if matrix_dir.suffix != ".list":
-                raise InvalidTileDefinition(
+                raise InvalidTileDefinitionError(
                     f"Tile {tile_name} has the switch matrix {matrix_dir}; only a "
                     ".list file can be generated."
                 )
             # The generated list only routes BEL ports, so SJUMP wiring would
             # be lost; a generated supertile's subtiles come from its split.
             if any(p.wire_direction is Direction.SJUMP for p in ports):
-                raise InvalidTileDefinition(
+                raise InvalidTileDefinitionError(
                     f"Tile {tile_name} has SJUMP ports, which a generated switch "
                     "matrix list cannot route. Edit its list by hand, or for a "
                     "generated supertile, regenerate it with "
@@ -630,7 +630,7 @@ def validate_super_tile_matrix(
 
     Raises
     ------
-    InvalidSwitchMatrixDefinition
+    InvalidSwitchMatrixDefinitionError
         If any sink or source is not a known port, BEL pin, or constant.
     """
     valid_sources, valid_sinks = super_tile.get_matrix_port_names()
@@ -642,7 +642,7 @@ def validate_super_tile_matrix(
     )
 
     if unknown_sinks or unknown_sources:
-        raise InvalidSwitchMatrixDefinition(
+        raise InvalidSwitchMatrixDefinitionError(
             f"Supertile '{super_tile.name}' switch matrix {matrix_path} references "
             f"undefined names: sinks={unknown_sinks}, sources={unknown_sources}.\n"
             "Sinks must be BEL inputs or child-tile INPUT SJUMP wires; sources "
@@ -664,11 +664,11 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
 
     Raises
     ------
-    InvalidFileType
+    InvalidFileTypeError
         If the input file is not a CSV file.
     FileNotFoundError
         If the input does not exist.
-    InvalidSupertileDefinition
+    InvalidSupertileDefinitionError
         If the supertile definition is invalid.
 
     Returns
@@ -679,7 +679,7 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
     logger.info(f"Reading supertile configuration: {file_name}")
 
     if not file_name.suffix == ".csv":
-        raise InvalidFileType("File must be a csv file.")
+        raise InvalidFileTypeError("File must be a csv file.")
 
     if not file_name.exists():
         raise FileNotFoundError(f"File {file_name} does not exist.")
@@ -726,7 +726,7 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
                 continue
             if line[0] == "MATRIX":
                 if len(line) <= 1:
-                    raise InvalidSupertileDefinition(
+                    raise InvalidSupertileDefinitionError(
                         f"The MATRIX line in supertile {name} has no path. "
                         "Give the switch matrix path after MATRIX."
                     )
@@ -737,7 +737,7 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
             for j in line:
                 if j == "MASTER":
                     if len(row) == 0 or row[-1] is None:
-                        raise InvalidSupertileDefinition(
+                        raise InvalidSupertileDefinitionError(
                             f"Supertile '{name}': MASTER must follow a valid tile name."
                         )
                     row_master = True
@@ -751,20 +751,20 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
                 elif j in ("Null", "NULL", "None"):
                     row.append(None)
                 else:
-                    raise InvalidSupertileDefinition(
+                    raise InvalidSupertileDefinitionError(
                         f"The super tile {name} contains definitions that are not "
                         "tiles or Null."
                     )
             if row_master:
                 if len(row) > 1:
-                    raise InvalidSupertileDefinition(
+                    raise InvalidSupertileDefinitionError(
                         f"Supertile '{name}': MASTER cannot be used on a row "
                         "with multiple tiles."
                     )
                 row_index = len(tile_map)
                 col_index = len(row) - 1
                 if master_set:
-                    raise InvalidSupertileDefinition(
+                    raise InvalidSupertileDefinitionError(
                         f"Supertile '{name}': multiple MASTER tokens found."
                     )
                 master_coords = (col_index, row_index)
@@ -794,7 +794,7 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
         st_matrix_dir: Path | None = matrix_line_path
         if st_matrix_dir is not None:
             if not st_matrix_dir.exists():
-                raise InvalidSupertileDefinition(
+                raise InvalidSupertileDefinitionError(
                     f"Supertile '{name}': MATRIX file {st_matrix_dir} does not exist."
                 )
             switch_matrix = SwitchMatrix.from_file(st_matrix_dir, name)
@@ -844,9 +844,9 @@ def parse_tile_from_dir(
     ------
     FileNotFoundError
         If `<tile_dir>/<tile_name>.csv` does not exist.
-    InvalidTileDefinition
+    InvalidTileDefinitionError
         If a non-supertile named `tile_name` is not present in the CSV.
-    InvalidSupertileDefinition
+    InvalidSupertileDefinitionError
         If a supertile named `tile_name` is not present in the CSV.
 
     Returns
@@ -869,7 +869,7 @@ def parse_tile_from_dir(
                     max_frames_per_col=max_frames_per_col,
                 )
                 return tile
-        raise InvalidTileDefinition(f"Tile {tile_name!r} not found in {tile_csv}")
+        raise InvalidTileDefinitionError(f"Tile {tile_name!r} not found in {tile_csv}")
 
     # Collect the subtile names the supertile references. The block is scanned
     # with the same regex, comment stripping, and token filtering
@@ -917,14 +917,16 @@ def parse_tile_from_dir(
                 max_frames_per_col=max_frames_per_col,
             )
             return supertile
-    raise InvalidSupertileDefinition(f"SuperTile {tile_name!r} not found in {tile_csv}")
+    raise InvalidSupertileDefinitionError(
+        f"SuperTile {tile_name!r} not found in {tile_csv}"
+    )
 
 
 def _add_unique_tiles(tile_dic: dict[str, Tile], new_tiles: list[Tile]) -> None:
     """Add `new_tiles` to `tile_dic`, raising on a name that is already there."""
     for new_tile in new_tiles:
         if new_tile.name in tile_dic:
-            raise InvalidFabricDefinition(
+            raise InvalidFabricDefinitionError(
                 f"Tile {new_tile.name} is defined in both "
                 f"{tile_dic[new_tile.name].tile_dir} and {new_tile.tile_dir}; "
                 "rename one or remove a Tile line."
@@ -938,7 +940,7 @@ def _add_unique_supertiles(
     """Add `new_supertiles` to `super_tile_dic`, raising on a repeated name."""
     for new_supertile in new_supertiles:
         if new_supertile.name in super_tile_dic:
-            raise InvalidFabricDefinition(
+            raise InvalidFabricDefinitionError(
                 f"Supertile {new_supertile.name} is defined in both "
                 f"{super_tile_dic[new_supertile.name].tile_dir} and "
                 f"{new_supertile.tile_dir}; rename one or remove a Supertile line."
@@ -958,11 +960,11 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
     ------
     FileNotFoundError
         If the input does not exist.
-    InvalidFabricDefinition
+    InvalidFabricDefinitionError
         If the fabric definition is invalid.
-    InvalidFabricParameter
+    InvalidFabricParameterError
         If the fabric parameter is invalid.
-    InvalidFileType
+    InvalidFileTypeError
         If the input file is not a CSV file.
 
     Returns
@@ -972,7 +974,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
     """
     csv_file = Path(file_name).absolute()
     if csv_file.suffix != ".csv":
-        raise InvalidFileType("File must be a csv file")
+        raise InvalidFileTypeError("File must be a csv file")
 
     if not csv_file.exists():
         raise FileNotFoundError(f"File {csv_file} does not exist.")
@@ -989,7 +991,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
     ):
         fabric_description = fabric_description.group(1)
     else:
-        raise InvalidFabricDefinition(
+        raise InvalidFabricDefinitionError(
             "Cannot find FabricBegin and FabricEnd in csv file."
         )
 
@@ -998,7 +1000,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
     ):
         parameters = parameters.group(1)
     else:
-        raise InvalidFabricDefinition(
+        raise InvalidFabricDefinitionError(
             "Cannot find ParametersBegin and ParametersEnd in csv file."
         )
 
@@ -1020,7 +1022,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
         fields = [f.strip() for f in line.split(",") if f.strip()]
         if fields and fields[0].startswith("PreserveListOrder"):
             if len(fields) < 2 or fields[1] not in ("TRUE", "FALSE"):
-                raise InvalidFabricParameter(
+                raise InvalidFabricParameterError(
                     "PreserveListOrder requires a value of TRUE or FALSE"
                 )
             preserve_list_order = fields[1] == "TRUE"
@@ -1060,7 +1062,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
             continue
         if i[0].startswith("Tile"):
             if "GENERATE" in i:
-                raise InvalidFabricDefinition(
+                raise InvalidFabricDefinitionError(
                     f"The entry `{','.join(i)}` is no longer supported. Run "
                     f"generate_custom_tile_config {i[1]} and reference the "
                     "generated tile CSV instead (supertiles are registered "
@@ -1072,7 +1074,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
                 tile_csv, preserve_list_order
             )
             if not new_tiles:
-                raise InvalidFabricDefinition(
+                raise InvalidFabricDefinitionError(
                     f"Tile CSV {tile_csv} defines no TILE…EndTILE block; add one or "
                     "remove the Tile line."
                 )
@@ -1088,7 +1090,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
             elif i[1] == "FlipFlopChain":
                 config_bit_mode = ConfigBitMode.FLIPFLOP_CHAIN
             else:
-                raise InvalidFabricParameter(
+                raise InvalidFabricParameterError(
                     f"Invalid config bit mode {i[1]} in parameters. "
                     "Valid options are frame_based and FlipFlopChain."
                 )
@@ -1106,34 +1108,34 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
             elif i[1] == "generic":
                 multiplexer_style = MultiplexerStyle.GENERIC
             else:
-                raise InvalidFabricParameter(
+                raise InvalidFabricParameterError(
                     f"Invalid multiplexer style {i[1]} in parameters. "
                     "Valid options are custom and generic."
                 )
         elif i[0].startswith("SuperTileEnable"):
             if i[1] not in ("TRUE", "FALSE"):
-                raise InvalidFabricParameter(
+                raise InvalidFabricParameterError(
                     f"Invalid SuperTileEnable {i[1]} in parameters. "
                     "Valid options are TRUE and FALSE."
                 )
             super_tile_enable = i[1] == "TRUE"
         elif i[0].startswith("DisableUserCLK"):
             if i[1] not in ("TRUE", "FALSE"):
-                raise InvalidFabricParameter(
+                raise InvalidFabricParameterError(
                     f"Invalid DisableUserCLK {i[1]} in parameters. "
                     "Valid options are TRUE and FALSE."
                 )
             disable_user_clk = i[1] == "TRUE"
         elif i[0].startswith("UserCLKDirection"):
             if i[1] not in USER_CLK_DIRECTIONS:
-                raise InvalidFabricParameter(
+                raise InvalidFabricParameterError(
                     f"Invalid UserCLKDirection {i[1]} in parameters. "
                     f"Valid options are {', '.join(USER_CLK_DIRECTIONS)}."
                 )
             user_clk_side = USER_CLK_DIRECTIONS[i[1]]
         elif i[0].startswith("MultiClkDomains"):
             if i[1] not in ("TRUE", "FALSE"):
-                raise InvalidFabricParameter(
+                raise InvalidFabricParameterError(
                     f"Invalid MultiClkDomains {i[1]} in parameters. "
                     "Valid options are TRUE and FALSE."
                 )
@@ -1143,7 +1145,9 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
             # before any tile is parsed); accepted here so it is not rejected.
             pass
         else:
-            raise InvalidFabricParameter(f"The following parameter is not valid: {i}")
+            raise InvalidFabricParameterError(
+                f"The following parameter is not valid: {i}"
+            )
 
     # form the fabric data structure
     used_tile = set()
@@ -1161,7 +1165,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
             elif i == "Null" or i == "NULL" or i == "None":
                 fabric_line.append(None)
             else:
-                raise InvalidFabricDefinition(
+                raise InvalidFabricDefinitionError(
                     f"Unknown tile {i} in fabric description. "
                     "Please check the tile definitions."
                 )
@@ -1179,7 +1183,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
         placed = [name for name in subtile_names if name in used_tile]
         missing = [name for name in subtile_names if name not in used_tile]
         if placed and missing:
-            raise InvalidFabricDefinition(
+            raise InvalidFabricDefinitionError(
                 f"Supertile {i} is only partly placed (missing {missing}); place all "
                 f"its subtiles or remove {placed} from the fabric."
             )
@@ -1195,7 +1199,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
     width = len(fabric_tiles[0])
     ragged = [y for y, row in enumerate(fabric_tiles) if len(row) != width]
     if ragged:
-        raise InvalidFabricDefinition(
+        raise InvalidFabricDefinitionError(
             f"Fabric rows {ragged} do not have {width} tiles like row 0. "
             "Give every fabric row the same number of cells, using NULL for "
             "empty ones."

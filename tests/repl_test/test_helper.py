@@ -10,11 +10,11 @@ from loguru import logger
 from pytest_mock import MockerFixture
 
 from fabulous.custom_exception import (
-    EnvironmentNotSet,
-    InvalidFileType,
+    EnvironmentNotSetError,
+    InvalidFileTypeError,
     PluginError,
     ProjectUpgradeError,
-    UnsupportedToolVersion,
+    UnsupportedToolVersionError,
 )
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
@@ -199,11 +199,11 @@ def test_run_task_verbose(tmp_path: Path, mocker: MockerFixture) -> None:
 
 
 def test_run_task_not_installed(tmp_path: Path, mocker: MockerFixture) -> None:
-    """Test run_task raises EnvironmentNotSet when task binary is missing."""
+    """Test run_task raises EnvironmentNotSetError when task binary is missing."""
     mocker.patch("sys.executable", str(tmp_path / "python"))
     mocker.patch("shutil.which", return_value=None)
 
-    with pytest.raises(EnvironmentNotSet, match="task"):
+    with pytest.raises(EnvironmentNotSetError, match="task"):
         run_task("run-simulation", task_dir=tmp_path)
 
 
@@ -549,10 +549,10 @@ def test_setup_logger_prints_message_verbatim(
 @pytest.mark.parametrize(
     "error",
     [
-        UnsupportedToolVersion(
+        UnsupportedToolVersionError(
             "GhdlTool version 6.0.0.dev0 at /usr/bin/ghdl does not match >=6.0.0."
         ),
-        InvalidFileType("Only .v and .sv files are supported, got design.vhdl"),
+        InvalidFileTypeError("Only .v and .sv files are supported, got design.vhdl"),
     ],
     ids=lambda error: type(error).__name__,
 )

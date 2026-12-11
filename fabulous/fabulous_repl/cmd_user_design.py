@@ -19,7 +19,7 @@ from cmd2 import with_annotated
 from cmd2.annotated import Argument, Option
 from loguru import logger
 
-from fabulous.custom_exception import CommandError, InvalidFileType
+from fabulous.custom_exception import CommandError, InvalidFileTypeError
 from fabulous.fabric_files import PACKAGED_YOSYS_LIB
 from fabulous.fabulous_repl.command_set_base import CMD_USER_DESIGN_FLOW, ReplCommandSet
 from fabulous.fabulous_repl.helper import make_hex, run_task
@@ -84,7 +84,7 @@ def pre_rework_synth_compat_args(
             "synthesis arguments; the option will be passed through unchanged "
             "from FABulous 3.0."
         )
-        tokens = [token for token in tokens if token != "-iopad"]
+        tokens = [token for token in tokens if token != "-iopad"]  # noqa: S105
     if passes_lib:
         return " ".join(tokens)
     if "{{.SYNTH_EXTRA_ARGS" not in taskfile_text:
@@ -388,7 +388,7 @@ class UserDesignCommandSet(ReplCommandSet):
         )
 
         if file.suffix != ".json":
-            raise InvalidFileType(
+            raise InvalidFileTypeError(
                 "No json file provided. Usage: place_and_route <json_file>"
             )
 
@@ -412,7 +412,7 @@ class UserDesignCommandSet(ReplCommandSet):
         )
 
         if file.suffix != ".fasm":
-            raise InvalidFileType(
+            raise InvalidFileTypeError(
                 "No fasm file provided. Usage: gen_bitStream_binary <fasm_file>"
             )
 
@@ -436,7 +436,7 @@ class UserDesignCommandSet(ReplCommandSet):
         )
 
         if file.suffix not in [".v", ".sv"]:
-            raise InvalidFileType(
+            raise InvalidFileTypeError(
                 "No Verilog or SystemVerilog file provided. "
                 "Usage: run_FABulous_bitstream <top_module_file>"
             )
@@ -761,7 +761,7 @@ class UserDesignCommandSet(ReplCommandSet):
             bitstream_path = repl.project_dir / file
 
         if bitstream_path.suffix != ".bin":
-            raise InvalidFileType(
+            raise InvalidFileTypeError(
                 "No bitstream file specified. "
                 "Usage: run_simulation <format> <bitstream_file>"
             )
@@ -801,7 +801,7 @@ class UserDesignCommandSet(ReplCommandSet):
 
         if gl:
             if repl.extension == "vhdl":
-                raise InvalidFileType(
+                raise InvalidFileTypeError(
                     "Gate-level simulation is Verilog-only: the hardened netlists "
                     "and PDK cell models are Verilog, which nvc/ghdl cannot "
                     "co-simulate with a VHDL wrapper."

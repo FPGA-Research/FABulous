@@ -22,7 +22,7 @@ from typer.main import get_command
 
 from fabulous.custom_exception import (
     CommandError,
-    EnvironmentNotSet,
+    EnvironmentNotSetError,
     PipelineCommandError,
     ProjectUpgradeError,
 )
@@ -511,7 +511,7 @@ def start_fabulator_cmd() -> None:
     """
     try:
         start_fabulator(get_context())
-    except (EnvironmentNotSet, CommandError) as e:
+    except (EnvironmentNotSetError, CommandError) as e:
         logger.error(e)
         raise typer.Exit(1) from None
 
@@ -530,8 +530,10 @@ def install_nix_cmd() -> None:
         return
 
     try:
-        subprocess.run(
-            "curl -L https://nixos.org/nix/install | sh", shell=True, check=True
+        subprocess.run(  # noqa: S602
+            "curl -L https://nixos.org/nix/install | sh",  # noqa: S607
+            shell=True,
+            check=True,
         )
         logger.info("Nix installed successfully")
         config_path = Path().home() / ".config" / "nix" / "nix.conf"
@@ -592,7 +594,8 @@ def nix_env_cmd(
     and sourced from the Nix store. Use --no-check to skip the verification step.
     """
     # Check nix is installed
-    if not shutil.which("nix"):
+    nix = shutil.which("nix")
+    if nix is None:
         logger.error("Nix is not installed. Run `FABulous install nix` to install it.")
         raise typer.Exit(1)
 
@@ -633,8 +636,8 @@ def nix_env_cmd(
     if repo_root is not None:
         env["REPO_ROOT"] = str(repo_root)
 
-    os.execvpe(
-        "nix",
+    os.execvpe(  # noqa: S606
+        nix,
         [
             "nix",
             "develop",

@@ -98,22 +98,13 @@ select = [
   "ARG",
   "ANN",
   "D",
-  "N801",
-  "N802",
-  "N803",
-  "N806",
-  "N812",
-  "N815",
-  "N816",
-  "N999",
-  "S110",
-  "S112",
+  "N",
+  "S",
 ]
 
 
 # Future rules: Currently disabled, since it needs some more work.
 # - E501: Line too long -- Not automatically fixable
-# - S: flake8 Bandit, apart from S110 and S112
 # - TD: flake8 TODOS
 # - FIX: flake8 fixme
 # - PL: pylint
@@ -122,7 +113,8 @@ select = [
 # Ignoed rules:
 # - PYI063: https://docs.astral.sh/ruff/rules/pep484-style-positional-only-parameter/
 # - TRY003: https://docs.astral.sh/ruff/rules/raise-vanilla-args/
-ignore = ["TRY003"]
+# - S603: fires on every subprocess call, with no code change that clears it
+ignore = ["TRY003", "S603"]
 
 # Allow fix for all enabled rules (when `--fix`) is provided.
 fixable = ["ALL"]
@@ -135,7 +127,8 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 # ARG002: a test double has to accept every argument its real counterpart
 # declares, and usually ignores most of them. Renaming them to `_x` would break
 # the override.
-"tests/*" = ["D", "ARG002"]
+# S101: pytest checks with `assert`. S607: tests start tools from the Nix shell.
+"tests/*" = ["D", "ARG002", "S101", "S311", "S607"]
 "fabulous/fabric_generator/gds_generator/script/odb_protocol.py" = ["N802"]
 "fabulous/fabric_generator/gds_generator/script/tile_io_place.py" = ["TID251"]
 "tests/fabric_definition/test_fabric.py" = ["D", "ARG002", "TID251"]

@@ -102,7 +102,7 @@ def test_gl_rejects_vhdl(
 
     run_cmd(cli, f"run_simulation --gl fst {bitstream}")
 
-    # cmd2 catches the raised InvalidFileType and reports it via exit_code + log.
+    # cmd2 catches the raised InvalidFileTypeError and reports it via exit_code + log.
     assert cli.exit_code != 0
     assert "Verilog-only" in caplog.text
     run_task.assert_not_called()
@@ -227,10 +227,10 @@ def test_resolve_sim_libs_override_no_match(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("pdk", "pdk_root", "match"),
+    ("pdk", "pdk_root_name", "match"),
     [
         (None, None, "set FAB_PDK"),
-        ("made_up_pdk", Path("/tmp/pdk"), "No default standard-cell"),
+        ("made_up_pdk", "pdk", "No default standard-cell"),
     ],
     ids=["no-pdk", "unknown-pdk"],
 )
@@ -238,10 +238,11 @@ def test_resolve_sim_libs_invalid_context(
     tmp_path: Path,
     mocker: MockerFixture,
     pdk: str | None,
-    pdk_root: Path | None,
+    pdk_root_name: str | None,
     match: str,
 ) -> None:
     """Without usable PDK context and no overrides, resolution fails clearly."""
+    pdk_root = None if pdk_root_name is None else tmp_path / pdk_root_name
     _patch_context(mocker, pdk, pdk_root)
     with pytest.raises(ValueError, match=match):
         cmd_user_design.resolve_sim_libs(tmp_path, [])

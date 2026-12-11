@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 import pytest_mock
 
-from fabulous.custom_exception import InvalidFileType
+from fabulous.custom_exception import InvalidFileTypeError
 from fabulous.fabric_definition.yosys_obj import YosysJson
 from fabulous.tools.tool import _check_version_once
 
@@ -169,7 +169,7 @@ def test_yosys_json_unsupported_file_type(
     setup_mocks(monkeypatch, {}, tmp_path)
     fake_path = tmp_path / "file.txt"
     fake_path.touch()
-    with pytest.raises(InvalidFileType, match="Unsupported HDL file type"):
+    with pytest.raises(InvalidFileTypeError, match="Unsupported HDL file type"):
         YosysJson(fake_path)
 
 

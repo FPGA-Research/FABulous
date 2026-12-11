@@ -132,6 +132,8 @@ class FabricGeometry:
         ------
         TypeError
             If the tile grid yielded a name that belongs to a supertile.
+        RuntimeError
+            If a tile's switch matrix position was not adjusted.
         """
         for i in range(self.fabric.number_of_rows):
             for j in range(self.fabric.number_of_columns):
@@ -318,8 +320,11 @@ class FabricGeometry:
                     tile_geom.adjust_sm_pos(lowest_sm_y_in_row, self.padding)
                     adjusted_tile_names.add(tile.name)
 
-        # all tiles should now be adjusted
-        assert adjusted_tile_names == self.tile_names
+        if adjusted_tile_names != self.tile_names:
+            raise RuntimeError(
+                "Switch matrix position not adjusted for tiles: "
+                f"{sorted(self.tile_names - adjusted_tile_names)}"
+            )
 
         # By now, the geometry of the whole fabric is fixed,
         # hence we can start generating the inter-tile wires.

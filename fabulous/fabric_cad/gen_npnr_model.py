@@ -11,7 +11,7 @@ placement and routing for user designs.
 
 import string
 
-from fabulous.custom_exception import InvalidState
+from fabulous.custom_exception import InvalidStateError
 from fabulous.fabric_cad.timing_model.fabulous_timing_model_interface import (
     FABulousTimingModelInterface,
 )
@@ -296,7 +296,7 @@ def gen_nextpnr_model(
 
     Raises
     ------
-    InvalidState
+    InvalidStateError
         If a wire in a tile points to an invalid tile outside the fabric bounds.
     ValueError
         If a supertile is placed where the fabric grid holds no tile.
@@ -344,7 +344,7 @@ def gen_nextpnr_model(
                 if (not (0 <= x_dst <= fabric.number_of_columns)) or (
                     not (0 <= y_dst <= fabric.number_of_rows)
                 ):
-                    raise InvalidState(
+                    raise InvalidStateError(
                         f"Wire {wire} in tile X{x}Y{y} points to an invalid tile "
                         f"X{x_dst}Y{y_dst}. "
                         "Please check your tile CSV file for unmatching wires/offsets!"

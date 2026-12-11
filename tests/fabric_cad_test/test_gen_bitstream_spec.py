@@ -37,19 +37,8 @@ from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
 from tests.conftest import make_empty_tile, make_fabric_from_grid, run_cmd
 
 
-def _fabric_from_bits(grid: list[list[int | None]]) -> Fabric:
-    """Build a real Fabric from a grid of per-tile config-bit counts.
-
-    Parameters
-    ----------
-    grid : list[list[int | None]]
-        Per-tile ``global_config_bits``; ``None`` marks an empty (NULL) cell.
-
-    Returns
-    -------
-    Fabric
-        A real Fabric whose tiles report the requested config-bit counts.
-    """
+def _fabric_from_bits(grid: list[list[int | None]], *, fabric_dir: Path) -> Fabric:
+    """Build a Fabric from per-tile config-bit counts; `None` is a NULL cell."""
     tile_grid: list[list[Tile | None]] = [
         [
             None if bits is None else make_empty_tile(f"T{y}_{x}", config_bits=bits)
@@ -57,7 +46,7 @@ def _fabric_from_bits(grid: list[list[int | None]]) -> Fabric:
         ]
         for y, row in enumerate(grid)
     ]
-    return make_fabric_from_grid(tile_grid)
+    return make_fabric_from_grid(tile_grid, fabric_dir=fabric_dir)
 
 
 @pytest.mark.parametrize(
@@ -76,23 +65,23 @@ def _fabric_from_bits(grid: list[list[int | None]]) -> Fabric:
     ],
 )
 def test_border_rows_have_config_bits(
-    grid: list[list[int | None]], expected: bool
+    grid: list[list[int | None]], expected: bool, tmp_path: Path
 ) -> None:
     """Border-row detection flags config bits in the top or bottom row only."""
-    fabric = _fabric_from_bits(grid)
+    fabric = _fabric_from_bits(grid, fabric_dir=tmp_path)
     assert border_rows_have_config_bits(fabric) is expected
 
 
-def test_border_rows_have_config_bits_empty_fabric() -> None:
+def test_border_rows_have_config_bits_empty_fabric(tmp_path: Path) -> None:
     """An empty tile grid reports no border config bits."""
-    fabric = make_fabric_from_grid([])
+    fabric = make_fabric_from_grid([], fabric_dir=tmp_path)
     assert border_rows_have_config_bits(fabric) is False
 
 
-def test_border_rows_have_config_bits_interior_ignored() -> None:
+def test_border_rows_have_config_bits_interior_ignored(tmp_path: Path) -> None:
     """Config bits confined to interior rows never flip the flag on."""
     grid: list[list[int | None]] = [[0, 0, 0]] + [[127, 127, 127]] * 5 + [[0, 0, 0]]
-    fabric = _fabric_from_bits(grid)
+    fabric = _fabric_from_bits(grid, fabric_dir=tmp_path)
     assert border_rows_have_config_bits(fabric) is False
 
 
@@ -139,9 +128,9 @@ def test_the_memory_the_tile_carries_is_the_one_generated_and_specified(
     assert remapped_spec["TileSpecs"][location] != default_spec["TileSpecs"][location]
 
 
-def test_a_chain_fabric_is_specified_without_a_frame_map() -> None:
+def test_a_chain_fabric_is_specified_without_a_frame_map(tmp_path: Path) -> None:
     """A chain fabric's specification has a tile map and no frame map."""
-    fabric = _fabric_from_bits([[4, 4]])
+    fabric = _fabric_from_bits([[4, 4]], fabric_dir=tmp_path)
     fabric.config_bit_mode = ConfigBitMode.FLIPFLOP_CHAIN
     for tile in fabric.tile_dic.values():
         tile.config_mem = empty_config_mem(tile.config_mem.source)
@@ -152,9 +141,9 @@ def test_a_chain_fabric_is_specified_without_a_frame_map() -> None:
     assert spec["FrameMap"] == {}
 
 
-def test_a_tile_with_no_configuration_bits_needs_no_mapping() -> None:
+def test_a_tile_with_no_configuration_bits_needs_no_mapping(tmp_path: Path) -> None:
     """A tile with no configuration bits needs no mapping."""
-    fabric = _fabric_from_bits([[0]])
+    fabric = _fabric_from_bits([[0]], fabric_dir=tmp_path)
 
     spec = generate_bitstream_spec(fabric)
 

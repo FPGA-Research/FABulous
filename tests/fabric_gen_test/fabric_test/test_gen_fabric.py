@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from pytest_mock import MockerFixture
 
-from fabulous.custom_exception import InvalidFabricDefinition
+from fabulous.custom_exception import InvalidFabricDefinitionError
 from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.define import (
     IO,
@@ -451,10 +451,12 @@ _TERM_ROWS = [
 def test_neighbour_inputs_wired_by_channel_regardless_of_csv_row_order(
     rows: list[str],
     code_generator_factory: Callable[[str, str], CodeGenerator],
+    tmp_path: Path,
 ) -> None:
     """Each input is driven by the neighbour output of the same channel."""
     fabric = make_fabric_from_grid(
-        [[_tile_from_rows("N_term", _TERM_ROWS)], [_tile_from_rows("Body", rows)]]
+        [[_tile_from_rows("N_term", _TERM_ROWS)], [_tile_from_rows("Body", rows)]],
+        fabric_dir=tmp_path,
     )
     writer = code_generator_factory(".v", "eFPGA")
     generate_fabric(writer, fabric)
@@ -469,13 +471,15 @@ def test_neighbour_inputs_wired_by_channel_regardless_of_csv_row_order(
 
 def test_neighbour_input_without_matching_output_raises(
     code_generator_factory: Callable[[str, str], CodeGenerator],
+    tmp_path: Path,
 ) -> None:
     """An input whose channel the neighbour does not drive is an error."""
     body_rows = ["NORTH,N1BEG,0,-1,N1END,4", "SOUTH,S1BEG,0,1,S1END,4"]
     fabric = make_fabric_from_grid(
-        [[_tile_from_rows("N_term", _TERM_ROWS)], [_tile_from_rows("Body", body_rows)]]
+        [[_tile_from_rows("N_term", _TERM_ROWS)], [_tile_from_rows("Body", body_rows)]],
+        fabric_dir=tmp_path,
     )
     writer = code_generator_factory(".v", "eFPGA")
 
-    with pytest.raises(InvalidFabricDefinition, match="Ci"):
+    with pytest.raises(InvalidFabricDefinitionError, match="Ci"):
         generate_fabric(writer, fabric)

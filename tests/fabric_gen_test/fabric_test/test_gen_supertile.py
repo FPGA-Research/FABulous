@@ -31,7 +31,7 @@ from pathlib import Path
 
 import pytest
 
-from fabulous.custom_exception import InvalidSupertileDefinition
+from fabulous.custom_exception import InvalidSupertileDefinitionError
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.define import (
@@ -632,7 +632,7 @@ class TestInterTileRouting:
         writer = VerilogCodeGenerator()
         writer.out_file_name = tmp_path / "ST.v"
 
-        with pytest.raises(InvalidSupertileDefinition, match="Ci"):
+        with pytest.raises(InvalidSupertileDefinitionError, match="Ci"):
             generate_super_tile(writer, st)
 
 
