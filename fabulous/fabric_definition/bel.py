@@ -53,7 +53,7 @@ class Bel:
         Dictionary structure to save vectorized port information.
     carry : dict[str, dict[IO, str]]
         Carry chains by name.
-    localShared : dict[str, tuple[str, IO]]
+    local_shared : dict[str, tuple[str, IO]]
         Local shared ports of the BEL.
 
     Attributes
@@ -80,7 +80,7 @@ class Bel:
         Language of the BEL. Currently only VHDL and Verilog are supported.
     bel_feature_map : dict[str, dict]
         The feature map of the BEL.
-    withUserCLK : bool
+    with_user_clk : bool
         Whether the BEL has user_clk port. Default is False.
     ports_vectors: dict[str, dict[str, tuple[IO, int]]]
         Dict structure to save vectorized port information
@@ -88,7 +88,7 @@ class Bel:
     carry : dict[str, dict[IO, str]]
         Carry chains by name.
         carry_name : {direction : port_name}
-    localShared: dict[str,tuple[str, IO]]
+    local_shared: dict[str,tuple[str, IO]]
         {RESET/ENABLE,(portname, IO)}
         Local shared ports of the BEL.
         Are only shared in the Tile, not in the fabric.
@@ -120,10 +120,10 @@ class Bel:
     config_bit: int
     language: str
     bel_feature_map: dict[str, dict] = field(default_factory=dict)
-    withUserCLK: bool = False
+    with_user_clk: bool = False
     ports_vectors: dict[str, dict[str, tuple[IO, int]]] = field(default_factory=dict)
     carry: dict[str, dict[IO, str]] = field(default_factory=dict)
-    localShared: dict[str, tuple[str, IO]] = field(default_factory=dict)
+    local_shared: dict[str, tuple[str, IO]] = field(default_factory=dict)
     # Ports compare by identity, so they stay out of `Bel` equality.
     input_ports: list[BelPort] = field(default_factory=list, compare=False)
     output_ports: list[BelPort] = field(default_factory=list, compare=False)
@@ -145,7 +145,7 @@ class Bel:
         user_clk: bool,
         ports_vectors: dict[str, dict[str, tuple[IO, int]]],
         carry: dict[str, dict[IO, str]],
-        localShared: dict[str, tuple[str, IO]],
+        local_shared: dict[str, tuple[str, IO]],
     ) -> None:
         self.src = src
         self.prefix = prefix
@@ -185,7 +185,7 @@ class Bel:
         self.shared_port = shared_port
         self.config_bit = config_bit
         self.bel_feature_map = bel_map
-        self.withUserCLK = user_clk
+        self.with_user_clk = user_clk
         self.ports_vectors = ports_vectors
         if self.src.suffix in [".sv", ".v"]:
             self.language = "verilog"
@@ -196,4 +196,4 @@ class Bel:
         else:
             raise ValueError(f"Unknown file type {self.src.suffix} for BEL {self.src}")
         self.carry = carry
-        self.localShared = localShared
+        self.local_shared = local_shared

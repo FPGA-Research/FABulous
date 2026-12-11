@@ -292,7 +292,7 @@ class FABulousFabricOptimisationFlow(Flow):
 
         # Validate regular tile directories
         # Skip tiles that are sub-components of SuperTiles
-        for tile_name in fabric.tileDic:
+        for tile_name in fabric.tile_dic:
             if tile_name in subtile_names:
                 # This tile is part of a supertile, skip directory check
                 continue

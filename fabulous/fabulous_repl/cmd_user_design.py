@@ -463,7 +463,7 @@ class UserDesignCommandSet(ReplCommandSet):
         if not repl.fabric_loaded:
             raise CommandError("Need to load fabric first")
         project_dir = get_context().proj_dir
-        repl.fabulousAPI.generateUserDesignTopWrapper(
+        repl.fabulousAPI.generate_user_design_top_wrapper(
             project_dir / user_design,
             project_dir / user_design_top_wrapper,
         )

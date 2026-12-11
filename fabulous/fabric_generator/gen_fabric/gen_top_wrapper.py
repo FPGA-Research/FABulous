@@ -23,7 +23,7 @@ from fabulous.fabric_generator.code_generator.code_generator_VHDL import (
 from fabulous.fabric_generator.gen_fabric.gen_fabric import iter_super_tile_anchors
 
 
-def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
+def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     """Generate the top wrapper of the fabric.
 
     This includes features that are not located inside the fabric such as BRAM.

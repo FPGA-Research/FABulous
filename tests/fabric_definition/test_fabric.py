@@ -124,10 +124,10 @@ class TestFabricValidation:
         tile.bels = [MagicMock() for _ in range(num_bels)]
         if should_raise:
             with pytest.raises(ValueError, match="cannot have more than 26 BELs"):
-                make_fabric(tileDic={"test_tile": tile})
+                make_fabric(tile_dic={"test_tile": tile})
         else:
-            fabric = make_fabric(tileDic={"test_tile": tile})
-            assert len(fabric.tileDic["test_tile"].bels) == num_bels
+            fabric = make_fabric(tile_dic={"test_tile": tile})
+            assert len(fabric.tile_dic["test_tile"].bels) == num_bels
 
 
 class TestGetSuperTileContaining:
@@ -239,7 +239,7 @@ class TestTileLookup:
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
 
-    @pytest.mark.parametrize("dict_name", ["tileDic", "unusedTileDic"])
+    @pytest.mark.parametrize("dict_name", ["tile_dic", "unused_tile_dic"])
     def test_finds_tile_in_used_and_unused(
         self, make_fabric: Callable[..., Fabric], dict_name: str
     ) -> None:
@@ -258,7 +258,7 @@ class TestTileLookup:
         self, make_fabric: Callable[..., Fabric]
     ) -> None:
         """A name that is neither must not surface as a missing supertile."""
-        fabric = make_fabric(tileDic={"LUT": make_empty_tile("LUT")})
+        fabric = make_fabric(tile_dic={"LUT": make_empty_tile("LUT")})
 
         with pytest.raises(KeyError, match="Tile NOPE not found in fabric"):
             fabric.getTileByName("NOPE")
@@ -311,6 +311,6 @@ def test_supertile_cells_need_exactly_one_complete_placement(
             tile=[[tiles[name] for name in row] for row in grid],
             numberOfRows=len(grid),
             numberOfColumns=len(grid[0]),
-            tileDic=tiles,
+            tile_dic=tiles,
             super_tile_dic={"ST": super_tile},
         )

@@ -36,7 +36,7 @@ from fabulous.fabric_generator.gen_fabric.fabric_automation import (
 )
 from fabulous.fabric_generator.parser.parse_csv import (
     parse_tile_from_dir,
-    parseTilesCSV,
+    parse_tiles_csv,
 )
 from fabulous.fabric_generator.parser.parse_switchmatrix import parse_list
 from fabulous.fabulous_settings import get_context, init_context
@@ -89,7 +89,7 @@ def make_bel(
         user_clk=False,
         ports_vectors={},
         carry=carry or {},
-        localShared=local or {},
+        local_shared=local or {},
     )
 
 
@@ -314,10 +314,10 @@ def test_switch_matrix_list_regenerated_only_on_request(ctx_project: Path) -> No
     edited = matrix.read_text() + "\n# my edit\n"
     matrix.write_text(edited)
 
-    parseTilesCSV(csv_path)
+    parse_tiles_csv(csv_path)
     assert matrix.read_text() == edited
 
-    parseTilesCSV(csv_path, generate_matrix_list=True)
+    parse_tiles_csv(csv_path, generate_matrix_list=True)
     assert "# my edit" not in matrix.read_text()
 
 
@@ -816,7 +816,7 @@ def test_generated_supertile_parses_and_validates(ctx_project: Path) -> None:
     prims = (ctx_project / "user_design" / "custom_prims.v").read_text()
     assert "module MULADD" in prims
 
-    # parse_tile_from_dir runs parseSupertilesCSV + validate_super_tile_matrix.
+    # parse_tile_from_dir runs parse_supertiles_csv + validate_super_tile_matrix.
     super_tile = parse_tile_from_dir(
         tile_dir,
         "DSPblk",

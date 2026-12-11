@@ -136,7 +136,7 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
                 positions = [-1] * (fabric.maxFramesPerCol * fabric.frameBitsPerRow)
             else:
                 # Grid cells are deep copies; the memory lives on the tile type.
-                memory = fabric.tileDic[tile.name].config_mem
+                memory = fabric.tile_dic[tile.name].config_mem
                 if memory.config_bits != tile.globalConfigBits:
                     raise ValueError(
                         f"{tile.name} holds {memory.config_bits} configuration "

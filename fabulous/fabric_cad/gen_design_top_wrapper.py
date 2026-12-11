@@ -14,7 +14,7 @@ from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_generator.parser.parse_hdl import parse_bel_file
 
 
-def generateUserDesignTopWrapper(
+def generate_user_design_top_wrapper(
     fabric: Fabric, user_design_path: Path, output: Path
 ) -> None:
     """Generate a top wrapper for the user design.

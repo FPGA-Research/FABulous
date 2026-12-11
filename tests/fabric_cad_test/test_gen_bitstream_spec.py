@@ -113,10 +113,10 @@ def test_the_memory_the_tile_carries_is_the_one_generated_and_specified(
 ) -> None:
     """A non-default mapping on the tile drives both its HDL and its bitstream."""
     fabric = cli.fabulousAPI.fabric
-    tile = fabric.tileDic["LUT4AB"]
+    tile = fabric.tile_dic["LUT4AB"]
 
     # The spec refuses a tile whose mapping was never generated.
-    run_cmd(cli, f"gen_config_mem {' '.join(sorted(fabric.tileDic))}")
+    run_cmd(cli, f"gen_config_mem {' '.join(sorted(fabric.tile_dic))}")
     default_spec = generate_bitstream_spec(fabric)
 
     # Same crosspoints, bit order reversed from the default.
@@ -143,7 +143,7 @@ def test_a_chain_fabric_is_specified_without_a_frame_map() -> None:
     """A chain fabric's specification has a tile map and no frame map."""
     fabric = _fabric_from_bits([[4, 4]])
     fabric.config_bit_mode = ConfigBitMode.FLIPFLOP_CHAIN
-    for tile in fabric.tileDic.values():
+    for tile in fabric.tile_dic.values():
         tile.config_mem = empty_config_mem(tile.config_mem.source)
 
     spec = generate_bitstream_spec(fabric)
@@ -358,7 +358,7 @@ def _build_fabric(
         user_clk=False,
         ports_vectors={},
         carry={},
-        localShared={},
+        local_shared={},
     )
 
     tile = Tile(
@@ -375,7 +375,7 @@ def _build_fabric(
 
     fabric = Fabric(fabric_dir=root)
     fabric.tile = [[tile]]
-    fabric.tileDic = {tile.name: tile}
+    fabric.tile_dic = {tile.name: tile}
     tile.config_mem = ConfigMem.from_csv(
         tile_dir / f"{_TILE_NAME}_ConfigMem.csv",
         frame_bits_per_row=_FRAME_BITS,
@@ -460,7 +460,7 @@ def test_bitstream_spec_selects_one_input_of_a_repeated_constant(
         sources=_SOURCES,
         wires=[],
     )
-    fabric.tileDic[_TILE_NAME].switch_matrix = SwitchMatrix(
+    fabric.tile_dic[_TILE_NAME].switch_matrix = SwitchMatrix(
         matrix_file=Path(), connections={"S0": ["D0", "GND0", "GND0", "D1"]}
     )
 

@@ -75,7 +75,7 @@ def gen_io_text(
     context.proj_dir = tmp_path
     (tmp_path / "user_design").mkdir()
     bel_path = tmp_path / f"GenIO{suffix}"
-    fabric_automation.genIOBel(GEN_IOS, bel_path, multiplexerStyle=style)
+    fabric_automation.gen_io_bel(GEN_IOS, bel_path, multiplexer_style=style)
     return bel_path.read_text()
 
 

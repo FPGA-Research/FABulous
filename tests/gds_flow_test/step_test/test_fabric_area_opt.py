@@ -370,7 +370,7 @@ def _make_fabric(grid: list[list[Tile | None]]) -> Fabric:
     """Build a real Fabric from a row-major grid of Tile/None positions.
 
     `numberOfRows`/`numberOfColumns` are derived from the grid shape, and
-    `tileDic`` is populated with one entry per distinct tile name so that
+    `tile_dic`` is populated with one entry per distinct tile name so that
     `get_all_unique_tiles` and the row/column index helpers behave exactly as
     they do for a CSV-parsed fabric.
     """
@@ -384,7 +384,7 @@ def _make_fabric(grid: list[list[Tile | None]]) -> Fabric:
         tile=grid,
         numberOfRows=len(grid),
         numberOfColumns=len(grid[0]),
-        tileDic=tile_dic,
+        tile_dic=tile_dic,
     )
 
 
@@ -402,7 +402,7 @@ class TestNLPTileProblemInit:
     These exercise the equivalence-class -> variable mapping, the xl/xu bound
     derivation, and the fail-fast that rejects a fabric whose tile never
     compiled. They build real `Fabric`/`Tile` objects rather than mocks so
-    the iteration, `tileDic`, and `get_all_unique_tiles` paths are real.
+    the iteration, `tile_dic`, and `get_all_unique_tiles` paths are real.
     """
 
     def test_missing_tile_raises_runtimeerror(self) -> None:

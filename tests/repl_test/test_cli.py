@@ -230,7 +230,7 @@ def test_gen_tile_aborts_on_sub_command_failure(
 def chain_cli(cli: FABulousREPL) -> FABulousREPL:
     """A REPL on a FLIPFLOP_CHAIN fabric, with the empty memories the parser gives."""
     cli.fabulousAPI.fabric.config_bit_mode = ConfigBitMode.FLIPFLOP_CHAIN
-    for tile in cli.fabulousAPI.fabric.tileDic.values():
+    for tile in cli.fabulousAPI.fabric.tile_dic.values():
         tile.config_mem = empty_config_mem(tile.config_mem.source)
     for super_tile in cli.fabulousAPI.fabric.super_tile_dic.values():
         super_tile.config_mem = empty_config_mem(super_tile.config_mem.source)
@@ -279,9 +279,9 @@ def test_an_unused_supertile_still_finds_its_master(cli: FABulousREPL) -> None:
     """An unused supertile's master is found among the unused tiles."""
     fabric = cli.fabulousAPI.fabric
     super_tile = fabric.super_tile_dic.pop("DSP")
-    fabric.unusedSuperTileDic["DSP"] = super_tile
+    fabric.unused_super_tile_dic["DSP"] = super_tile
     for child in super_tile.tiles:
-        fabric.unusedTileDic[child.name] = fabric.tileDic.pop(child.name)
+        fabric.unused_tile_dic[child.name] = fabric.tile_dic.pop(child.name)
     super_tile.switch_matrix = SwitchMatrix(
         matrix_file=super_tile.directory / "DSP_switch_matrix.list",
         connections={},
@@ -311,7 +311,7 @@ def test_a_supertile_will_not_borrow_from_an_ungenerated_master(
 
 def test_a_tile_generates_into_its_own_directory(cli: FABulousREPL) -> None:
     """A tile outside `Tile/<name>` generates all its files into its own directory."""
-    tile = cli.fabulousAPI.fabric.tileDic[TILE]
+    tile = cli.fabulousAPI.fabric.tile_dic[TILE]
     elsewhere = cli.projectDir / "elsewhere"
     elsewhere.mkdir()
     tile.tileDir = elsewhere / f"{TILE}.csv"

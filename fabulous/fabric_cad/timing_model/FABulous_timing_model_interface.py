@@ -50,7 +50,7 @@ class FABulousTimingModelInterface:
             f"Initializing timing models for tiles, with mode: {self.config.mode}"
         )
 
-        for tile_name, _tile in self.fabric.tileDic.items():
+        for tile_name, _tile in self.fabric.tile_dic.items():
             model_config = self.config.model_copy(deep=True)
             timing_model = FABulousTileTimingModel(
                 config=model_config, fabric=self.fabric, tile_name=tile_name

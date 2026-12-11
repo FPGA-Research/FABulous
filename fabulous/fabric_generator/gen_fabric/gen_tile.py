@@ -1185,7 +1185,7 @@ def generateSuperTile(
                 bel_ports_pairs.append((portname, f"{{{concatenated}}}"))
             else:
                 bel_ports_pairs.append((portname, ports[0][0]))
-        if not disable_user_clk and bel.withUserCLK:
+        if not disable_user_clk and bel.with_user_clk:
             # The supertile wrapper has no bare "UserCLK"; the BEL shares the
             # master tile's clock net (same selection the master tile uses: the
             # chained UserCLKo from its predecessor, or its own UserCLK input).

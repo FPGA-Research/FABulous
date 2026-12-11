@@ -65,11 +65,11 @@ def lut_fabric() -> Fabric:
         user_clk=True,
         ports_vectors={},
         carry={},
-        localShared={},
+        local_shared={},
     )
     tile = make_empty_tile("LUT4AB", pin_order_config={})
     tile.bels = [bel]
-    tile.withUserCLK = True
+    tile.with_user_clk = True
     tile.switch_matrix = SwitchMatrix(
         matrix_file=Path(), connections={"LA_O": ["J_BEG"]}
     )
@@ -144,7 +144,7 @@ def test_belLines_unknown_type_emits_no_timing_arcs() -> None:
         BelPort("Q", IO.OUTPUT, 1, prefix="A_"),
     ]
     bel.bel_feature_map = {}
-    bel.withUserCLK = False
+    bel.with_user_clk = False
 
     _, _, v3_lines, _ = bel_lines(bel, "A", 0, 0)
 
@@ -294,7 +294,7 @@ def test_genNextpnrModel_dispatches_custom_bels_to_timing_model(
         user_clk=False,
         ports_vectors={},
         carry={},
-        localShared={},
+        local_shared={},
     )
     tile = lut_fabric.tile[0][0]
     assert tile is not None
@@ -365,7 +365,7 @@ def test_genNextpnrModel_emits_a_repeated_constant_input_once(
     lut_fabric: Fabric,
 ) -> None:
     """A mux padded with repeated `GND0` inputs has one pip per input name."""
-    tile = lut_fabric.tileDic["LUT4AB"]
+    tile = lut_fabric.tile_dic["LUT4AB"]
     tile.switch_matrix = SwitchMatrix(
         matrix_file=Path(), connections={"J_BEG": ["LA_O", "GND0", "GND0", "VCC0"]}
     )

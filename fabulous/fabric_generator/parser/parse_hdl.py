@@ -12,7 +12,7 @@ from fabulous.fabric_definition.define import IO, FABulousAttribute
 from fabulous.fabric_definition.yosys_obj import YosysJson, YosysModule
 
 
-def belMapProcessing(module_info: YosysModule) -> dict:
+def bel_map_processing(module_info: YosysModule) -> dict:
     """Extract and transform BEL mapping attributes in `YosysModule`.
 
     Parameters
@@ -31,7 +31,7 @@ def belMapProcessing(module_info: YosysModule) -> dict:
     ValueError
         If any BEL mapping attribute has an invalid format or index.
     """
-    belMapDic = {}
+    bel_map_dic = {}
 
     # update attributes to remove the fab_attr_ prefix, ignoring case
     fab_attrs = [key for key in module_info.attributes if "fab_attr_" in key.casefold()]
@@ -42,7 +42,7 @@ def belMapProcessing(module_info: YosysModule) -> dict:
 
     # if BelMap not present defaults belMapDic to {}
     if "belmap" not in (attr.casefold() for attr in module_info.attributes):
-        return belMapDic
+        return bel_map_dic
     # Passed attributes that dont need appending. (May need refining.)
     exclude_attributes = {
         "BelMap",
@@ -91,14 +91,14 @@ def belMapProcessing(module_info: YosysModule) -> dict:
                 f" Expected value {i}."
             )
 
-        belMapDic[key] = {0: {0: "1"}}
+        bel_map_dic[key] = {0: {0: "1"}}
 
-    return belMapDic
+    return bel_map_dic
 
 
 def parse_bel_file(
     filename: Path,
-    belPrefix: str = "",
+    bel_prefix: str = "",
 ) -> Bel:
     """Parse a Verilog or VHDL BEL file and return related information of the BEL.
 
@@ -177,7 +177,7 @@ def parse_bel_file(
     ----------
     filename : Path
         The filename of the bel file.
-    belPrefix : str
+    bel_prefix : str
         The bel prefix provided by the CSV file. Defaults to "".
 
     Returns
@@ -200,13 +200,13 @@ def parse_bel_file(
     external: list[tuple[str, IO]] = []
     config: list[tuple[str, IO]] = []
     shared: list[tuple[str, IO]] = []
-    localSharedPorts: dict[str, tuple[str, IO]] = {}
-    belMapDic = {}
+    local_shared_ports: dict[str, tuple[str, IO]] = {}
+    bel_map_dic = {}
     carry: dict[str, dict[IO, str]] = {}
-    carryPrefix: str = ""
-    userClk = False
-    noConfigBits = 0
-    belMapDic = {}
+    carry_prefix: str = ""
+    user_clk = False
+    no_config_bits = 0
+    bel_map_dic = {}
     ports_vectors: dict[str, dict[str, tuple[IO, int]]] = {}
     # define port types
     ports_vectors["internal"] = {}
@@ -227,35 +227,35 @@ def parse_bel_file(
         if "ConfigBits" in port_name:
             continue
         if "UserCLK" in port_name:
-            userClk = True
+            user_clk = True
         direction = IO[details.direction.upper()]
         filtered_ports[port_name] = (direction, details.bits)
 
-    configBitsPort = module_info.ports.get("ConfigBits")
-    noConfigBits = 0
-    if configBitsPort:
-        noConfigBits = len(configBitsPort.bits)
+    config_bits_port = module_info.ports.get("ConfigBits")
+    no_config_bits = 0
+    if config_bits_port:
+        no_config_bits = len(config_bits_port.bits)
     # Passed attributes dont show in port list, checks for attributes in netnames.
     # (If passed attributes missing, may need to expand to check other lists
     # e.g "memories".)
-    for portName, (direction, bits) in filtered_ports.items():
-        attributes = module_info.netnames[portName].attributes
+    for port_name, (direction, bits) in filtered_ports.items():
+        attributes = module_info.netnames[port_name].attributes
         # Unrolled Ports
         for index in range(len(bits)):
             new_port_name = (
-                f"{portName}{index}" if len(bits) > 1 else portName
+                f"{port_name}{index}" if len(bits) > 1 else port_name
             )  # Multi-bit ports get index
             if (
                 FABulousAttribute.EXTERNAL in attributes
                 and FABulousAttribute.SHARED_PORT not in attributes
             ):
-                external.append((f"{belPrefix}{new_port_name}", direction))
+                external.append((f"{bel_prefix}{new_port_name}", direction))
             elif FABulousAttribute.CONFIG_BIT in attributes:
-                config.append((f"{belPrefix}{new_port_name}", direction))
+                config.append((f"{bel_prefix}{new_port_name}", direction))
             elif FABulousAttribute.SHARED_PORT in attributes:
                 shared.append((new_port_name, direction))
             else:
-                internal.append((f"{belPrefix}{new_port_name}", direction))
+                internal.append((f"{bel_prefix}{new_port_name}", direction))
 
             if "SHARED_ENABLE" in attributes or "SHARED_RESET" in attributes:
                 if direction is not IO["INPUT"]:
@@ -264,13 +264,13 @@ def parse_bel_file(
                         "INPUT ports."
                     )
                 if "SHARED_ENABLE" in attributes:
-                    localSharedPorts["ENABLE"] = (
-                        f"{belPrefix}{new_port_name}",
+                    local_shared_ports["ENABLE"] = (
+                        f"{bel_prefix}{new_port_name}",
                         direction,
                     )
                 elif "SHARED_RESET" in attributes:
-                    localSharedPorts["RESET"] = (
-                        f"{belPrefix}{new_port_name}",
+                    local_shared_ports["RESET"] = (
+                        f"{bel_prefix}{new_port_name}",
                         direction,
                     )
 
@@ -285,53 +285,53 @@ def parse_bel_file(
                         f"CARRY prefix attribute value must be a string for port "
                         f"{new_port_name} in BEL {filename}!"
                     )
-                carryPrefix = carry_attribute
+                carry_prefix = carry_attribute
                 if direction is IO["INOUT"]:
                     raise ValueError(
                         f"CARRY can't be used with INOUT ports for port "
                         f"{new_port_name}!"
                     )
-                if carryPrefix not in carry:
-                    carry[carryPrefix] = {}
-                if direction not in carry[carryPrefix]:
-                    carry[carryPrefix][direction] = f"{belPrefix}{new_port_name}"
+                if carry_prefix not in carry:
+                    carry[carry_prefix] = {}
+                if direction not in carry[carry_prefix]:
+                    carry[carry_prefix][direction] = f"{bel_prefix}{new_port_name}"
                 else:
                     raise ValueError(
-                        f"Port {portName} with prefix {carryPrefix} can't be a "
+                        f"Port {port_name} with prefix {carry_prefix} can't be a "
                         f"carry {direction}, since port "
-                        f"{carry[carryPrefix][direction]} already is!"
+                        f"{carry[carry_prefix][direction]} already is!"
                     )
 
         # Port vectors:
         if "EXTERNAL" in attributes and "SHARED_PORT" not in attributes:
-            ports_vectors["external"][portName] = (direction, len(bits))
+            ports_vectors["external"][port_name] = (direction, len(bits))
         elif "CONFIG" in attributes:
-            ports_vectors["config"][portName] = (direction, len(bits))
+            ports_vectors["config"][port_name] = (direction, len(bits))
         elif "SHARED_PORT" in attributes:
-            ports_vectors["shared"][portName] = (direction, len(bits))
+            ports_vectors["shared"][port_name] = (direction, len(bits))
         else:
-            ports_vectors["internal"][portName] = (direction, len(bits))
+            ports_vectors["internal"][port_name] = (direction, len(bits))
 
-    belMapDic = belMapProcessing(module_info)
-    if len(belMapDic) != noConfigBits:
+    bel_map_dic = bel_map_processing(module_info)
+    if len(bel_map_dic) != no_config_bits:
         raise ValueError(
             f"NoConfigBits does not match with the BEL map in file {filename}, "
-            f"length of BelMap is {len(belMapDic)}, but with {noConfigBits} "
+            f"length of BelMap is {len(bel_map_dic)}, but with {no_config_bits} "
             "config bits"
         )
 
     return Bel(
         src=filename,
-        prefix=belPrefix,
+        prefix=bel_prefix,
         module_name=module_name,
         internal=internal,
         external=external,
         config_port=config,
         shared_port=shared,
-        config_bit=noConfigBits,
-        bel_map=belMapDic,
-        user_clk=userClk,
+        config_bit=no_config_bits,
+        bel_map=bel_map_dic,
+        user_clk=user_clk,
         ports_vectors=ports_vectors,
         carry=carry,
-        localShared=localSharedPorts,
+        local_shared=local_shared_ports,
     )

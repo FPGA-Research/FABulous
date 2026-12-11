@@ -473,7 +473,7 @@ def _build_synthetic_tile(parent: Path) -> Path:
 
     Produces `<parent>/<name>/<name>.csv` and the matching
     `<name>_switch_matrix.list`. The trailing comma on each line keeps the
-    `temp[6]` lookup in :func:`parseTilesCSV` safe.
+    `temp[6]` lookup in :func:`parse_tiles_csv` safe.
     """
     name = SYNTHETIC_TILE_NAME
     tile_dir = parent / name

@@ -18,7 +18,7 @@ from fabulous.fabric_definition.define import SWITCH_MATRIX_CONSTANTS
 
 
 def parseMatrix(
-    fileName: Path, preserve_list_order: bool = False
+    file_name: Path, preserve_list_order: bool = False
 ) -> dict[str, list[str]]:
     """Parse the matrix CSV into a dictionary from destination to source.
 
@@ -33,7 +33,7 @@ def parseMatrix(
 
     Parameters
     ----------
-    fileName : Path
+    file_name : Path
         Directory of the matrix CSV file.
     preserve_list_order : bool
         Keep the cell-encoded mux-input order when True; otherwise treat every
@@ -49,7 +49,7 @@ def parseMatrix(
     dict[str, list[str]]
         Dictionary from destination to a list of sources.
     """
-    path = fileName.absolute()
+    path = file_name.absolute()
     with path.open() as f:
         lines = re.sub(r"#.*", "", f.read()).split("\n")
 
@@ -153,20 +153,20 @@ def expandListPorts(port: str) -> list[str]:
 
 @overload
 def parse_list(
-    filePath: Path, collect: Literal["pair"] = "pair"
+    file_path: Path, collect: Literal["pair"] = "pair"
 ) -> list[tuple[str, str]]:
     pass
 
 
 @overload
 def parse_list(
-    filePath: Path, collect: Literal["source", "sink"]
+    file_path: Path, collect: Literal["source", "sink"]
 ) -> dict[str, list[str]]:
     pass
 
 
 def parse_list(
-    filePath: Path,
+    file_path: Path,
     collect: Literal["pair", "source", "sink"] = "pair",
 ) -> list[tuple[str, str]] | dict[str, list[str]]:
     """Parse a list file and expand the list file information into a list of tuples.
@@ -176,7 +176,7 @@ def parse_list(
 
     Parameters
     ----------
-    filePath : Path
+    file_path : Path
         The path to the list file to parse.
     collect : Literal["pair", "source", "sink"]
         Collect value by source, sink or just as (source, sink) pair.
@@ -195,7 +195,7 @@ def parse_list(
         Return either a list of connection pairs or a dictionary of lists which is
         collected by the specified option, source or sink.
     """
-    path = filePath.absolute()
+    path = file_path.absolute()
     if not path.exists():
         raise FileNotFoundError(f"The file {path} does not exist.")
 
