@@ -1,7 +1,7 @@
 """Tests for SuperTile methods.
 
 The supertile aggregates Tile objects into a 2D layout. The methods under test are
-pure functions of the ``tileMap`` shape and the constituent tiles' port counts:
+pure functions of the ``tile_map`` shape and the constituent tiles' port counts:
 
 - `get_ports_around_tile`: emits side-of-tile port lists for *outer* edges only.
 - `get_internal_connections`: emits side-of-tile port lists for *inner* edges only.
@@ -39,7 +39,7 @@ class TestSuperTileLayout:
             name="ST",
             tile_dir=Path(),
             tiles=[t00, t11],
-            tileMap=[[t00, None], [None, t11]],
+            tile_map=[[t00, None], [None, t11]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         assert list(st) == [((0, 0), t00), ((1, 1), t11)]
@@ -51,7 +51,7 @@ class TestSuperTileLayout:
             name="ST",
             tile_dir=Path(),
             tiles=[t],
-            tileMap=[[t, t, t], [t, None]],
+            tile_map=[[t, t, t], [t, None]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         assert st.max_width == 3
@@ -62,7 +62,7 @@ class TestSuperTileLayout:
             name="ST",
             tile_dir=Path(),
             tiles=[t],
-            tileMap=[[t], [t], [t]],
+            tile_map=[[t], [t], [t]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         assert st.max_height == 3
@@ -82,16 +82,16 @@ class TestSuperTilePortQueries:
     ) -> None:
         # A 1x1 supertile: every edge is outer, none are internal.
         tile = mocker.MagicMock(spec=Tile)
-        tile.getNorthSidePorts.return_value = ["N"]
-        tile.getEastSidePorts.return_value = ["E"]
-        tile.getSouthSidePorts.return_value = ["S"]
-        tile.getWestSidePorts.return_value = ["W"]
+        tile.get_north_side_ports.return_value = ["N"]
+        tile.get_east_side_ports.return_value = ["E"]
+        tile.get_south_side_ports.return_value = ["S"]
+        tile.get_west_side_ports.return_value = ["W"]
 
         st = SuperTile(
             name="ST",
             tile_dir=Path(),
             tiles=[tile],
-            tileMap=[[tile]],
+            tile_map=[[tile]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
 
@@ -111,22 +111,22 @@ class TestSuperTilePortQueries:
         # its east edge is internal (faces the right tile); mirror for the
         # right tile.
         left = mocker.MagicMock(spec=Tile)
-        left.getNorthSidePorts.return_value = ["LN"]
-        left.getEastSidePorts.return_value = ["LE"]
-        left.getSouthSidePorts.return_value = ["LS"]
-        left.getWestSidePorts.return_value = ["LW"]
+        left.get_north_side_ports.return_value = ["LN"]
+        left.get_east_side_ports.return_value = ["LE"]
+        left.get_south_side_ports.return_value = ["LS"]
+        left.get_west_side_ports.return_value = ["LW"]
 
         right = mocker.MagicMock(spec=Tile)
-        right.getNorthSidePorts.return_value = ["RN"]
-        right.getEastSidePorts.return_value = ["RE"]
-        right.getSouthSidePorts.return_value = ["RS"]
-        right.getWestSidePorts.return_value = ["RW"]
+        right.get_north_side_ports.return_value = ["RN"]
+        right.get_east_side_ports.return_value = ["RE"]
+        right.get_south_side_ports.return_value = ["RS"]
+        right.get_west_side_ports.return_value = ["RW"]
 
         st = SuperTile(
             name="ST",
             tile_dir=Path(),
             tiles=[left, right],
-            tileMap=[[left, right]],
+            tile_map=[[left, right]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
 
@@ -169,7 +169,7 @@ class TestSuperTileMinDieArea:
             name="ST",
             tile_dir=Path(),
             tiles=[a, b],
-            tileMap=[[a, b]],
+            tile_map=[[a, b]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
 
@@ -196,7 +196,7 @@ class TestSuperTileMinDieArea:
             name="ST",
             tile_dir=Path(),
             tiles=[a],
-            tileMap=[[a]],
+            tile_map=[[a]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         # width = (2 * 3 + 2) * 0.5 = 4.0 ; height = (1 * 2 + 2) * 0.25 = 1.0

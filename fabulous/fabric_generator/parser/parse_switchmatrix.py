@@ -17,7 +17,7 @@ from fabulous.custom_exception import (
 from fabulous.fabric_definition.define import SWITCH_MATRIX_CONSTANTS
 
 
-def parseMatrix(
+def parse_matrix(
     file_name: Path, preserve_list_order: bool = False
 ) -> dict[str, list[str]]:
     """Parse the matrix CSV into a dictionary from destination to source.
@@ -94,7 +94,7 @@ def parseMatrix(
     return connections
 
 
-def expandListPorts(port: str) -> list[str]:
+def expand_list_ports(port: str) -> list[str]:
     """Expand the .list file entry into a list of port strings.
 
     Parameters
@@ -127,7 +127,7 @@ def expandListPorts(port: str) -> list[str]:
         after = port[right_index + 1 :]
         result = []
         for entry in port[left_index + 1 : right_index].split("|"):
-            result.extend(expandListPorts(before + entry + after))
+            result.extend(expand_list_ports(before + entry + after))
         return result
 
     # "{N}" is a multiplier: repeat the port N times and strip the
@@ -218,8 +218,8 @@ def parse_list(
             pairs.extend(parse_list(path.parent / sink_entry, "pair"))
             continue
 
-        expanded_sources = expandListPorts(source_entry)
-        expanded_sinks = expandListPorts(sink_entry)
+        expanded_sources = expand_list_ports(source_entry)
+        expanded_sinks = expand_list_ports(sink_entry)
         if len(expanded_sources) != len(expanded_sinks):
             raise InvalidListFileDefinition(
                 f"List file {path} does not have the same number of source and "

@@ -24,7 +24,7 @@ from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.gds_generator.gen_io_pin_config_yaml import (
     _serialize_supertile_ports,
     _serialize_tile_ports,
-    generate_IO_pin_order_config,
+    generate_io_pin_order_config,
 )
 from fabulous.fabric_generator.parser.parse_csv import parse_port_line
 from tests.conftest import make_empty_tile, make_fabric_from_grid
@@ -143,10 +143,10 @@ class TestSerializeTilePorts:
         west_port.get_port_regex.return_value = r"W\[\d+\]"
 
         # Set up side port methods
-        tile.getNorthSidePorts.return_value = [north_port]
-        tile.getEastSidePorts.return_value = [east_port]
-        tile.getSouthSidePorts.return_value = [south_port]
-        tile.getWestSidePorts.return_value = [west_port]
+        tile.get_north_side_ports.return_value = [north_port]
+        tile.get_east_side_ports.return_value = [east_port]
+        tile.get_south_side_ports.return_value = [south_port]
+        tile.get_west_side_ports.return_value = [west_port]
 
         # Pin order config for each side
         tile.pin_order_config = {
@@ -244,10 +244,10 @@ class TestSerializeTilePorts:
         tile = mocker.MagicMock()
 
         # Empty side ports
-        tile.getNorthSidePorts.return_value = []
-        tile.getEastSidePorts.return_value = []
-        tile.getSouthSidePorts.return_value = []
-        tile.getWestSidePorts.return_value = []
+        tile.get_north_side_ports.return_value = []
+        tile.get_east_side_ports.return_value = []
+        tile.get_south_side_ports.return_value = []
+        tile.get_west_side_ports.return_value = []
 
         tile.pin_order_config = {
             Side.NORTH: PinOrderConfig(),
@@ -275,7 +275,7 @@ class TestSerializeTilePorts:
     def test_serialize_tile_ports_empty_port_regex(self, mock_tile: Tile) -> None:
         """Test handling of ports that return empty regex."""
         # Make one port return empty regex
-        north_ports = cast("MagicMock", mock_tile.getNorthSidePorts)
+        north_ports = cast("MagicMock", mock_tile.get_north_side_ports)
         north_ports.return_value[0].get_port_regex.return_value = ""
 
         result = _serialize_tile_ports(mock_tile)
@@ -304,7 +304,7 @@ class TestSerializeSupertilePorts:
         mock_tile.bels = []
 
         # 2x2 supertile
-        supertile.tileMap = [
+        supertile.tile_map = [
             [mock_tile, mock_tile],
             [mock_tile, mock_tile],
         ]
@@ -377,7 +377,7 @@ class TestSerializeSupertilePorts:
         tile_top = _tile()
         tile_bot = _tile()
         # 1-wide, 2-tall layout — tile_top above tile_bot
-        supertile.tileMap = [[tile_top], [tile_bot]]
+        supertile.tile_map = [[tile_top], [tile_bot]]
 
         # tile_top (0,0): only EAST has routing ports; NORTH and WEST do not
         east_port_top = mocker.MagicMock()
@@ -453,12 +453,12 @@ class TestSerializeSupertilePorts:
         )
 
     def test_serialize_supertile_ports_none_tile(self, mocker: MockerFixture) -> None:
-        """Test handling when tileMap has None entries."""
+        """Test handling when tile_map has None entries."""
         supertile = mocker.MagicMock()
         supertile.bels = []
 
         # TileMap with None
-        supertile.tileMap = [[None]]
+        supertile.tile_map = [[None]]
 
         port = mocker.MagicMock()
         port.side_of_tile = Side.SOUTH
@@ -476,7 +476,7 @@ class TestSerializeSupertilePorts:
 
 
 class TestGenerateIOPinOrderConfig:
-    """Tests for generate_IO_pin_order_config function."""
+    """Tests for generate_io_pin_order_config function."""
 
     @pytest.fixture
     def mock_fabric(self, mocker: MockerFixture) -> Fabric:
@@ -493,10 +493,10 @@ class TestGenerateIOPinOrderConfig:
         tile = mocker.MagicMock(spec=Tile)
 
         # Empty side ports for simplicity
-        tile.getNorthSidePorts.return_value = []
-        tile.getEastSidePorts.return_value = []
-        tile.getSouthSidePorts.return_value = []
-        tile.getWestSidePorts.return_value = []
+        tile.get_north_side_ports.return_value = []
+        tile.get_east_side_ports.return_value = []
+        tile.get_south_side_ports.return_value = []
+        tile.get_west_side_ports.return_value = []
 
         tile.pin_order_config = {
             Side.NORTH: PinOrderConfig(),
@@ -515,7 +515,7 @@ class TestGenerateIOPinOrderConfig:
         """Test that config is written to YAML file."""
         outfile = tmp_path / "test_config.yaml"
 
-        generate_IO_pin_order_config(mock_tile, outfile)
+        generate_io_pin_order_config(mock_tile, outfile)
 
         assert outfile.exists()
 
@@ -543,8 +543,8 @@ class TestGenerateIOPinOrderConfig:
     ) -> None:
         """Test which existing files are regenerated and which are kept."""
         outfile = tmp_path / "io_pin_order.yaml"
-        mock_fabric.userCLKSide = Side.SOUTH
-        generate_IO_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
+        mock_fabric.user_clk_side = Side.SOUTH
+        generate_io_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
         if user_edit:
             outfile.write_text(
                 outfile.read_text().replace(
@@ -554,8 +554,8 @@ class TestGenerateIOPinOrderConfig:
         existing = outfile.read_text()
 
         if fabric_changed:
-            mock_fabric.userCLKSide = Side.WEST
-        generate_IO_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
+            mock_fabric.user_clk_side = Side.WEST
+        generate_io_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
 
         assert (outfile.read_text() == existing) == expect_kept
 
@@ -564,7 +564,7 @@ class TestGenerateIOPinOrderConfig:
     ) -> None:
         """Test that a file without the hash key keeps its body and gains the key."""
         outfile = tmp_path / "io_pin_order.yaml"
-        generate_IO_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
+        generate_io_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
         generated = outfile.read_text()
         hash_line, _, body = generated.partition("\n")
         hand_written = "# hand-written\n" + body.replace(
@@ -572,7 +572,7 @@ class TestGenerateIOPinOrderConfig:
         )
         outfile.write_text(hand_written)
 
-        generate_IO_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
+        generate_io_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
 
         assert outfile.read_text() == f"{hash_line}\n{hand_written}"
 
@@ -584,24 +584,24 @@ class TestGenerateIOPinOrderConfig:
         outfile.write_text("---\nX0Y0: {}\n")
 
         with pytest.raises(ValueError, match="single block mapping"):
-            generate_IO_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
+            generate_io_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
 
     def test_generate_io_pin_order_config_edited_and_stale_raises(
         self, mock_tile: Tile, mock_fabric: Fabric, tmp_path: Path
     ) -> None:
         """Test that user edits made against an older fabric raise."""
         outfile = tmp_path / "io_pin_order.yaml"
-        mock_fabric.userCLKSide = Side.SOUTH
-        generate_IO_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
+        mock_fabric.user_clk_side = Side.SOUTH
+        generate_io_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
         outfile.write_text(
             outfile.read_text().replace(
                 "reverse_result: false", "reverse_result: true", 1
             )
         )
 
-        mock_fabric.userCLKSide = Side.WEST
+        mock_fabric.user_clk_side = Side.WEST
         with pytest.raises(StaleIOPinConfigError):
-            generate_IO_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
+            generate_io_pin_order_config(mock_tile, outfile, fabric=mock_fabric)
 
     def test_generate_io_pin_order_config_tile_structure(
         self, mock_tile: Tile, tmp_path: Path
@@ -609,7 +609,7 @@ class TestGenerateIOPinOrderConfig:
         """Test structure of generated config for a tile."""
         outfile = tmp_path / "test_config.yaml"
 
-        generate_IO_pin_order_config(mock_tile, outfile)
+        generate_io_pin_order_config(mock_tile, outfile)
 
         with outfile.open() as f:
             config = yaml.safe_load(f)
@@ -626,7 +626,7 @@ class TestGenerateIOPinOrderConfig:
         """Test generation with prefix."""
         outfile = tmp_path / "test_config.yaml"
 
-        generate_IO_pin_order_config(mock_tile, outfile, prefix="Pre_")
+        generate_io_pin_order_config(mock_tile, outfile, prefix="Pre_")
 
         with outfile.open() as f:
             config = yaml.safe_load(f)
@@ -653,12 +653,12 @@ class TestGenerateIOPinOrderConfig:
         }
         mock_tile.bels = []
 
-        mock_supertile.tileMap = [[mock_tile]]
+        mock_supertile.tile_map = [[mock_tile]]
         mock_supertile.get_ports_around_tile.return_value = {}
 
         outfile = tmp_path / "test_supertile_config.yaml"
 
-        generate_IO_pin_order_config(mock_supertile, outfile)
+        generate_io_pin_order_config(mock_supertile, outfile)
 
         assert outfile.exists()
 
@@ -673,7 +673,7 @@ class TestGenerateIOPinOrderConfig:
 
         outfile = tmp_path / "test_config.yaml"
 
-        generate_IO_pin_order_config(mock_tile, outfile)
+        generate_io_pin_order_config(mock_tile, outfile)
 
         with outfile.open() as f:
             config = yaml.safe_load(f)
@@ -695,7 +695,7 @@ class TestGenerateIOPinOrderConfig:
 
         outfile = tmp_path / "test_config.yaml"
 
-        generate_IO_pin_order_config(
+        generate_io_pin_order_config(
             mock_tile,
             outfile,
             external_port_side=Side.EAST,
@@ -724,7 +724,7 @@ class TestGenerateIOPinOrderConfig:
 
         outfile = tmp_path / "test_config.yaml"
 
-        generate_IO_pin_order_config(
+        generate_io_pin_order_config(
             mock_tile,
             outfile,
             external_port_side=Side.EAST,
@@ -759,7 +759,7 @@ class TestGenerateIOPinOrderConfig:
         bel.external_output_ports = []
         mock_tile.bels = [bel]
 
-        mock_supertile.tileMap = [[mock_tile]]
+        mock_supertile.tile_map = [[mock_tile]]
         mock_supertile.get_ports_around_tile.return_value = {"0,0": [[]]}
 
         mock_fabric = mocker.MagicMock(spec=Fabric)
@@ -769,7 +769,7 @@ class TestGenerateIOPinOrderConfig:
 
         outfile = tmp_path / "test_config.yaml"
 
-        generate_IO_pin_order_config(
+        generate_io_pin_order_config(
             mock_supertile,
             outfile,
             fabric=mock_fabric,
@@ -803,12 +803,12 @@ class TestGenerateIOPinOrderConfig:
         bel.external_output_ports = []
         mock_tile.bels = [bel]
 
-        mock_supertile.tileMap = [[mock_tile]]
+        mock_supertile.tile_map = [[mock_tile]]
         mock_supertile.get_ports_around_tile.return_value = {"0,0": [[]]}
 
         outfile = tmp_path / "test_config.yaml"
 
-        generate_IO_pin_order_config(
+        generate_io_pin_order_config(
             mock_supertile,
             outfile,
             external_port_side=Side.EAST,
@@ -890,7 +890,7 @@ def test_abutting_edges_match_regardless_of_csv_row_order(
     fabric = make_fabric_from_grid([[term], [body]])
 
     def edge(t: Tile, side: Side) -> list[str]:
-        generate_IO_pin_order_config(t, tmp_path / f"{t.name}.yaml", fabric=fabric)
+        generate_io_pin_order_config(t, tmp_path / f"{t.name}.yaml", fabric=fabric)
         segments = yaml.safe_load((tmp_path / f"{t.name}.yaml").read_text())
         return [seg["pins"][0] for seg in segments["X0Y0"][side.name]][:3]
 

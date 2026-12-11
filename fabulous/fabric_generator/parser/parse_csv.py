@@ -42,7 +42,7 @@ from fabulous.fabric_definition.supertile import SuperTile, super_tile_directory
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
 from fabulous.fabric_definition.tile import Tile, tile_directory
 from fabulous.fabric_generator.gen_fabric.fabric_automation import (
-    addBelsToPrim,
+    add_bels_to_prim,
     generate_switch_matrix_list,
 )
 from fabulous.fabric_generator.parser.parse_hdl import parse_bel_file
@@ -438,7 +438,7 @@ def parse_tiles_csv(
                 if "ADD_AS_CUSTOM_PRIM" in temp[2:]:
                     prims_file = proj_dir.joinpath("user_design/custom_prims.v")
                     logger.info(f"Adding bels to custom prims file: {prims_file}")
-                    addBelsToPrim(prims_file, [bels[-1]])
+                    add_bels_to_prim(prims_file, [bels[-1]])
 
             elif temp[0] == "GEN_IO":
                 config_bit = 0
@@ -700,7 +700,7 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
     for t in super_tiles_data:
         description = t.split("\n")
         name = description[0].split(",")[1]
-        tileMap = []
+        tile_map = []
         tiles = []
         bels = []
         with_user_clk = False
@@ -722,7 +722,7 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
                 if "ADD_AS_CUSTOM_PRIM" in bel_fields[2:]:
                     prims_file = get_context().proj_dir / "user_design/custom_prims.v"
                     logger.info(f"Adding bels to custom prims file: {prims_file}")
-                    addBelsToPrim(prims_file, [bels[-1]])
+                    add_bels_to_prim(prims_file, [bels[-1]])
                 continue
             if line[0] == "MATRIX":
                 if len(line) <= 1:
@@ -761,7 +761,7 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
                         f"Supertile '{name}': MASTER cannot be used on a row "
                         "with multiple tiles."
                     )
-                row_index = len(tileMap)
+                row_index = len(tile_map)
                 col_index = len(row) - 1
                 if master_set:
                     raise InvalidSupertileDefinition(
@@ -769,7 +769,7 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
                     )
                 master_coords = (col_index, row_index)
                 master_set = True
-            tileMap.append(row)
+            tile_map.append(row)
 
         with_user_clk = any(bel.with_user_clk for bel in bels)
         # tile_dir is the supertile CSV file path, matching Tile.tile_dir.
@@ -778,7 +778,7 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
             name,
             super_tile_csv,
             tiles,
-            tileMap,
+            tile_map,
             bels,
             with_user_clk,
             config_mem=empty_config_mem(
@@ -1049,7 +1049,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
     multiplexer_style = DEFAULT_MULTIPLEXER_STYLE
     super_tile_enable = DEFAULT_SUPER_TILE_ENABLE
     disable_user_clk = DEFAULT_DISABLE_USER_CLK
-    userCLKSide = DEFAULT_USER_CLK_SIDE
+    user_clk_side = DEFAULT_USER_CLK_SIDE
     multi_clk_domains = DEFAULT_MULTI_CLK_DOMAINS
 
     for i in parameters:
@@ -1130,7 +1130,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
                     f"Invalid UserCLKDirection {i[1]} in parameters. "
                     f"Valid options are {', '.join(USER_CLK_DIRECTIONS)}."
                 )
-            userCLKSide = USER_CLK_DIRECTIONS[i[1]]
+            user_clk_side = USER_CLK_DIRECTIONS[i[1]]
         elif i[0].startswith("MultiClkDomains"):
             if i[1] not in ("TRUE", "FALSE"):
                 raise InvalidFabricParameter(
@@ -1231,7 +1231,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
         number_of_brams=int(height / 2),
         super_tile_enable=super_tile_enable,
         disable_user_clk=disable_user_clk,
-        userCLKSide=userCLKSide,
+        user_clk_side=user_clk_side,
         multi_clk_domains=multi_clk_domains,
         tile_dic=tile_dic,
         super_tile_dic=super_tile_dic,

@@ -107,7 +107,7 @@ def grid_at[T](grid: list[list[T | None]], x: int, y: int) -> T | None:
     Parameters
     ----------
     grid : list[list[T | None]]
-        Row-major tile grid (fabric tiles or a supertile tileMap).
+        Row-major tile grid (fabric tiles or a supertile tile_map).
     x : int
         Column index.
     y : int

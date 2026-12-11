@@ -9,7 +9,7 @@ Three layers of coverage:
 * Bit-offset tests: ``generate_bitstream_spec`` assigns configuration-bit offsets
   while iterating a tile's BEL feature map, switch-matrix sources, and wire
   list. Those offsets must mirror the order in which the fabric HDL wires its
-  config bits: ``genTileSwitchMatrix`` walks ``parseMatrix``'s connections in
+  config bits: ``gen_tile_switch_matrix`` walks ``parse_matrix``'s connections in
   insertion order and assigns ``ConfigBits`` positions accordingly, so the spec
   has to follow the same insertion order to stay aligned with the generated
   hardware.

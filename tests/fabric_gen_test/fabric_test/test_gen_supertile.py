@@ -69,7 +69,7 @@ def grid(rows: int, cols: int) -> list[list[Tile | None]]:
 
 
 def shape(layout: list[str]) -> list[list[Tile | None]]:
-    """Build a tileMap from ASCII art: `#` is a tile, `.` is an empty cell.
+    """Build a tile_map from ASCII art: `#` is a tile, `.` is an empty cell.
 
     All rows must be the same length (a rectangular bounding box with holes).
     """
@@ -113,10 +113,10 @@ def _tile_stub(
     """
     decls: list[str] = []
     for p in (
-        tile.getNorthSidePorts()
-        + tile.getEastSidePorts()
-        + tile.getWestSidePorts()
-        + tile.getSouthSidePorts()
+        tile.get_north_side_ports()
+        + tile.get_east_side_ports()
+        + tile.get_west_side_ports()
+        + tile.get_south_side_ports()
     ):
         width = (abs(p.x_offset) + abs(p.y_offset)) * p.wire_count - 1
         direction = "input" if p.io_direction == IO.INPUT else "output"
@@ -149,23 +149,23 @@ def _tile_stub(
 
 
 def supertile_grid(
-    netlist: Netlist, tileMap: list[list[Tile | None]]
+    netlist: Netlist, tile_map: list[list[Tile | None]]
 ) -> GridConnectivity:
     """Wrap an elaborated supertile in the generic `GridConnectivity` facade.
 
     Supplies the supertile's `Tile_X{x}Y{y}_<name>` instance naming and derives
-    cell occupancy from `tileMap`. The `Tile_X#Y#_` coordinate pattern keeps the
+    cell occupancy from `tile_map`. The `Tile_X#Y#_` coordinate pattern keeps the
     phantom-cell check from matching BEL or boundary ports that lack it.
     """
     occupied = {
         (x, y)
-        for y, row in enumerate(tileMap)
+        for y, row in enumerate(tile_map)
         for x in range(len(row))
-        if tileMap[y][x] is not None
+        if tile_map[y][x] is not None
     }
 
     def instance_name(x: int, y: int) -> str:
-        tile = tileMap[y][x]
+        tile = tile_map[y][x]
         assert tile is not None
         return f"Tile_X{x}Y{y}_{tile.name}"
 
@@ -184,18 +184,18 @@ def supertile_netlist(
     """Render a supertile (plus stub sub-tiles) and elaborate it with Yosys."""
 
     def _build(
-        tileMap: list[list[Tile | None]],
+        tile_map: list[list[Tile | None]],
         *,
         disable_user_clk: bool = False,
         config_bit_mode: ConfigBitMode = ConfigBitMode.FRAME_BASED,
         user_clk_side: Side = Side.SOUTH,
     ) -> GridConnectivity:
-        tiles = [t for row in tileMap for t in row if t is not None]
+        tiles = [t for row in tile_map for t in row if t is not None]
         st = SuperTile(
             name="ST",
             tile_dir=Path(),
             tiles=tiles,
-            tileMap=tileMap,
+            tile_map=tile_map,
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         out = tmp_path / "ST.v"
@@ -211,7 +211,7 @@ def supertile_netlist(
         text = out.read_text()
         for tile in {t.name: t for t in tiles}.values():
             text += _tile_stub(tile, config_bit_mode=config_bit_mode)
-        return supertile_grid(elaborate(text, name="ST"), tileMap)
+        return supertile_grid(elaborate(text, name="ST"), tile_map)
 
     return _build
 
@@ -229,12 +229,12 @@ class TestConfigChainConnectivity:
     def _check(
         self,
         net: GridConnectivity,
-        tileMap: list[list[Tile | None]],
+        tile_map: list[list[Tile | None]],
         user_clk_side: Side = Side.SOUTH,
     ) -> None:
         dx, dy = USER_CLK_PREDECESSOR[user_clk_side]
-        for y in range(len(tileMap)):
-            for x in range(len(tileMap[y])):
+        for y in range(len(tile_map)):
+            for x in range(len(tile_map[y])):
                 if not net.exists(x, y):
                     continue
 
@@ -284,15 +284,15 @@ class TestConfigChainConnectivity:
         rows: int,
         cols: int,
     ) -> None:
-        tileMap = grid(rows, cols)
-        self._check(supertile_netlist(tileMap), tileMap)
+        tile_map = grid(rows, cols)
+        self._check(supertile_netlist(tile_map), tile_map)
 
     @pytest.mark.parametrize("name", sorted(SHAPES))
     def test_irregular_shapes(
         self, supertile_netlist: Callable[..., GridConnectivity], name: str
     ) -> None:
-        tileMap = shape(SHAPES[name])
-        self._check(supertile_netlist(tileMap), tileMap)
+        tile_map = shape(SHAPES[name])
+        self._check(supertile_netlist(tile_map), tile_map)
 
     @pytest.mark.parametrize("side", sorted(USER_CLK_PREDECESSOR))
     @pytest.mark.parametrize("name", sorted(SHAPES))
@@ -302,9 +302,9 @@ class TestConfigChainConnectivity:
         name: str,
         side: Side,
     ) -> None:
-        tileMap = shape(SHAPES[name])
-        net = supertile_netlist(tileMap, user_clk_side=side)
-        self._check(net, tileMap, side)
+        tile_map = shape(SHAPES[name])
+        net = supertile_netlist(tile_map, user_clk_side=side)
+        self._check(net, tile_map, side)
 
 
 class TestCrossBoundaryDriverSinks:
@@ -343,8 +343,8 @@ class TestNoPhantomCells:
     def test_only_occupied_cells_are_referenced(
         self, supertile_netlist: Callable[..., GridConnectivity], name: str
     ) -> None:
-        tileMap = shape(SHAPES[name])
-        net = supertile_netlist(tileMap)
+        tile_map = shape(SHAPES[name])
+        net = supertile_netlist(tile_map)
 
         # Exact equality: every occupied cell is named, and no hole leaks in.
         assert net.referenced_cells() == net.occupied
@@ -397,8 +397,8 @@ class TestFlipFlopChainConfClkBraodcast:
         rows: int,
         cols: int,
     ) -> None:
-        tileMap = grid(rows, cols)
-        net = supertile_netlist(tileMap, config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN)
+        tile_map = grid(rows, cols)
+        net = supertile_netlist(tile_map, config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN)
 
         top_conf_clk = net.top_port_net("CONF_CLK")
 
@@ -412,12 +412,12 @@ class TestFlipFlopChainConfClkBraodcast:
         supertile_netlist: Callable[..., GridConnectivity],
         name: str,
     ) -> None:
-        tileMap = shape(SHAPES[name])
-        net = supertile_netlist(tileMap, config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN)
+        tile_map = shape(SHAPES[name])
+        net = supertile_netlist(tile_map, config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN)
 
         top_conf_clk = net.top_port_net("CONF_CLK")
 
-        for y, row in enumerate(tileMap):
+        for y, row in enumerate(tile_map):
             for x, t in enumerate(row):
                 if t is None:
                     continue
@@ -447,17 +447,17 @@ class TestFlipFlopChainConnectivity:
     """
 
     @staticmethod
-    def _chain_order(tileMap: list[list[Tile | None]]) -> list[tuple[int, int]]:
+    def _chain_order(tile_map: list[list[Tile | None]]) -> list[tuple[int, int]]:
         """Occupied cells in the same row-major order generate_super_tile uses."""
         return [
             (x, y)
-            for y, row in enumerate(tileMap)
+            for y, row in enumerate(tile_map)
             for x, tile in enumerate(row)
             if tile is not None
         ]
 
-    def _check(self, net: GridConnectivity, tileMap: list[list[Tile | None]]) -> None:
-        chain = self._chain_order(tileMap)
+    def _check(self, net: GridConnectivity, tile_map: list[list[Tile | None]]) -> None:
+        chain = self._chain_order(tile_map)
         assert chain, "test grid must have at least one occupied cell"
 
         first_x, first_y = chain[0]
@@ -480,9 +480,9 @@ class TestFlipFlopChainConnectivity:
         rows: int,
         cols: int,
     ) -> None:
-        tileMap = grid(rows, cols)
-        net = supertile_netlist(tileMap, config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN)
-        self._check(net, tileMap)
+        tile_map = grid(rows, cols)
+        net = supertile_netlist(tile_map, config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN)
+        self._check(net, tile_map)
 
     @pytest.mark.parametrize("name", sorted(SHAPES))
     def test_irregular_shapes(
@@ -490,9 +490,9 @@ class TestFlipFlopChainConnectivity:
         supertile_netlist: Callable[..., GridConnectivity],
         name: str,
     ) -> None:
-        tileMap = shape(SHAPES[name])
-        net = supertile_netlist(tileMap, config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN)
-        self._check(net, tileMap)
+        tile_map = shape(SHAPES[name])
+        net = supertile_netlist(tile_map, config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN)
+        self._check(net, tile_map)
 
 
 class TestBelExternalPorts:
@@ -626,7 +626,7 @@ class TestInterTileRouting:
             name="ST",
             tile_dir=Path(),
             tiles=[top, bottom],
-            tileMap=[[top], [bottom]],
+            tile_map=[[top], [bottom]],
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         writer = VerilogCodeGenerator()

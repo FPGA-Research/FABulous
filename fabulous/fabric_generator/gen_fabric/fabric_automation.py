@@ -27,7 +27,7 @@ from fabulous.fabric_generator.parser.parse_switchmatrix import parse_list
 from fabulous.fabulous_settings import get_context
 
 
-def generateCustomTileConfig(
+def generate_custom_tile_config(
     tile_path: Path, switch_matrix: bool = True, overwrite: bool = False
 ) -> Path:
     """Generate a custom tile configuration.
@@ -273,7 +273,7 @@ def generateCustomTileConfig(
             if re.search(module, prims, re.MULTILINE):
                 stubbed.append(b)
         if stubbed:
-            addBelsToPrim(prims_file, stubbed, overwrite=True)
+            add_bels_to_prim(prims_file, stubbed, overwrite=True)
     return tile_csv
 
 
@@ -508,7 +508,7 @@ def generate_custom_supertile_config(tile_path: Path, bel: Bel) -> Path:
     st_csv_path = tile_path / f"{name}.csv"
     st_csv_path.write_text("\n".join(st_csv))
 
-    addBelsToPrim(get_context().proj_dir / "user_design" / "custom_prims.v", [bel])
+    add_bels_to_prim(get_context().proj_dir / "user_design" / "custom_prims.v", [bel])
 
     return st_csv_path
 
@@ -768,10 +768,10 @@ def generate_switch_matrix_list(
         logger.info(f"Creating prims file {prims_file}")
         prims_file.touch()
 
-    addBelsToPrim(prims_file, bels)
+    add_bels_to_prim(prims_file, bels)
 
 
-def addBelsToPrim(
+def add_bels_to_prim(
     prims_file: Path,
     bels: list[Bel],
     support_vectors: bool = False,
@@ -1293,6 +1293,6 @@ def gen_io_bel(
         logger.info(f"Creating {prims_file}")
         prims_file.touch()
 
-    addBelsToPrim(prims_file, [bel], False)
+    add_bels_to_prim(prims_file, [bel], False)
 
     return bel

@@ -46,7 +46,7 @@ from fabulous.fabric_generator.gds_generator.flows.tile_macro_flow import (
     FABulousTileVHDLMacroFlow,
 )
 from fabulous.fabric_generator.gds_generator.gen_io_pin_config_yaml import (
-    generate_IO_pin_order_config,
+    generate_io_pin_order_config,
 )
 from fabulous.fabric_generator.gds_generator.helper import start_flow
 from fabulous.fabric_generator.gds_generator.steps.tile_area_opt import OptMode
@@ -57,7 +57,7 @@ from fabulous.fabric_generator.gen_fabric.gen_configmem import (
 from fabulous.fabric_generator.gen_fabric.gen_fabric import generate_fabric
 from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import (
     gen_super_tile_switch_matrix,
-    genTileSwitchMatrix,
+    gen_tile_switch_matrix,
 )
 from fabulous.fabric_generator.gen_fabric.gen_tile import (
     generate_super_tile,
@@ -240,7 +240,7 @@ class FABulous_API:
     def gen_switch_matrix(self, tile_name: str) -> None:
         """Generate switch matrix RTL for the specified tile.
 
-        Using 'genTileSwitchMatrix' defined in 'fabric_gen.py'.
+        Using 'gen_tile_switch_matrix' defined in 'fabric_gen.py'.
 
         Parameters
         ----------
@@ -253,7 +253,7 @@ class FABulous_API:
         logger.info(
             f"Generate switch matrix debug signals: {switch_matrix_debug_signal}"
         )
-        genTileSwitchMatrix(
+        gen_tile_switch_matrix(
             self.writer,
             tile,
             switch_matrix_debug_signal,
@@ -354,7 +354,7 @@ class FABulous_API:
             config_bit_mode
             if config_bit_mode is not None
             else self.fabric.config_bit_mode,
-            user_clk_side=self.fabric.userCLKSide,
+            user_clk_side=self.fabric.user_clk_side,
         )
 
     def gen_super_tile_switch_matrix(self, tile_name: str) -> None:
@@ -401,7 +401,7 @@ class FABulous_API:
             return
         mx, my = tile.get_master_tile_coords()
         master_tile = tile.tile_at(mx, my)
-        # tileMap holds a copy; the memory lives on the tile type.
+        # tile_map holds a copy; the memory lives on the tile type.
         master_type = self.fabric.get_tile_by_name(master_tile.name)
         if not isinstance(master_type, Tile):
             raise ValueError(  # noqa: TRY004 - a fabric definition error, not a caller type error
@@ -702,7 +702,7 @@ class FABulous_API:
             Side used for BEL external ports when no fabric placement context
             is available.
         """
-        generate_IO_pin_order_config(
+        generate_io_pin_order_config(
             tile,
             outfile,
             fabric=self.fabric,

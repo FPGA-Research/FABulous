@@ -82,7 +82,7 @@ def _supertile(tmp_path: Path) -> SuperTile:
         name="DSP",
         tile_dir=tmp_path,
         tiles=[top, bot],
-        tileMap=[[top], [bot]],
+        tile_map=[[top], [bot]],
         bels=[bel],
         switch_matrix=SwitchMatrix.from_file(mat, "DSP"),
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
@@ -153,7 +153,7 @@ def _vhdl_supertile(tmp_path: Path) -> SuperTile:
         name="DSP",
         tile_dir=tmp_path,
         tiles=[top, bot],
-        tileMap=[[top], [bot]],
+        tile_map=[[top], [bot]],
         bels=[bel],
         switch_matrix=SwitchMatrix.from_file(mat, "DSP"),
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
@@ -340,7 +340,7 @@ def test_user_clk_chains_from_side(
     mk_tile: Callable[[str], Tile],
     code_generator_factory: Callable[[str, str], CodeGenerator],
 ) -> None:
-    """`Fabric.userCLKSide` selects the neighbour that feeds each tile's UserCLK.
+    """`Fabric.user_clk_side` selects the neighbour that feeds each tile's UserCLK.
 
     On a 3x3 grid the centre tile chains from its `side` neighbour and the
     tile on the far edge in that direction takes the global clock.
@@ -351,7 +351,7 @@ def test_user_clk_chains_from_side(
         tile=[[tile] * 3 for _ in range(3)],
         number_of_rows=3,
         number_of_columns=3,
-        userCLKSide=side,
+        user_clk_side=side,
     )
     writer = code_generator_factory(".v", "eFPGA")
     generate_fabric(writer, fabric)
@@ -378,7 +378,7 @@ def test_holed_supertile_wires_the_cells_it_occupies(
     tmp_path: Path, layout: list[str]
 ) -> None:
     """A NULL fabric cell in a supertile hole is skipped, not an error."""
-    tileMap: list[list[Tile | None]] = [
+    tile_map: list[list[Tile | None]] = [
         [
             make_empty_tile(f"T{x}{y}", tile_dir=tmp_path, pin_order_config={})
             if cell == "#"
@@ -387,19 +387,19 @@ def test_holed_supertile_wires_the_cells_it_occupies(
         ]
         for y, row in enumerate(layout)
     ]
-    tiles = [tile for row in tileMap for tile in row if tile is not None]
+    tiles = [tile for row in tile_map for tile in row if tile is not None]
     for tile in tiles:
         tile.part_of_super_tile = True
     supertile = SuperTile(
         name="Holed",
         tile_dir=tmp_path,
         tiles=tiles,
-        tileMap=tileMap,
+        tile_map=tile_map,
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
     )
     fabric = Fabric(
         fabric_dir=tmp_path,
-        tile=tileMap,
+        tile=tile_map,
         number_of_rows=len(layout),
         number_of_columns=len(layout[0]),
         super_tile_dic={"Holed": supertile},

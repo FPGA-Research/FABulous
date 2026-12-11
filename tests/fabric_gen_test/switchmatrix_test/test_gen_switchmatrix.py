@@ -21,10 +21,10 @@ from fabulous.fabric_generator.code_generator.code_generator import CodeGenerato
 from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import (
     _unconnected_port_diagnostic,
     gen_super_tile_switch_matrix,
-    genTileSwitchMatrix,
+    gen_tile_switch_matrix,
 )
 from fabulous.fabric_generator.parser.parse_csv import parse_fabric_csv, parse_port_line
-from fabulous.fabric_generator.parser.parse_switchmatrix import parseMatrix
+from fabulous.fabric_generator.parser.parse_switchmatrix import parse_matrix
 from fabulous.fabulous_settings import init_context
 from tests.conftest import make_empty_tile, make_muladd_bel, sjump_port
 from tests.fabric_gen_test.conftest import (
@@ -136,9 +136,9 @@ class TestCsvExportReaderDecides:
         out = tmp_path / "m.csv"
         sm.to_csv_file(out, "T")
         # preserve read honours the encoded position -> exact per-mux order
-        assert parseMatrix(out, preserve_list_order=True) == conns
+        assert parse_matrix(out, preserve_list_order=True) == conns
         # legacy read treats every entry as 1 -> column order (B reordered)
-        assert parseMatrix(out, preserve_list_order=False) == {
+        assert parse_matrix(out, preserve_list_order=False) == {
             "A": ["Y", "Z"],
             "B": ["Y", "X"],
         }
@@ -202,7 +202,7 @@ class TestHdlSwitchMatrix:
         )
         # No writer is needed: an HDL matrix returns before any RTL is emitted.
         # (A non-HDL matrix would dereference the None writer and raise.)
-        genTileSwitchMatrix(cast("CodeGenerator", None), tile, False)
+        gen_tile_switch_matrix(cast("CodeGenerator", None), tile, False)
 
 
 class TestPreserveListOrderEndToEnd:
@@ -285,7 +285,7 @@ class TestPreserveListOrderGeneration:
         init_context(fabric_csv.parent)
         tile = find_switch_matrix_tile(parse_fabric_csv(fabric_csv))
         writer = code_generator_factory(".v", f"{tile.name}_switch_matrix")
-        genTileSwitchMatrix(
+        gen_tile_switch_matrix(
             writer, tile, False, multiplexer_style=MultiplexerStyle.CUSTOM
         )
         rtl = writer.out_file_name.read_text()
@@ -361,7 +361,7 @@ class TestSuperTileSwitchMatrixConstants:
             name="DSP",
             tile_dir=tmp_path,
             tiles=[bot],
-            tileMap=[[bot]],
+            tile_map=[[bot]],
             bels=[bel],
             switch_matrix=SwitchMatrix.from_file(mat, "DSP"),
             config_mem=empty_config_mem(Path("ConfigMem.csv")),

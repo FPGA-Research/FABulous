@@ -162,7 +162,7 @@ class Tile:
             return False
         return self.name == __o.name
 
-    def getWestSidePorts(self) -> list[TilePort]:
+    def get_west_side_ports(self) -> list[TilePort]:
         """Get all ports physically located on the west side of the tile.
 
         Returns
@@ -176,7 +176,7 @@ class Tile:
             if p.side_of_tile == Side.WEST and not p.name_is_null
         ]
 
-    def getEastSidePorts(self) -> list[TilePort]:
+    def get_east_side_ports(self) -> list[TilePort]:
         """Get all ports physically located on the east side of the tile.
 
         Returns
@@ -190,7 +190,7 @@ class Tile:
             if p.side_of_tile == Side.EAST and not p.name_is_null
         ]
 
-    def getNorthSidePorts(self) -> list[TilePort]:
+    def get_north_side_ports(self) -> list[TilePort]:
         """Get all ports physically located on the north side of the tile.
 
         Returns
@@ -204,7 +204,7 @@ class Tile:
             if p.side_of_tile == Side.NORTH and not p.name_is_null
         ]
 
-    def getSouthSidePorts(self) -> list[TilePort]:
+    def get_south_side_ports(self) -> list[TilePort]:
         """Get all ports physically located on the south side of the tile.
 
         Returns

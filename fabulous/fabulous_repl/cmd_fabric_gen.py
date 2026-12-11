@@ -19,7 +19,7 @@ from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.gen_fabric.fabric_automation import (
     existing_tile_outputs,
-    generateCustomTileConfig,
+    generate_custom_tile_config,
     is_supertile_csv,
 )
 from fabulous.fabric_generator.gen_fabric.gen_configmem import (
@@ -548,7 +548,7 @@ class FabricGenCommandSet(ReplCommandSet):
         # The first try checks the BELs, so the question only comes up for a
         # regeneration that would go ahead.
         try:
-            tile_csv = generateCustomTileConfig(
+            tile_csv = generate_custom_tile_config(
                 tile_path, switch_matrix=switch_matrix, overwrite=overwrite
             )
         except FileExistsError:
@@ -557,7 +557,7 @@ class FabricGenCommandSet(ReplCommandSet):
             items.append("the existing BEL stubs in user_design/custom_prims.v")
             if not confirm_overwrite(self._cmd, items, overwrite):
                 return
-            tile_csv = generateCustomTileConfig(
+            tile_csv = generate_custom_tile_config(
                 tile_path, switch_matrix=switch_matrix, overwrite=True
             )
         # A regenerated tile may have fewer subtiles, or none, than before, or

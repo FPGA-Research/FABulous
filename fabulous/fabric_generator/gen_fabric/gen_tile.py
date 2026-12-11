@@ -129,10 +129,10 @@ def generate_tile(
 
     # holder for each direction of port string
     port_list = (
-        tile.getNorthSidePorts()
-        + tile.getEastSidePorts()
-        + tile.getWestSidePorts()
-        + tile.getSouthSidePorts()
+        tile.get_north_side_ports()
+        + tile.get_east_side_ports()
+        + tile.get_west_side_ports()
+        + tile.get_south_side_ports()
     )
 
     side_of_port = None
@@ -655,7 +655,7 @@ def generate_super_tile(
     if isinstance(writer, VerilogCodeGenerator):
         writer.add_preproc_if_def("EMULATION")
         max_bits = frame_bits_per_row * max_frame_per_col
-        for y, row in enumerate(super_tile.tileMap):
+        for y, row in enumerate(super_tile.tile_map):
             for x, tile in enumerate(row):
                 if not tile:
                     continue
@@ -725,11 +725,11 @@ def generate_super_tile(
 
     # add config port
     if config_bit_mode == ConfigBitMode.FRAME_BASED:
-        for y, row in enumerate(super_tile.tileMap):
+        for y, row in enumerate(super_tile.tile_map):
             for x, tile in enumerate(row):
                 if tile is None:
                     continue
-                if y - 1 < 0 or super_tile.tileMap[y - 1][x] is None:
+                if y - 1 < 0 or super_tile.tile_map[y - 1][x] is None:
                     writer.add_port_vector(
                         f"Tile_X{x}Y{y}_FrameStrobe_O",
                         IO.OUTPUT,
@@ -737,7 +737,7 @@ def generate_super_tile(
                         indent_level=2,
                     )
                     writer.add_comment("CONFIG_PORT", on_new_line=False)
-                if x - 1 < 0 or super_tile.tileMap[y][x - 1] is None:
+                if x - 1 < 0 or super_tile.tile_map[y][x - 1] is None:
                     writer.add_port_vector(
                         f"Tile_X{x}Y{y}_FrameData",
                         IO.INPUT,
@@ -746,8 +746,8 @@ def generate_super_tile(
                     )
                     writer.add_comment("CONFIG_PORT", on_new_line=False)
                 if (
-                    y + 1 >= len(super_tile.tileMap)
-                    or super_tile.tileMap[y + 1][x] is None
+                    y + 1 >= len(super_tile.tile_map)
+                    or super_tile.tile_map[y + 1][x] is None
                 ):
                     writer.add_port_vector(
                         f"Tile_X{x}Y{y}_FrameStrobe",
@@ -757,8 +757,8 @@ def generate_super_tile(
                     )
                     writer.add_comment("CONFIG_PORT", on_new_line=False)
                 if (
-                    x + 1 >= len(super_tile.tileMap[y])
-                    or super_tile.tileMap[y][x + 1] is None
+                    x + 1 >= len(super_tile.tile_map[y])
+                    or super_tile.tile_map[y][x + 1] is None
                 ):
                     writer.add_port_vector(
                         f"Tile_X{x}Y{y}_FrameData_O",
@@ -780,15 +780,15 @@ def generate_super_tile(
     if not disable_user_clk:
         # A subtile only exposes the clock ports whose partner lies outside
         # the supertile: UserCLKo when no successor, UserCLK when no predecessor.
-        for y, row in enumerate(super_tile.tileMap):
+        for y, row in enumerate(super_tile.tile_map):
             for x, tile in enumerate(row):
                 if tile is None:
                     continue
-                if grid_at(super_tile.tileMap, x - dx, y - dy) is None:
+                if grid_at(super_tile.tile_map, x - dx, y - dy) is None:
                     writer.add_port_scalar(
                         f"Tile_X{x}Y{y}_UserCLKo", IO.OUTPUT, indent_level=2
                     )
-                if grid_at(super_tile.tileMap, x + dx, y + dy) is None:
+                if grid_at(super_tile.tile_map, x + dx, y + dy) is None:
                     writer.add_port_scalar(
                         f"Tile_X{x}Y{y}_UserCLK", IO.INPUT, indent_level=2
                     )
@@ -885,13 +885,13 @@ def generate_super_tile(
                     writer.add_comment(str(p), on_new_line=False)
 
     # declare internal connections for frameData, frameStrobe, and UserCLK
-    for y, row in enumerate(super_tile.tileMap):
+    for y, row in enumerate(super_tile.tile_map):
         for x, tile in enumerate(row):
             if tile is None:
                 continue
             if (
-                0 <= y - 1 < len(super_tile.tileMap)
-                and super_tile.tileMap[y - 1][x] is not None
+                0 <= y - 1 < len(super_tile.tile_map)
+                and super_tile.tile_map[y - 1][x] is not None
                 and config_bit_mode == ConfigBitMode.FRAME_BASED
             ):
                 writer.add_connection_vector(
@@ -901,12 +901,12 @@ def generate_super_tile(
                 )
             if (
                 not disable_user_clk
-                and grid_at(super_tile.tileMap, x - dx, y - dy) is not None
+                and grid_at(super_tile.tile_map, x - dx, y - dy) is not None
             ):
                 writer.add_connection_scalar(f"Tile_X{x}Y{y}_UserCLKo", indent_level=1)
             if (
-                0 <= x + 1 < len(super_tile.tileMap[y])
-                and super_tile.tileMap[y][x + 1] is not None
+                0 <= x + 1 < len(super_tile.tile_map[y])
+                and super_tile.tile_map[y][x + 1] is not None
                 and config_bit_mode == ConfigBitMode.FRAME_BASED
             ):
                 writer.add_connection_vector(
@@ -944,7 +944,7 @@ def generate_super_tile(
     ]
 
     # pair up the connection for tile instantiation
-    for y, row in enumerate(super_tile.tileMap):
+    for y, row in enumerate(super_tile.tile_map):
         for x, tile in enumerate(row):
             ports_pairs = []
             if tile is None:
@@ -959,7 +959,7 @@ def generate_super_tile(
                 (Tile.get_west_ports, 1, 0),
             ):
                 nx, ny = x + ox, y + oy
-                neighbour = grid_at(super_tile.tileMap, nx, ny)
+                neighbour = grid_at(super_tile.tile_map, nx, ny)
                 if neighbour is None:
                     ports_pairs += [
                         (p.name, f"Tile_X{x}Y{y}_{p.name}")
@@ -1005,7 +1005,7 @@ def generate_super_tile(
 
             # add clock to tile
             if not disable_user_clk:
-                if grid_at(super_tile.tileMap, x + dx, y + dy) is not None:
+                if grid_at(super_tile.tile_map, x + dx, y + dy) is not None:
                     ports_pairs.append(("UserCLK", f"Tile_X{x + dx}Y{y + dy}_UserCLKo"))
                 else:
                     ports_pairs.append(("UserCLK", f"Tile_X{x}Y{y}_UserCLK"))
@@ -1013,8 +1013,8 @@ def generate_super_tile(
             if config_bit_mode == ConfigBitMode.FRAME_BASED:
                 # add connection for frameData, frameStrobe
                 if (
-                    0 <= x - 1 < len(super_tile.tileMap[0])
-                    and super_tile.tileMap[y][x - 1] is not None
+                    0 <= x - 1 < len(super_tile.tile_map[0])
+                    and super_tile.tile_map[y][x - 1] is not None
                 ):
                     ports_pairs.append(("FrameData", f"Tile_X{x - 1}Y{y}_FrameData_O"))
                 else:
@@ -1023,8 +1023,8 @@ def generate_super_tile(
                 ports_pairs.append(("FrameData_O", f"Tile_X{x}Y{y}_FrameData_O"))
 
                 if (
-                    0 <= y + 1 < len(super_tile.tileMap)
-                    and super_tile.tileMap[y + 1][x] is not None
+                    0 <= y + 1 < len(super_tile.tile_map)
+                    and super_tile.tile_map[y + 1][x] is not None
                 ):
                     ports_pairs.append(
                         ("FrameStrobe", f"Tile_X{x}Y{y + 1}_FrameStrobe_O")
@@ -1061,15 +1061,15 @@ def generate_super_tile(
         if config_bit_mode == ConfigBitMode.FRAME_BASED:
             mx, my = super_tile.get_master_tile_coords()
             if (
-                0 <= mx - 1 < len(super_tile.tileMap[0])
-                and super_tile.tileMap[my][mx - 1] is not None
+                0 <= mx - 1 < len(super_tile.tile_map[0])
+                and super_tile.tile_map[my][mx - 1] is not None
             ):
                 cm_frame_data = f"Tile_X{mx - 1}Y{my}_FrameData_O"
             else:
                 cm_frame_data = f"Tile_X{mx}Y{my}_FrameData"
             if (
-                0 <= my + 1 < len(super_tile.tileMap)
-                and super_tile.tileMap[my + 1][mx] is not None
+                0 <= my + 1 < len(super_tile.tile_map)
+                and super_tile.tile_map[my + 1][mx] is not None
             ):
                 cm_frame_strobe = f"Tile_X{mx}Y{my + 1}_FrameStrobe_O"
             else:
@@ -1128,7 +1128,7 @@ def generate_super_tile(
             for p in bel.output_ports:
                 sm_ports_pairs.append((p.name, p.name))
         # SM outputs also drive reverse SJUMP signals into child tiles
-        for _ly, row in enumerate(super_tile.tileMap):
+        for _ly, row in enumerate(super_tile.tile_map):
             for _lx, st_tile in enumerate(row):
                 if st_tile is None:
                     continue
@@ -1194,7 +1194,7 @@ def generate_super_tile(
             # master tile's clock net (same selection the master tile uses: the
             # chained UserCLKo from its predecessor, or its own UserCLK input).
             mx, my = super_tile.get_master_tile_coords()
-            if grid_at(super_tile.tileMap, mx + dx, my + dy) is not None:
+            if grid_at(super_tile.tile_map, mx + dx, my + dy) is not None:
                 bel_user_clk = f"Tile_X{mx + dx}Y{my + dy}_UserCLKo"
             else:
                 bel_user_clk = f"Tile_X{mx}Y{my}_UserCLK"

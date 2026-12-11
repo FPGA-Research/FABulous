@@ -276,10 +276,10 @@ class SmGeometry:
         self.jump_ports = [
             port for port in tile.ports_info if port.wire_direction == Direction.JUMP
         ]
-        self.north_ports = tile.getNorthSidePorts()
-        self.south_ports = tile.getSouthSidePorts()
-        self.east_ports = tile.getEastSidePorts()
-        self.west_ports = tile.getWestSidePorts()
+        self.north_ports = tile.get_north_side_ports()
+        self.south_ports = tile.get_south_side_ports()
+        self.east_ports = tile.get_east_side_ports()
+        self.west_ports = tile.get_west_side_ports()
         self.preprocess_ports(tile_border)
 
         # Counting the total number of wires for each direction

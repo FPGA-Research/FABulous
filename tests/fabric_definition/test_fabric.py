@@ -141,7 +141,7 @@ class TestGetSuperTileContaining:
             name=name,
             tile_dir=Path(),
             tiles=tiles,
-            tileMap=tile_map,
+            tile_map=tile_map,
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
 
@@ -235,7 +235,7 @@ class TestTileLookup:
             name=name,
             tile_dir=Path(),
             tiles=tiles,
-            tileMap=tile_map,
+            tile_map=tile_map,
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
 
@@ -302,7 +302,7 @@ def test_supertile_cells_need_exactly_one_complete_placement(
         name="ST",
         tile_dir=Path(),
         tiles=[tiles[name] for name in sorted(sub_names)],
-        tileMap=[[tiles[name] for name in row] for row in tile_map],
+        tile_map=[[tiles[name] for name in row] for row in tile_map],
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
     )
 

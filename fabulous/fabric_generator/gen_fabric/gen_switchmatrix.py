@@ -75,7 +75,7 @@ def _unconnected_port_diagnostic(ports: list[TilePort], port_name: str) -> str:
     return ""
 
 
-def genTileSwitchMatrix(
+def gen_tile_switch_matrix(
     writer: CodeGenerator,
     tile: Tile,
     switch_matrix_debug_signal: bool,

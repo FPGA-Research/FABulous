@@ -121,7 +121,7 @@ class Fabric:
         Whether the fabric has super tile.
     disable_user_clk : bool
         Whether to disable UserCLK generation in the fabric.
-    userCLKSide : Side
+    user_clk_side : Side
         Side on which UserCLK enters each tile; UserCLKo leaves on the opposite
         side and feeds the next tile in that direction. Default SOUTH (S->N ladder).
     multi_clk_domains : bool
@@ -166,7 +166,7 @@ class Fabric:
     number_of_brams: int = DEFAULT_NUMBER_OF_BRAMS
     super_tile_enable: bool = DEFAULT_SUPER_TILE_ENABLE
     disable_user_clk: bool = DEFAULT_DISABLE_USER_CLK
-    userCLKSide: Side = DEFAULT_USER_CLK_SIDE
+    user_clk_side: Side = DEFAULT_USER_CLK_SIDE
     multi_clk_domains: bool = DEFAULT_MULTI_CLK_DOMAINS
     sync_header_hex: str = DEFAULT_SYNC_HEADER_HEX
 
@@ -264,7 +264,7 @@ class Fabric:
 
         placements_per_cell: Counter[tuple[int, int]] = Counter()
         for base_x, base_y, super_tile in self.iter_super_tile_placements():
-            for local_y, st_row in enumerate(super_tile.tileMap):
+            for local_y, st_row in enumerate(super_tile.tile_map):
                 for local_x, st_tile in enumerate(st_row):
                     if st_tile is not None:
                         placements_per_cell[(base_x + local_x, base_y + local_y)] += 1
@@ -469,7 +469,7 @@ class Fabric:
                     f"its master tile at X{ftx}Y{fty}, but that fabric cell is NULL."
                 )
 
-            for ly, st_row in enumerate(super_tile.tileMap):
+            for ly, st_row in enumerate(super_tile.tile_map):
                 for lx, st_tile in enumerate(st_row):
                     if st_tile is None:
                         continue
@@ -533,7 +533,7 @@ class Fabric:
     ) -> Generator[tuple[int, int, SuperTile], None, None]:
         """Yield `(base_fx, base_fy, super_tile)` for every supertile placement.
 
-        Each supertile type's `tileMap` pattern is matched against the fabric
+        Each supertile type's `tile_map` pattern is matched against the fabric
         grid; `(base_fx, base_fy)` is the top-left corner of a match. Shared by
         the SJUMP wire pass, the nextpnr model, and the bitstream spec so they all
         locate supertile instances identically.
@@ -563,8 +563,8 @@ class Fabric:
     def _matches_super_tile(
         self, super_tile: SuperTile, base_fx: int, base_fy: int
     ) -> bool:
-        """Return whether `super_tile`'s tileMap matches the grid at the base."""
-        for ly, st_row in enumerate(super_tile.tileMap):
+        """Return whether `super_tile`'s tile_map matches the grid at the base."""
+        for ly, st_row in enumerate(super_tile.tile_map):
             for lx, st_tile in enumerate(st_row):
                 fy = base_fy + ly
                 fx = base_fx + lx
@@ -607,7 +607,7 @@ class Fabric:
         fabric += f"multiplexer_style: {self.multiplexer_style}\n"
         fabric += f"super_tile_enable: {self.super_tile_enable}\n"
         fabric += f"disable_user_clk: {self.disable_user_clk}\n"
-        fabric += f"userCLKSide: {self.userCLKSide}\n"
+        fabric += f"user_clk_side: {self.user_clk_side}\n"
         fabric += f"multi_clk_domains: {self.multi_clk_domains}\n"
         fabric += f"tile_dic: {list(self.tile_dic.keys())}\n"
         return fabric
@@ -760,7 +760,7 @@ class Fabric:
                     for st in self.super_tile_dic.values():
                         if st == tile:
                             # Check if fabric_tile is part of this supertile
-                            for st_row in st.tileMap:
+                            for st_row in st.tile_map:
                                 for st_tile in st_row:
                                     if st_tile and st_tile.name == fabric_tile.name:
                                         positions.append((x, y))
