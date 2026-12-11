@@ -11,6 +11,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
+import pytest
 from loguru import logger
 
 # --- Configuration ---
@@ -35,6 +36,54 @@ logger.add(
         "<white>{message}</white>"
     ),
 )
+
+
+def pytest_environment() -> dict[str, str]:
+    """Return the environment with the repository root first on ``PYTHONPATH``."""
+    env = os.environ.copy()
+    existing_pythonpath = env.get("PYTHONPATH", "")
+    if str(REPO_ROOT) not in existing_pythonpath.split(os.pathsep):
+        env["PYTHONPATH"] = (
+            f"{REPO_ROOT}{os.pathsep}{existing_pythonpath}"
+            if existing_pythonpath
+            else str(REPO_ROOT)
+        )
+    return env
+
+
+def download_reference_projects(pytest_args: list[str]) -> None:
+    """Clone or update the reference projects once, before any group reads them.
+
+    Collecting the reference tests runs their ``pytest_configure`` download with the
+    forwarded options. Exits with status 1 when that collection fails.
+    """
+    command = [
+        sys.executable,
+        "-m",
+        "pytest",
+        str(TESTS_DIR / "reference_test"),
+        "--collect-only",
+        "--quiet",
+        "--no-cov",
+        *pytest_args,
+    ]
+    logger.info("Downloading reference projects…")
+    process = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        cwd=TEMP_RUN_DIR,
+        env=pytest_environment(),
+    )
+    if process.returncode not in (
+        pytest.ExitCode.OK,
+        pytest.ExitCode.NO_TESTS_COLLECTED,
+    ):
+        logger.error(
+            f"Reference project download failed (exit {process.returncode}).\n"
+            f"{process.stdout}\n{process.stderr}"
+        )
+        sys.exit(1)
 
 
 def run_pytest_group(
@@ -67,26 +116,20 @@ def run_pytest_group(
         "--store-durations",
         "--clean-durations",
         *pytest_args,
+        "--no-download-projects",
     ]
 
     logger.info(f"🚀 Starting Group {group_index}/{total_groups}...")
     logger.debug(f"Command: {' '.join(command)}")
 
     start_time = time.monotonic()
-    # Run the subprocess from the group's temporary directory
-    # Ensure package imports (e.g., FABulous) resolve when running outside repo root.
-    env = os.environ.copy()
-    existing_pythonpath = env.get("PYTHONPATH", "")
-    # Prepend repo root if not already present.
-    if str(REPO_ROOT) not in existing_pythonpath.split(os.pathsep):
-        env["PYTHONPATH"] = (
-            f"{REPO_ROOT}{os.pathsep}{existing_pythonpath}"
-            if existing_pythonpath
-            else str(REPO_ROOT)
-        )
-
     process = subprocess.run(
-        command, capture_output=True, text=True, cwd=group_dir, env=env
+        command,
+        capture_output=True,
+        text=True,
+        cwd=group_dir,
+        env=pytest_environment()
+        | {"COVERAGE_FILE": str(REPO_ROOT / f".coverage.group_{group_index}")},
     )
     duration = time.monotonic() - start_time
 
@@ -212,9 +255,11 @@ def main() -> None:
             "Tests will be split evenly by default."
         )
 
+    pytest_args = forwarded
+    download_reference_projects(pytest_args)
+
     # --- 3. Run tests in parallel ---
     failed_groups = []
-    pytest_args = forwarded  # alias for clarity
 
     with ProcessPoolExecutor(max_workers=num_processes) as executor:
         futures = [

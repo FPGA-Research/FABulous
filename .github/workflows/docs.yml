@@ -10,13 +10,13 @@ permissions:
 
 jobs:
   docs:
-    # Self-hosted; its uv cache is refilled nightly from main.
-    runs-on: [self-hosted, book2]
+    runs-on: k3s-fab-docs
     steps:
       # setuptools_scm reads tags to derive the version shown in the sidebar.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
       - name: Install uv
         uses: astral-sh/setup-uv@v7
 

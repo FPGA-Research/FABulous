@@ -138,6 +138,9 @@ branch = true
 parallel = true
 source = ["fabulous"]
 
+[tool.coverage.paths]
+source = ["fabulous/", "*/fabulous/"]
+
 [tool.coverage.report]
 omit = [
   "*/__init__.py",
@@ -163,6 +166,7 @@ testpaths = ["tests"]
 markers = [
   "slow: marks tests as slow (use --runslow to include)",
   "gl: gate-level simulation against a hardened fabric netlist (use --gl)",
+  "high_memory: simulator process peaks above 3 GiB RSS (select with -m high_memory)",
 ]
 addopts = "-m 'not slow and not gl'"
 

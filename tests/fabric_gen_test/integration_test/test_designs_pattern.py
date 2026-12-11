@@ -221,7 +221,9 @@ async def cocotb_test_sys_reset(dut: FabricClockedDUT) -> None:
         pytest.param("sys_reset", "cocotb_test_sys_reset", "none", id="sys_reset"),
     ],
 )
-@pytest.mark.parametrize("lang", ["verilog", "vhdl"])
+@pytest.mark.parametrize(
+    "lang", ["verilog", pytest.param("vhdl", marks=pytest.mark.high_memory)]
+)
 @pytest.mark.parametrize("mux_style", ["custom", "generic"])
 @pytest.mark.slow
 def test_design_pattern(

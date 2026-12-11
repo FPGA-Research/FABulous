@@ -183,8 +183,7 @@ tasks:
       - find "$FAB_PROJ_ROOT/Tile/" -name '*.vhdl' -type f -exec sh -c 'for f; do nvc {{.NVC_GLOBAL_FLAGS}} -a {{.NVC_ANALYZE_FLAGS}} {{.EXTRA_NVC_FLAGS}} "$f" || exit 1; done' sh {} +
       - find "$FAB_PROJ_ROOT/Fabric/" -name '*.vhdl' -type f ! -name models_pack.vhdl -exec sh -c 'for f; do nvc {{.NVC_GLOBAL_FLAGS}} -a {{.NVC_ANALYZE_FLAGS}} {{.EXTRA_NVC_FLAGS}} "$f" || exit 1; done' sh {} +
       - nvc {{.NVC_GLOBAL_FLAGS}} -a {{.NVC_ANALYZE_FLAGS}} {{.EXTRA_NVC_FLAGS}} "$USER_DESIGN_DIR/$DESIGN.vhdl" $TESTBENCH.vhdl
-      - nvc {{.NVC_GLOBAL_FLAGS}} -e {{.NVC_ELAB_FLAGS}} {{.EXTRA_NVC_FLAGS}} $TESTBENCH
-      - sh -c 'ulimit -s unlimited; nvc {{.NVC_GLOBAL_FLAGS}} -r {{.EXTRA_NVC_FLAGS}} $TESTBENCH -w$BUILD_DIR/$TESTBENCH.$WAVEFORM_TYPE --stats'
+      - sh -c 'ulimit -s unlimited; nvc {{.NVC_GLOBAL_FLAGS}} -e {{.NVC_ELAB_FLAGS}} {{.EXTRA_NVC_FLAGS}} --no-save $TESTBENCH -r {{.EXTRA_NVC_FLAGS}} -w$BUILD_DIR/$TESTBENCH.$WAVEFORM_TYPE --stats'
 
   run-simulation-ghdl:
     desc: Run simulation using GHDL

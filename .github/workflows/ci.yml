@@ -22,7 +22,7 @@ concurrency:
 jobs:
   changes:
     name: Detect changed paths
-    runs-on: ubuntu-latest
+    runs-on: k3s-fab-ci-changes
     permissions:
       contents: read
       pull-requests: read
@@ -52,6 +52,7 @@ jobs:
               - 'flake.nix'
               - 'flake.lock'
               - 'nix/**'
+              - 'scripts/run_tests.py'
               - '.github/workflows/pytest_testing.yml'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
@@ -130,7 +131,7 @@ jobs:
   all-clean:
     if: always()
     needs: [changes, pre-commit, pytest, backwards-compat, nix-env, docs, install-check]
-    runs-on: ubuntu-latest
+    runs-on: k3s-fab-ci-all-clean
     steps:
       - name: Report dependency results
         run: |

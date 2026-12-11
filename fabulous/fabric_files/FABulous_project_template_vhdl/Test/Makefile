@@ -169,7 +169,6 @@ run_simulation: mkdir_build
 	              ${FAB_FABRIC_FOLDER}/eFPGA_top.vhdl \
 	              ${USER_DESIGN_DIR}/${DESIGN}.vhdl \
 	              ${TESTBENCH}.vhdl && \
-	${ELAB_CMD} ${TESTBENCH} && \
 	$(if $(filter nvc,${SIMULATOR}), \
-		${RUN_CMD} ${TESTBENCH} ${OUTPUT_OPT} --stats, \
-		${RUN_CMD} ${TESTBENCH} --stats --ieee-asserts=disable ${OUTPUT_OPT})
+		${ELAB_CMD} --no-save ${TESTBENCH} -r ${OUTPUT_OPT} --stats, \
+		${ELAB_CMD} ${TESTBENCH} && ${RUN_CMD} ${TESTBENCH} --stats --ieee-asserts=disable ${OUTPUT_OPT})

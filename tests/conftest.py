@@ -1,9 +1,12 @@
 """Global pytest configuration and fixtures for all FABulous tests."""
 
+import argparse
+import atexit
 import os
 import shutil
 from collections.abc import Callable, Generator
 from pathlib import Path
+from types import MethodType
 from typing import Protocol
 
 import pytest
@@ -309,6 +312,33 @@ def pytest_addoption(parser: pytest.Parser) -> None:  # type: ignore[name-define
         default=False,
         help="enable Verilator structural coverage for Verilog BEL tests",
     )
+    demo_projects_dir = (
+        Path(__file__).parent / "reference_test" / "FABulous-demo-projects"
+    )
+    parser.addoption(
+        "--download-projects",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Download or update reference projects before running tests",
+    )
+    parser.addoption(
+        "--repo-url",
+        action="store",
+        default="https://github.com/FPGA-Research/FABulous-demo-projects.git",
+        help="GitHub repository URL for reference projects",
+    )
+    parser.addoption(
+        "--projects-dir",
+        action="store",
+        default=str(demo_projects_dir),
+        help="Local directory for reference projects",
+    )
+    parser.addoption(
+        "--reference-projects-config",
+        action="store",
+        default=str(demo_projects_dir / "reference_projects_config.yaml"),
+        help="Reference projects configuration file path",
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:  # type: ignore[name-defined]
@@ -492,6 +522,28 @@ def cleanup_logger() -> Generator[None]:
     """
     yield
     logger.remove()
+
+
+@pytest.fixture(autouse=True)
+def release_repl_history_hooks(monkeypatch: pytest.MonkeyPatch) -> Generator[None]:
+    """Unregister the ``atexit`` history hook cmd2 adds for each REPL of the test.
+
+    Each hook holds its REPL and loaded fabric until the interpreter exits.
+    """
+    registered: list[Callable[..., object]] = []
+    register = atexit.register
+
+    def record(
+        func: Callable[..., object], *args: object, **kwargs: object
+    ) -> Callable[..., object]:
+        registered.append(func)
+        return register(func, *args, **kwargs)
+
+    monkeypatch.setattr(atexit, "register", record)
+    yield
+    for func in registered:
+        if isinstance(func, MethodType) and isinstance(func.__self__, FABulousREPL):
+            atexit.unregister(func)
 
 
 @pytest.fixture

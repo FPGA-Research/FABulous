@@ -10,10 +10,12 @@ permissions:
 
 jobs:
   pre-commit:
-    # Self-hosted; its uv and pre-commit caches are refilled nightly from main.
-    runs-on: [self-hosted, book2]
+    runs-on: k3s-fab-pre-commit
     steps:
     - uses: actions/checkout@v7
+    - uses: ./.github/actions/prepare_nix_environment
+    - name: Put the devshell's Verilator on PATH
+      run: dirname "$(nix develop --command bash -c 'readlink -f "$(command -v verilator)"')" >> "$GITHUB_PATH"
     - name: Install uv
       uses: astral-sh/setup-uv@v7
     - name: Install the project
