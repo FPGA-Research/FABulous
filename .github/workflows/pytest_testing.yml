@@ -9,6 +9,8 @@ on:
     branches: [main]
     paths:
       - "fabulous/**"
+      - "experimental_plugin/**"
+      - ".gitmodules"
       - "tests/**"
       - "pyproject.toml"
       - "uv.lock"
@@ -172,6 +174,52 @@ jobs:
           if-no-files-found: warn
           include-hidden-files: true
 
+  himbaechel_plugin:
+    name: Himbächel plugin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prepare container environment
+        uses: ./.github/actions/prepare_FABulous_container
+        with:
+          additional_system_packages: cmake ninja-build libboost-dev libboost-program-options-dev
+          install_ghdl_mcode: "false"
+          install_nvc: "false"
+
+      - name: Check out nextpnr's himbaechel_dbgen
+        run: uv run task himbaechel-dbgen
+
+      - name: Track YosysHQ nextpnr main
+        if: github.event_name == 'schedule'
+        run: git submodule update --remote --depth 1 experimental_plugin/himbaechel_db/_nextpnr
+
+      - name: Resolve bbasm revision
+        id: bba
+        run: echo "tree=$(git -C experimental_plugin/himbaechel_db/_nextpnr rev-parse HEAD:bba)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache bbasm
+        id: bbasm-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/bbasm
+          key: bbasm-${{ runner.os }}-${{ steps.bba.outputs.tree }}
+
+      - name: Build bbasm
+        if: steps.bbasm-cache.outputs.cache-hit != 'true'
+        run: |
+          cmake -S experimental_plugin/himbaechel_db/_nextpnr/bba -B "$RUNNER_TEMP/bba-build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release
+          ninja -C "$RUNNER_TEMP/bba-build" bbasm
+          mkdir -p "$RUNNER_TEMP/bbasm"
+          cp "$RUNNER_TEMP/bba-build/bbasm" "$RUNNER_TEMP/bbasm/"
+
+      - name: Run Himbächel exporter test
+        run: |
+          export PATH="$RUNNER_TEMP/bbasm:$PATH"
+          uv run pytest -v tests/plugins/test_himbaechel.py
+
   cache_test_durations:
     name: Cache test durations
     needs: pytest_testing
@@ -298,7 +346,7 @@ jobs:
 
   notify_nightly_failure:
     name: Report nightly failure
-    needs: pytest_testing
+    needs: [pytest_testing, himbaechel_plugin]
     # Only the nightly schedule needs an out-of-band report; push/PR failures
     # are already visible as checks on the triggering commit.
     if: failure() && github.event_name == 'schedule'
@@ -329,6 +377,7 @@ jobs:
           ### Action Items
           - [ ] Check which matrix leg failed (\`container\` vs \`nix\`) in the run above
           - [ ] If only \`nix\` failed, look for devshell / flake drift against the container env
+          - [ ] If only \`Himbächel plugin\` failed, YosysHQ nextpnr \`main\` changed \`himbaechel_dbgen\`
 
           ---
           *Automatically created by the nightly pytest workflow*

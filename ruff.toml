@@ -27,6 +27,7 @@ exclude = [
   "site-packages",
   "venv",
   "docs",
+  "experimental_plugin/himbaechel_db/_nextpnr",
 ]
 
 # Same as Black.

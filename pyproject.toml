@@ -116,6 +116,7 @@ exclude = [
   "librelane_plugin_fabulous",
   ".codex",
   "ttsim*",
+  "experimental_plugin/himbaechel_db/_nextpnr",
 ]
 
 [dependency-groups]
@@ -168,6 +169,7 @@ addopts = "-m 'not slow and not gl'"
 
 [tool.deptry]
 extend_exclude = [
+  "experimental_plugin/himbaechel_db/_nextpnr",
   "fabulous/fabric_generator/gds_generator/script",
   "docs",
   "build_hooks.py",
@@ -191,6 +193,7 @@ exclude = [
   "docs",
   "build_hooks.py",
   "scripts/render_wavedrom.py",
+  "experimental_plugin/himbaechel_db/_nextpnr",
 ]
 
 [tool.ty.rules]

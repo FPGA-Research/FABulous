@@ -80,6 +80,18 @@ tasks:
     cmds:
       - uv run ty check {{.CLI_ARGS}}
 
+  himbaechel-dbgen:
+    desc: Check out only nextpnr's himbaechel_dbgen and bba sources for the Himbächel exporter
+    vars:
+      SUBMODULE: experimental_plugin/himbaechel_db/_nextpnr
+    status:
+      - test -f {{.SUBMODULE}}/himbaechel/himbaechel_dbgen/chip.py
+    cmds:
+      - git submodule init {{.SUBMODULE}}
+      - git clone --depth 1 --filter=blob:none --no-checkout "$(git config submodule.{{.SUBMODULE}}.url)" {{.SUBMODULE}}
+      - git -C {{.SUBMODULE}} sparse-checkout set --no-cone /himbaechel/himbaechel_dbgen/ /bba/
+      - git submodule update --depth 1 {{.SUBMODULE}}
+
   upgrade:
     desc: Refresh lockfiles, update the Nix flake, and run tests
     cmds:
