@@ -85,6 +85,9 @@ let
     dbus
   ];
 
+  # Maven's default JDK would otherwise ship next to jdk17.
+  mavenJdk17 = maven.override { jdk_headless = jdk17; };
+
 in
 stdenvNoCC.mkDerivation {
   pname = "fabulator";
@@ -103,7 +106,7 @@ stdenvNoCC.mkDerivation {
 
     # Create wrapper script with display libraries
     mkdir -p $out/bin
-    makeWrapper ${maven}/bin/mvn $out/bin/FABulator \
+    makeWrapper ${mavenJdk17}/bin/mvn $out/bin/FABulator \
       --set JAVA_HOME "${jdk17}" \
       --set LD_LIBRARY_PATH "${lib.makeLibraryPath displayLibs}:\$LD_LIBRARY_PATH" \
       --run "FABULATOR_SRC='$out/share/fabulator'" \

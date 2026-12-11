@@ -1046,7 +1046,10 @@ def install_fabulator(install_dir: Path, verbose: bool = False) -> Path:
 
 
 def start_fabulator(settings: "GlobalSettings") -> None:
-    """Start FABulator through Maven, detached, with its output in a log file.
+    """Start FABulator detached, with its output in a log file.
+
+    Runs the checkout in `fabulator_root` through Maven or, when that is not set,
+    the `FABulator` command that the Nix package provides.
 
     FABulator runs until its window closes, so FABulous does not wait for it;
     a failure after the start only shows up in the log.
@@ -1059,32 +1062,36 @@ def start_fabulator(settings: "GlobalSettings") -> None:
     Raises
     ------
     EnvironmentNotSet
-        If Maven or the FABulator installation is not found.
+        If no FABulator installation is found, or Maven is missing to run it.
     CommandError
         If the process cannot be started.
     """
     fabulator_root = settings.fabulator_root
-    if shutil.which("mvn") is None:
+    bundled = shutil.which("FABulator") if fabulator_root is None else None
+    if bundled is None and shutil.which("mvn") is None:
         raise EnvironmentNotSet(
             "Application mvn (Java Maven) not found in PATH, "
             "please install it to use FABulator."
         )
-    if fabulator_root is None:
+    if bundled is not None:
+        startup_cmd = [bundled]
+    elif fabulator_root is None:
         raise EnvironmentNotSet(
             "FABulator installation not found (FAB_FABULATOR_ROOT not set). "
             "Run `install_fabulator` (or `FABulous install fabulator`)."
         )
-    if not (fabulator_root / "pom.xml").is_file():
+    elif not (fabulator_root / "pom.xml").is_file():
         raise EnvironmentNotSet(
             f"FAB_FABULATOR_ROOT is set to {fabulator_root} but it contains no "
             "FABulator pom.xml. Run `install_fabulator` (or "
             "`FABulous install fabulator`)."
         )
+    else:
+        startup_cmd = ["mvn", "-f", str(fabulator_root / "pom.xml"), "javafx:run"]
 
-    logger.info(f"Found FABulator installation at {fabulator_root}")
+    logger.info(f"Found FABulator installation at {bundled or fabulator_root}")
     settings.user_config_dir.mkdir(parents=True, exist_ok=True)
     log_file = settings.user_config_dir / "fabulator.log"
-    startup_cmd = ["mvn", "-f", str(fabulator_root / "pom.xml"), "javafx:run"]
     try:
         # The child keeps its own handle, so closing ours here is fine. A new
         # session keeps Ctrl-C and a closing terminal from killing the GUI.
@@ -1095,11 +1102,14 @@ def start_fabulator(settings: "GlobalSettings") -> None:
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL,
                 start_new_session=True,
+                # An AppImage unmounts itself once no process holds the file
+                # descriptors it handed us, so the GUI must inherit them.
+                close_fds=False,
             )
     except (OSError, subprocess.SubprocessError) as e:
         raise CommandError(
-            "Failed to start FABulator. Please ensure that FAB_FABULATOR_ROOT "
-            "is set correctly and that FABulator is installed."
+            "Failed to start FABulator. Please ensure that FABulator is "
+            "installed and that FAB_FABULATOR_ROOT, if set, is correct."
         ) from e
     logger.info(
         "Starting FABulator in the background. If it does not open, "

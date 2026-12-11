@@ -701,30 +701,40 @@ def test_exit_code_reset_after_error(cli: FABulousREPL) -> None:
 
 
 @pytest.mark.parametrize("command", ["start_fabulator", "fabulator"])
-@pytest.mark.parametrize("installed", [True, False])
+@pytest.mark.parametrize("installed", ["checkout", "bundled", None])
 def test_start_fabulator_without_load_fabric(
     fabulous_project: Path,
     monkeypatch: pytest.MonkeyPatch,
     mocker: MockerFixture,
     caplog: pytest.LogCaptureFixture,
-    installed: bool,
+    installed: str | None,
     command: str,
 ) -> None:
     """start_fabulator works before any other command and fails with a hint."""
     init_context(fabulous_project)
     use_core_only_plugins(monkeypatch)
     cli = FABulousREPL("verilog", interactive=False)
-    if installed:
-        (fabulous_project / "pom.xml").touch()
-    get_context().fabulator_root = fabulous_project if installed else None
-    mocker.patch("fabulous.fabulous_repl.helper.shutil.which", return_value="mvn")
+    (fabulous_project / "pom.xml").touch()
+    get_context().fabulator_root = fabulous_project if installed == "checkout" else None
+    # With a checkout, the bundled command is there too but must not be used.
+    on_path = {"mvn"} if installed is None else {"mvn", "FABulator"}
+    if installed == "bundled":
+        on_path.remove("mvn")
+    mocker.patch(
+        "fabulous.fabulous_repl.helper.shutil.which",
+        side_effect=lambda name: name if name in on_path else None,
+    )
     popen = mocker.patch("fabulous.fabulous_repl.helper.subprocess.Popen")
 
     run_cmd(cli, command)
 
-    assert popen.called == installed
-    assert (cli.exit_code == 0) == installed
-    assert ("install_fabulator" in caplog.text) != installed
+    assert (cli.exit_code == 0) == (installed is not None)
+    assert ("install_fabulator" in caplog.text) == (installed is None)
+    if installed is None:
+        popen.assert_not_called()
+    else:
+        program = popen.call_args.args[0][0]
+        assert program == {"checkout": "mvn", "bundled": "FABulator"}[installed]
 
 
 @pytest.mark.parametrize(

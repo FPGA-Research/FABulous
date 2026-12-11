@@ -113,4 +113,5 @@ def test_start_fabulator_from_the_cli(
     assert result.exit_code == 0
     assert popen.call_args.args[0][2] == str(tmp_path / "pom.xml")
     assert popen.call_args.kwargs["start_new_session"]
+    assert popen.call_args.kwargs["close_fds"] is False
     assert (user_config_dir / "fabulator.log").is_file()
