@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.4.0](https://github.com/FPGA-Research/FABulous/compare/v2.3.1...v2.4.0) (2026-12-11)
+
+
+### Features
+
+* **nix-env:** support tcsh, csh, and sh login shells ([#1234](https://github.com/FPGA-Research/FABulous/issues/1234)) ([0bb2f24](https://github.com/FPGA-Research/FABulous/commit/0bb2f24a53e1d1d489f7d88029ea4b109c115740))
+* **nix:** build an AppImage on every release ([#1274](https://github.com/FPGA-Research/FABulous/issues/1274)) ([7b33e9e](https://github.com/FPGA-Research/FABulous/commit/7b33e9efd4699de549628add8ff8f2ed7f68776b))
+* start FABulator from the CLI without a project ([#1226](https://github.com/FPGA-Research/FABulous/issues/1226)) ([328f13d](https://github.com/FPGA-Research/FABulous/commit/328f13d315ef9422d95add5ca220e9448beef9c9))
+
+
+### Bug Fixes
+
+* **fabric-gen:** raise on malformed fabric definitions ([#1214](https://github.com/FPGA-Research/FABulous/issues/1214)) ([f7b8887](https://github.com/FPGA-Research/FABulous/commit/f7b888704d8772ec9f223a2f4cacc87d397c985a))
+* **fabric-model:** reject inconsistent fabric data ([#1207](https://github.com/FPGA-Research/FABulous/issues/1207)) ([7324b75](https://github.com/FPGA-Research/FABulous/commit/7324b75d8cd34547f4b9212e6e96feee640d195d))
+* **fabric:** give each CLOCKED_MUX GEN_IO pin one driver and its own config bit ([#1204](https://github.com/FPGA-Research/FABulous/issues/1204)) ([4680144](https://github.com/FPGA-Research/FABulous/commit/4680144670ef62638ca60f1cf6f49b745b60f909))
+* **install:** require a Python with tkinter and find `bit_gen` for task runs ([#1198](https://github.com/FPGA-Research/FABulous/issues/1198)) ([9da4e98](https://github.com/FPGA-Research/FABulous/commit/9da4e98210c3220f9a571c9a7587dc33f8b8e3e1))
+* **nix:** replace deprecated xorg.libX* with top-level libX* in fabulator ([#1229](https://github.com/FPGA-Research/FABulous/issues/1229)) ([596d6df](https://github.com/FPGA-Research/FABulous/commit/596d6df8c7262c556fe5c528387ea7c8e0fa238e))
+* **repl:** fail on fabric load, shell and git clone errors ([#1232](https://github.com/FPGA-Research/FABulous/issues/1232)) ([565dda3](https://github.com/FPGA-Research/FABulous/commit/565dda38f480ace96215412b785994461ce62dd8))
+* **repl:** raise instead of logging and returning success ([#1231](https://github.com/FPGA-Research/FABulous/issues/1231)) ([9f09c66](https://github.com/FPGA-Research/FABulous/commit/9f09c6625b27e587000e5ea5312b26c6d1271ff1))
+* **settings:** fail on a missing oss-cad-suite path or explicit .env file ([#1230](https://github.com/FPGA-Research/FABulous/issues/1230)) ([9967125](https://github.com/FPGA-Research/FABulous/commit/9967125bc762497c0117336b6cefdc2ae063696a))
+* **switch-matrix:** raise on muxes with unused inputs ([#1208](https://github.com/FPGA-Research/FABulous/issues/1208)) ([f3f90d7](https://github.com/FPGA-Research/FABulous/commit/f3f90d7ae38910796cca2529fed3b8c10e64677e))
+
 ## [2.3.1](https://github.com/FPGA-Research/FABulous/compare/v2.3.0...v2.3.1) (2026-11-30)
 
 
