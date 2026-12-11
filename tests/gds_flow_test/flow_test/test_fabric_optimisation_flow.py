@@ -28,7 +28,7 @@ from fabulous.fabric_generator.gds_generator.flows.fabric_optimisation_flow impo
     _run_tile_flow_worker,
 )
 from fabulous.fabric_generator.gds_generator.steps.tile_area_opt import OptMode
-from fabulous.fabulous_api import FABulous_API
+from fabulous.fabulous_api import FABulousAPI
 from tests.conftest import make_empty_tile, make_fabric_from_grid
 
 
@@ -585,7 +585,7 @@ class TestFullFabricAutomationConfig:
         self, mocker: MockerFixture, mock_pdk_root: dict[str, Any], tmp_path: Path
     ) -> None:
         """The config the API hands the flow serialises when `start` dumps it."""
-        api: FABulous_API = FABulous_API(
+        api: FABulousAPI = FABulousAPI(
             mocker.MagicMock(), plugin_manager=mocker.MagicMock()
         )
         api.fabric = _fabric_with_real_ports()

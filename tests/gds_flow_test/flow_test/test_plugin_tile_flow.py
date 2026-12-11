@@ -521,7 +521,7 @@ class TestFABulousTileEndToEnd:
 
         Only PDK-touching helpers are stubbed; the generators, parser, and
         pin-YAML producer all execute. This is the test that would have
-        caught the `FABulous_API.fabric` AttributeError surfaced by the
+        caught the `FABulousAPI.fabric` AttributeError surfaced by the
         librelane CLI smoke run.
         """
         # Stub PDK readers; plugin computes a fake DIE_AREA from these.

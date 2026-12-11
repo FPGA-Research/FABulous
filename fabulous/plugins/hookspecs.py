@@ -9,7 +9,7 @@ otherwise import the whole generator stack to get the marker.
 import pluggy
 from cmd2 import CommandSet
 
-from fabulous.fabulous_api import FABulous_API
+from fabulous.fabulous_api import FABulousAPI
 from fabulous.fabulous_settings import PluginSettings
 from fabulous.plugins.types import (
     CodeGeneratorProvider,
@@ -84,12 +84,12 @@ def fabulous_register_pnr_models() -> "list[PnRModelProvider]":
 
 
 @hookspec
-def fabulous_after_fabric_loaded(api: "FABulous_API") -> None:
+def fabulous_after_fabric_loaded(api: "FABulousAPI") -> None:
     """Run after every fabric load, once `api.fabric` is populated.
 
     Parameters
     ----------
-    api : FABulous_API
+    api : FABulousAPI
         The API whose fabric was just loaded.
     """
 
