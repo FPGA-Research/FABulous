@@ -48,7 +48,7 @@ def iter_super_tile_anchors(
     """Yield `(anchor_x, anchor_y, super_tile)` for every supertile placement.
 
     The anchor is `SuperTile.get_anchor_tile_coords` offset by the placement
-    base, the same position at which `generateFabric` instantiates the
+    base, the same position at which `generate_fabric` instantiates the
     supertile wrapper.
 
     Parameters
@@ -66,7 +66,7 @@ def iter_super_tile_anchors(
         yield base_fx + lx, base_fy + ly, super_tile
 
 
-def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
+def generate_fabric(writer: CodeGenerator, fabric: Fabric) -> None:
     """Generate the fabric.
 
     This function creates a flat description of the FPGA fabric by instantiating all
@@ -81,10 +81,10 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_header(fabric_name)
     writer.add_parameter_start(indent_level=1)
     writer.add_parameter(
-        "MaxFramesPerCol", "integer", fabric.maxFramesPerCol, indent_level=2
+        "MaxFramesPerCol", "integer", fabric.max_frames_per_col, indent_level=2
     )
     writer.add_parameter(
-        "FrameBitsPerRow", "integer", fabric.frameBitsPerRow, indent_level=2
+        "FrameBitsPerRow", "integer", fabric.frame_bits_per_row, indent_level=2
     )
     writer.add_parameter_end(indent_level=1)
     writer.add_port_start(indent_level=1)
@@ -157,7 +157,7 @@ def generateFabric(writer: CodeGenerator, fabric: Fabric) -> None:
         # Every tile HDL lives at Tile/<name>/<name>.vhdl under the project root
         # (fabric_dir is the fabric.csv, so its parent is that root). This is
         # correct for both per-tile CSVs and the legacy inline fabric.csv, where
-        # every tileDir is the fabric.csv itself rather than a per-tile directory.
+        # every tile_dir is the fabric.csv itself rather than a per-tile directory.
         tile_root = fabric.fabric_dir.parent / "Tile"
         for tile in fabric.tile_dic.values():
             if tile.part_of_super_tile:

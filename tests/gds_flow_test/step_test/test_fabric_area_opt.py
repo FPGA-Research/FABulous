@@ -358,11 +358,11 @@ def _make_tile(name: str) -> Tile:
         name=name,
         ports=[],
         bels=[],
-        tileDir=Path(),
+        tile_dir=Path(),
         switch_matrix=SwitchMatrix(matrix_file=Path(), connections={}),
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
         gen_ios=[],
-        userCLK=False,
+        user_clk=False,
     )
 
 

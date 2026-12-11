@@ -61,7 +61,7 @@ def generate_config_mem(
         f"{name} maps {memory.config_bits} configuration bits over "
         f"{len(memory.used_frames)} frames"
     )
-    logger.info(f"Generating {writer.outFileName} for {name}")
+    logger.info(f"Generating {writer.out_file_name} for {name}")
     writer.add_header(f"{name}_ConfigMem")
     writer.add_parameter_start(indent_level=1)
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
@@ -191,7 +191,7 @@ def generate_tile_config_mem(
         If the tile's mapping, or an existing empty file, holds a different
         number of bits than the tile.
     """
-    if tile.globalConfigBits == 0:
+    if tile.global_config_bits == 0:
         logger.info(f"{tile.name} has no configuration bits to map")
         return
     memory = tile.config_mem
@@ -200,10 +200,10 @@ def generate_tile_config_mem(
         if memory.source.is_file():
             raise ValueError(
                 f"{memory.source} maps no configuration bits but {tile.name} "
-                f"has {tile.globalConfigBits}. Delete the file to regenerate it."
+                f"has {tile.global_config_bits}. Delete the file to regenerate it."
             )
         tile.config_mem = ConfigMem.default(
-            tile.globalConfigBits,
+            tile.global_config_bits,
             frame_bits_per_row=memory.frame_bits_per_row,
             max_frames_per_col=memory.max_frames_per_col,
             source=memory.source,
@@ -211,12 +211,12 @@ def generate_tile_config_mem(
         memory = tile.config_mem
         memory.to_csv()
         logger.info(f"Wrote the default mapping to {memory.source}")
-    elif memory.config_bits != tile.globalConfigBits:
+    elif memory.config_bits != tile.global_config_bits:
         raise ValueError(
             f"{memory} maps {memory.config_bits} bits but {tile.name} has "
-            f"{tile.globalConfigBits}. Delete the file to regenerate it."
+            f"{tile.global_config_bits}. Delete the file to regenerate it."
         )
-    writer.outFileName = _module_path(writer, tile.name, tile.directory)
+    writer.out_file_name = _module_path(writer, tile.name, tile.directory)
     generate_config_mem(writer, tile.name, memory, config_bit_mode=config_bit_mode)
 
 
@@ -356,7 +356,7 @@ def generate_super_tile_config_mem(
         config_mem.to_csv()
         super_tile.config_mem = config_mem
 
-    writer.outFileName = _module_path(writer, super_tile.name, super_tile.directory)
+    writer.out_file_name = _module_path(writer, super_tile.name, super_tile.directory)
     generate_config_mem(
         writer,
         super_tile.name,

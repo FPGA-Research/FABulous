@@ -47,8 +47,8 @@ from fabulous.fabric_generator.gen_fabric.gen_configmem import (
 )
 from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import genTileSwitchMatrix
 from fabulous.fabric_generator.gen_fabric.gen_tile import (
+    generate_super_tile,
     generate_tile,
-    generateSuperTile,
 )
 from fabulous.fabric_generator.parser.parse_csv import parse_tile_from_dir
 from fabulous.fabulous_settings import get_context, init_context
@@ -202,7 +202,7 @@ class FABulousTile(SequentialFlow):
             generated_files = []
 
         for concrete_tile in concrete_tiles:
-            concrete_tile_dir = concrete_tile.tileDir.parent
+            concrete_tile_dir = concrete_tile.tile_dir.parent
             generated_files.extend(
                 [
                     concrete_tile_dir / f"{concrete_tile.name}.v",
@@ -267,7 +267,7 @@ def _emit_tile_verilog(
     """Generate switch-matrix, config-mem, and tile Verilog into `tile_dir`."""
     if isinstance(tile, SuperTile):
         for sub_tile in tile.tiles:
-            sub_dir = sub_tile.tileDir.parent
+            sub_dir = sub_tile.tile_dir.parent
             _emit_regular_tile_verilog(
                 writer,
                 sub_tile,
@@ -275,8 +275,8 @@ def _emit_tile_verilog(
                 config_bit_mode,
                 multiplexer_style,
             )
-        writer.outFileName = tile_dir / f"{tile.name}.v"
-        generateSuperTile(
+        writer.out_file_name = tile_dir / f"{tile.name}.v"
+        generate_super_tile(
             writer,
             tile,
             disable_user_clk=True,
@@ -303,7 +303,7 @@ def _emit_regular_tile_verilog(
     """Generate Verilog artefacts for one concrete tile."""
     switch_matrix_debug_signal = get_context().switch_matrix_debug_signal
 
-    writer.outFileName = tile_dir / f"{tile.name}_switch_matrix.v"
+    writer.out_file_name = tile_dir / f"{tile.name}_switch_matrix.v"
     genTileSwitchMatrix(
         writer,
         tile,
@@ -312,7 +312,7 @@ def _emit_regular_tile_verilog(
         default_pip_delay=_SWITCH_MATRIX_PIP_DELAY,
     )
     generate_tile_config_mem(writer, tile, config_bit_mode=config_bit_mode)
-    writer.outFileName = tile_dir / f"{tile.name}.v"
+    writer.out_file_name = tile_dir / f"{tile.name}.v"
     generate_tile(
         writer,
         tile,

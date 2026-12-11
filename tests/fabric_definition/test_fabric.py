@@ -64,18 +64,18 @@ class TestFabricValidation:
                 id="columns_far_exceed_32",
             ),
             pytest.param(
-                {"frameBitsPerRow": 16},
-                "frameBitsPerRow must be 32",
+                {"frame_bits_per_row": 16},
+                "frame_bits_per_row must be 32",
                 id="frame_bits_per_row_wrong",
             ),
             pytest.param(
-                {"maxFramesPerCol": 19},
-                "maxFramesPerCol must be 20",
+                {"max_frames_per_col": 19},
+                "max_frames_per_col must be 20",
                 id="max_frames_below_20",
             ),
             pytest.param(
-                {"maxFramesPerCol": 21},
-                "maxFramesPerCol must be 20",
+                {"max_frames_per_col": 21},
+                "max_frames_per_col must be 20",
                 id="max_frames_above_20",
             ),
             pytest.param(
@@ -139,7 +139,7 @@ class TestGetSuperTileContaining:
         tile_map: list[list[Tile | None]] = [list(tiles)]
         return SuperTile(
             name=name,
-            tileDir=Path(),
+            tile_dir=Path(),
             tiles=tiles,
             tileMap=tile_map,
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
@@ -233,7 +233,7 @@ class TestTileLookup:
         tile_map: list[list[Tile | None]] = [list(tiles)]
         return SuperTile(
             name=name,
-            tileDir=Path(),
+            tile_dir=Path(),
             tiles=tiles,
             tileMap=tile_map,
             config_mem=empty_config_mem(Path("ConfigMem.csv")),
@@ -300,7 +300,7 @@ def test_supertile_cells_need_exactly_one_complete_placement(
         tiles[name].part_of_super_tile = True
     super_tile = SuperTile(
         name="ST",
-        tileDir=Path(),
+        tile_dir=Path(),
         tiles=[tiles[name] for name in sorted(sub_names)],
         tileMap=[[tiles[name] for name in row] for row in tile_map],
         config_mem=empty_config_mem(Path("ConfigMem.csv")),

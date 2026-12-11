@@ -316,7 +316,7 @@ def test_a_tile_generates_into_its_own_directory(cli: FABulousREPL) -> None:
     tile = cli.fabulous_api.fabric.tile_dic[TILE]
     elsewhere = cli.projectDir / "elsewhere"
     elsewhere.mkdir()
-    tile.tileDir = elsewhere / f"{TILE}.csv"
+    tile.tile_dir = elsewhere / f"{TILE}.csv"
 
     run_cmd(cli, f"gen_tile {TILE}")
 
@@ -446,7 +446,7 @@ def test_gen_all_io_pin_config(
 ) -> None:
     """Test generating the IO pin configuration YAML for every tile."""
     tiles = cli.fabulous_api.fabric.get_all_unique_tiles()
-    output_files = [tile.tileDir.parent / "io_pin_order.yaml" for tile in tiles]
+    output_files = [tile.tile_dir.parent / "io_pin_order.yaml" for tile in tiles]
     assert not any(f.exists() for f in output_files)
 
     run_cmd(cli, "gen_all_io_pin_config")

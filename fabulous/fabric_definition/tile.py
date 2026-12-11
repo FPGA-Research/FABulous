@@ -32,7 +32,7 @@ def tile_directory(name: str, tile_dir: Path, matrix_file: Path) -> Path:
     name : str
         The tile's name.
     tile_dir : Path
-        The CSV the tile is defined in, which `Tile.tileDir` holds.
+        The CSV the tile is defined in, which `Tile.tile_dir` holds.
     matrix_file : Path
         The tile's switch matrix file.
 
@@ -59,7 +59,7 @@ class Tile:
         List of ports for the tile
     bels : list[Bel]
         List of Basic Elements of Logic (BELs) in the tile
-    tileDir : Path
+    tile_dir : Path
         Directory path for the tile
     switch_matrix : SwitchMatrix
         Switch matrix of the tile, holding its source file, connectivity, and
@@ -69,7 +69,7 @@ class Tile:
         read or generated, and never does on a FLIPFLOP_CHAIN fabric.
     gen_ios : list[Gen_IO]
         List of general I/O components
-    userCLK : bool
+    user_clk : bool
         True if the tile uses a clk signal
     pin_order_config : dict[Side, PinOrderConfig] | None
         Configuration for pin ordering on each side of the tile. If None, defaults to
@@ -90,10 +90,10 @@ class Tile:
     gen_ios : list[Gen_IO]
         The list of GEN_IOs of the tile
     with_user_clk : bool
-        Whether the tile has a userCLK port. Default is False.
+        Whether the tile has a user_clk port. Default is False.
     wire_list : list[Wire]
         The list of wires of the tile
-    tileDir : Path
+    tile_dir : Path
         The path to the tile folder
     part_of_super_tile : bool
         Whether the tile is part of a super tile. Default is False.
@@ -109,7 +109,7 @@ class Tile:
     gen_ios: list[Gen_IO]
     with_user_clk: bool = False
     wire_list: list[Wire] = field(default_factory=list)
-    tileDir: Path = Path()
+    tile_dir: Path = Path()
     part_of_super_tile: bool = False
     pin_order_config: dict = field(default_factory=dict)
 
@@ -118,11 +118,11 @@ class Tile:
         name: str,
         ports: list[TilePort],
         bels: list[Bel],
-        tileDir: Path,
+        tile_dir: Path,
         switch_matrix: SwitchMatrix,
         config_mem: ConfigMem,
         gen_ios: list[Gen_IO],
-        userCLK: bool,
+        user_clk: bool,
         pin_order_config: dict[Side, PinOrderConfig] | None = None,
     ) -> None:
         self.name = name
@@ -130,9 +130,9 @@ class Tile:
         self.bels = bels
         self.gen_ios = gen_ios
         self.switch_matrix = switch_matrix
-        self.with_user_clk = userCLK
+        self.with_user_clk = user_clk
         self.wire_list = []
-        self.tileDir = tileDir
+        self.tile_dir = tile_dir
         self.config_mem = config_mem
 
         if pin_order_config is None:
@@ -364,10 +364,10 @@ class Tile:
         Path
             What `tile_directory` returns for this tile.
         """
-        return tile_directory(self.name, self.tileDir, self.switch_matrix.matrix_file)
+        return tile_directory(self.name, self.tile_dir, self.switch_matrix.matrix_file)
 
     @property
-    def globalConfigBits(self) -> int:
+    def global_config_bits(self) -> int:
         """Get the total number of global configuration bits.
 
         Calculates the sum of switch matrix configuration bits

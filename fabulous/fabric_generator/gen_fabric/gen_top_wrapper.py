@@ -138,10 +138,10 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         "NumberOfCols", "integer", fabric.number_of_columns, indent_level=2
     )
     writer.add_parameter(
-        "FrameBitsPerRow", "integer", fabric.frameBitsPerRow, indent_level=2
+        "FrameBitsPerRow", "integer", fabric.frame_bits_per_row, indent_level=2
     )
     writer.add_parameter(
-        "MaxFramesPerCol", "integer", fabric.maxFramesPerCol, indent_level=2
+        "MaxFramesPerCol", "integer", fabric.max_frames_per_col, indent_level=2
     )
     writer.add_parameter("desync_flag", "integer", fabric.desync_flag, indent_level=2)
     writer.add_parameter(
@@ -163,7 +163,7 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_port_scalar("resetn", IO.INPUT, indent_level=2)
     writer.add_port_scalar("SelfWriteStrobe", IO.INPUT, indent_level=2)
     writer.add_port_vector(
-        "SelfWriteData", IO.INPUT, fabric.frameBitsPerRow - 1, indent_level=2
+        "SelfWriteData", IO.INPUT, fabric.frame_bits_per_row - 1, indent_level=2
     )
     writer.add_port_scalar("Rx", IO.INPUT, indent_level=2)
     writer.add_port_scalar("ComActive", IO.OUTPUT, indent_level=2)
@@ -195,7 +195,7 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_connection_vector("RowSelect", "RowSelectWidth-1")
 
     if isinstance(writer, VHDLCodeGenerator):
-        base_path = Path(writer.outFileName).parent
+        base_path = Path(writer.out_file_name).parent
         if not (base_path / "Frame_Data_Reg.vhdl").exists():
             raise FileExistsError(
                 "Frame_Data_Reg.vhdl not found in the 'Fabric' directory."

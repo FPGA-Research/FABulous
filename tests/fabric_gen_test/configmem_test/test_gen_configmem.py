@@ -32,7 +32,9 @@ def _check_fabric_capacity(
     fabric_config: Fabric, tile_config_bits: int
 ) -> tuple[bool, int]:
     """Check if fabric has sufficient capacity for config bits."""
-    max_fabric_bits = fabric_config.frameBitsPerRow * fabric_config.maxFramesPerCol
+    max_fabric_bits = (
+        fabric_config.frame_bits_per_row * fabric_config.max_frames_per_col
+    )
     return max_fabric_bits >= tile_config_bits, max_fabric_bits
 
 
@@ -48,8 +50,8 @@ def _expect_capacity_error(
     with pytest.raises((ValueError, RuntimeError, AssertionError)) as exc_info:
         ConfigMem.default(
             tile_config_bits,
-            frame_bits_per_row=fabric_config.frameBitsPerRow,
-            max_frames_per_col=fabric_config.maxFramesPerCol,
+            frame_bits_per_row=fabric_config.frame_bits_per_row,
+            max_frames_per_col=fabric_config.max_frames_per_col,
             source=output_file,
         ).to_csv()
     # Verify that the error message is meaningful
@@ -65,7 +67,7 @@ class TestDefaultConfigMemCsv:
     ) -> None:
         """Test that the default mapping writes a CSV with correct structure."""
         output_file = tmp_path / f"test_{fabric_config.name}_{tile_config.name}.csv"
-        tile_config_bits = tile_config.globalConfigBits
+        tile_config_bits = tile_config.global_config_bits
         has_capacity, max_fabric_bits = _check_fabric_capacity(
             fabric_config, tile_config_bits
         )
@@ -80,12 +82,12 @@ class TestDefaultConfigMemCsv:
 
         ConfigMem.default(
             tile_config_bits,
-            frame_bits_per_row=fabric_config.frameBitsPerRow,
-            max_frames_per_col=fabric_config.maxFramesPerCol,
+            frame_bits_per_row=fabric_config.frame_bits_per_row,
+            max_frames_per_col=fabric_config.max_frames_per_col,
             source=output_file,
         ).to_csv()
         rows = verify_csv_content(
-            output_file, expected_rows=fabric_config.maxFramesPerCol
+            output_file, expected_rows=fabric_config.max_frames_per_col
         )
 
         # Verify frame naming and indexing
@@ -101,7 +103,7 @@ class TestDefaultConfigMemCsv:
         self, tmp_path: Path, fabric_config: Fabric, tile_config: Tile
     ) -> None:
         """Test that generated bitmasks are valid."""
-        tile_config_bits = tile_config.globalConfigBits
+        tile_config_bits = tile_config.global_config_bits
         has_capacity, max_fabric_bits = _check_fabric_capacity(
             fabric_config, tile_config_bits
         )
@@ -110,8 +112,8 @@ class TestDefaultConfigMemCsv:
             with pytest.raises((ValueError, RuntimeError, AssertionError)):
                 ConfigMem.default(
                     tile_config_bits,
-                    frame_bits_per_row=fabric_config.frameBitsPerRow,
-                    max_frames_per_col=fabric_config.maxFramesPerCol,
+                    frame_bits_per_row=fabric_config.frame_bits_per_row,
+                    max_frames_per_col=fabric_config.max_frames_per_col,
                     source=tmp_path / "should_fail.csv",
                 ).to_csv()
             return
@@ -119,13 +121,13 @@ class TestDefaultConfigMemCsv:
         output_file = tmp_path / f"bitmask_{fabric_config.name}_{tile_config.name}.csv"
         ConfigMem.default(
             tile_config_bits,
-            frame_bits_per_row=fabric_config.frameBitsPerRow,
-            max_frames_per_col=fabric_config.maxFramesPerCol,
+            frame_bits_per_row=fabric_config.frame_bits_per_row,
+            max_frames_per_col=fabric_config.max_frames_per_col,
             source=output_file,
         ).to_csv()
 
         rows = verify_csv_content(
-            output_file, expected_rows=fabric_config.maxFramesPerCol
+            output_file, expected_rows=fabric_config.max_frames_per_col
         )
 
         # Validate bitmask format for each frame
@@ -135,7 +137,7 @@ class TestDefaultConfigMemCsv:
 
             # Remove underscores and validate format
             clean_mask = mask.replace("_", "")
-            assert len(clean_mask) == fabric_config.frameBitsPerRow, (
+            assert len(clean_mask) == fabric_config.frame_bits_per_row, (
                 f"Frame {i} mask length mismatch"
             )
             assert clean_mask.count("1") == bits_used, f"Frame {i} bit count mismatch"
@@ -147,7 +149,7 @@ class TestDefaultConfigMemCsv:
         self, tmp_path: Path, fabric_config: Fabric, tile_config: Tile
     ) -> None:
         """Test that bits are allocated across frames following priority order."""
-        tile_config_bits = tile_config.globalConfigBits
+        tile_config_bits = tile_config.global_config_bits
         has_capacity, max_fabric_bits = _check_fabric_capacity(
             fabric_config, tile_config_bits
         )
@@ -160,8 +162,8 @@ class TestDefaultConfigMemCsv:
             with pytest.raises((ValueError, RuntimeError, AssertionError)):
                 ConfigMem.default(
                     tile_config_bits,
-                    frame_bits_per_row=fabric_config.frameBitsPerRow,
-                    max_frames_per_col=fabric_config.maxFramesPerCol,
+                    frame_bits_per_row=fabric_config.frame_bits_per_row,
+                    max_frames_per_col=fabric_config.max_frames_per_col,
                     source=tmp_path / "should_fail.csv",
                 ).to_csv()
             return
@@ -171,13 +173,13 @@ class TestDefaultConfigMemCsv:
         )
         ConfigMem.default(
             tile_config_bits,
-            frame_bits_per_row=fabric_config.frameBitsPerRow,
-            max_frames_per_col=fabric_config.maxFramesPerCol,
+            frame_bits_per_row=fabric_config.frame_bits_per_row,
+            max_frames_per_col=fabric_config.max_frames_per_col,
             source=output_file,
         ).to_csv()
 
         rows = verify_csv_content(
-            output_file, expected_rows=fabric_config.maxFramesPerCol
+            output_file, expected_rows=fabric_config.max_frames_per_col
         )
 
         # Verify total bit allocation matches requested
@@ -198,7 +200,7 @@ class TestDefaultConfigMemCsv:
         self, tmp_path: Path, default_fabric: Fabric, default_tile: Tile
     ) -> None:
         """Test that ConfigBits_ranges are formatted correctly."""
-        tile_config_bits = default_tile.globalConfigBits
+        tile_config_bits = default_tile.global_config_bits
         has_capacity, max_fabric_bits = _check_fabric_capacity(
             default_fabric, tile_config_bits
         )
@@ -216,16 +218,16 @@ class TestDefaultConfigMemCsv:
             with pytest.raises((ValueError, RuntimeError, AssertionError)):
                 ConfigMem.default(
                     tile_config_bits,
-                    frame_bits_per_row=default_fabric.frameBitsPerRow,
-                    max_frames_per_col=default_fabric.maxFramesPerCol,
+                    frame_bits_per_row=default_fabric.frame_bits_per_row,
+                    max_frames_per_col=default_fabric.max_frames_per_col,
                     source=output_file,
                 ).to_csv()
             return
 
         ConfigMem.default(
             tile_config_bits,
-            frame_bits_per_row=default_fabric.frameBitsPerRow,
-            max_frames_per_col=default_fabric.maxFramesPerCol,
+            frame_bits_per_row=default_fabric.frame_bits_per_row,
+            max_frames_per_col=default_fabric.max_frames_per_col,
             source=output_file,
         ).to_csv()
 
@@ -258,25 +260,25 @@ class TestGeneratedConfigMemRTL:
 
         # Call generate_config_mem
         has_capacity, _ = _check_fabric_capacity(
-            fabric_config, tile_config.globalConfigBits
+            fabric_config, tile_config.global_config_bits
         )
-        if not has_capacity and tile_config.globalConfigBits > 0:
+        if not has_capacity and tile_config.global_config_bits > 0:
             with pytest.raises(ValueError, match="exceed fabric capacity"):
                 ConfigMem.default(
-                    tile_config.globalConfigBits,
-                    frame_bits_per_row=fabric_config.frameBitsPerRow,
-                    max_frames_per_col=fabric_config.maxFramesPerCol,
+                    tile_config.global_config_bits,
+                    frame_bits_per_row=fabric_config.frame_bits_per_row,
+                    max_frames_per_col=fabric_config.max_frames_per_col,
                     source=Path("ConfigMem.csv"),
                 )
             return
 
         memory = ConfigMem.default(
-            tile_config.globalConfigBits,
-            frame_bits_per_row=fabric_config.frameBitsPerRow,
-            max_frames_per_col=fabric_config.maxFramesPerCol,
+            tile_config.global_config_bits,
+            frame_bits_per_row=fabric_config.frame_bits_per_row,
+            max_frames_per_col=fabric_config.max_frames_per_col,
             source=Path("ConfigMem.csv"),
         )
-        if tile_config.globalConfigBits == 0:
+        if tile_config.global_config_bits == 0:
             with pytest.raises(ValueError, match="maps no configuration bits"):
                 generate_config_mem(
                     writer,
@@ -293,7 +295,7 @@ class TestGeneratedConfigMemRTL:
             config_bit_mode=fabric_config.config_bit_mode,
         )
 
-        output_file = writer.outFileName
+        output_file = writer.out_file_name
         assert output_file.exists(), "Output file should be created"
 
         # Read and verify the generated content
@@ -305,8 +307,8 @@ class TestGeneratedConfigMemRTL:
             case ConfigBitMode.FLIPFLOP_CHAIN:
                 expected_prim, unwanted_prim = "config_dff", "config_latch"
         actual_instantiations = content.count(expected_prim)
-        assert actual_instantiations == tile_config.globalConfigBits, (
-            f"Expected {tile_config.globalConfigBits} {expected_prim} "
+        assert actual_instantiations == tile_config.global_config_bits, (
+            f"Expected {tile_config.global_config_bits} {expected_prim} "
             f"instantiations, found {actual_instantiations}"
         )
         assert content.count(unwanted_prim) == 0, (
@@ -337,13 +339,13 @@ class TestGeneratedConfigMemRTL:
         """
         # Create code generator
         writer = code_generator_factory(".v", f"{default_tile.name}_ConfigMem")
-        writer.outFileName = tmp_path / f"{default_tile.name}_ConfigMem.v"
+        writer.out_file_name = tmp_path / f"{default_tile.name}_ConfigMem.v"
 
         config_memlist_data = configmem_list(default_fabric, default_tile)
         csv_path = tmp_path / f"{default_tile.name}_configMem.csv"
         memory = ConfigMem(
             tuple(config_memlist_data),
-            default_fabric.frameBitsPerRow,
+            default_fabric.frame_bits_per_row,
             len(config_memlist_data),
             source=csv_path,
         )
@@ -355,7 +357,7 @@ class TestGeneratedConfigMemRTL:
         )
 
         # Read the generated RTL
-        rtl_content = writer.outFileName.read_text()
+        rtl_content = writer.out_file_name.read_text()
 
         match config_bit_mode:
             case ConfigBitMode.FRAME_BASED:
@@ -374,7 +376,7 @@ class TestGeneratedConfigMemRTL:
                         if bit_mask[bit_pos] == "1":
                             # This bit should be connected
                             frame_data_bit = (
-                                default_fabric.frameBitsPerRow - 1 - bit_pos
+                                default_fabric.frame_bits_per_row - 1 - bit_pos
                             )
                             frame_strobe_bit = frame_idx
                             expected_config_bit = expected_config_bits[
@@ -653,7 +655,7 @@ class TestGenerateSuperTileConfigMem:
         child = make_empty_tile("C")
         super_tile = SuperTile(
             name="ST",
-            tileDir=tmp_path / "ST.csv",
+            tile_dir=tmp_path / "ST.csv",
             tiles=[child],
             tileMap=[[child]],
             switch_matrix=SwitchMatrix(
@@ -679,15 +681,15 @@ class TestGenerateSuperTileConfigMem:
         st_dir = tmp_path / "Tile" / "ST"
         child = make_empty_tile(
             "C",
-            tileDir=tmp_path / "fabric.csv",
-            matrixDir=st_dir / "C" / "C_switch_matrix.csv",
+            tile_dir=tmp_path / "fabric.csv",
+            matrix_dir=st_dir / "C" / "C_switch_matrix.csv",
         )
         master = ConfigMem.default(
             2, frame_bits_per_row=32, max_frames_per_col=20, source=Path("master.csv")
         )
         super_tile = SuperTile(
             name="ST",
-            tileDir=tmp_path / "fabric.csv",
+            tile_dir=tmp_path / "fabric.csv",
             tiles=[child],
             tileMap=[[child]],
             switch_matrix=SwitchMatrix(
@@ -721,8 +723,8 @@ class TestGenerateTileConfigMem:
         tile = make_empty_tile(
             "T",
             config_bits=4,
-            tileDir=tmp_path / "T.csv",
-            matrixDir=tmp_path / "T_switch_matrix.csv",
+            tile_dir=tmp_path / "T.csv",
+            matrix_dir=tmp_path / "T_switch_matrix.csv",
         )
         tile.config_mem = replace(memory, source=tmp_path / "T_ConfigMem.csv")
         return tile
@@ -734,8 +736,8 @@ class TestGenerateTileConfigMem:
         tile = make_empty_tile(
             "T",
             config_bits=0,
-            tileDir=tmp_path / "T.csv",
-            matrixDir=tmp_path / "T_switch_matrix.csv",
+            tile_dir=tmp_path / "T.csv",
+            matrix_dir=tmp_path / "T_switch_matrix.csv",
         )
         tile.config_mem = ConfigMem.default(
             0,
@@ -811,8 +813,8 @@ class TestGenerateTileConfigMem:
         tile = make_empty_tile(
             "T",
             config_bits=4,
-            tileDir=tmp_path / "fabric.csv",
-            matrixDir=tile_dir / "T_switch_matrix.csv",
+            tile_dir=tmp_path / "fabric.csv",
+            matrix_dir=tile_dir / "T_switch_matrix.csv",
         )
         tile.config_mem = replace(tile.config_mem, source=tile_dir / "T_ConfigMem.csv")
 

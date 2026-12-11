@@ -1265,7 +1265,7 @@
   "tests/fabric_gen_test/integration_test/test_designs_pattern.py::test_design_pattern[generic-vhdl-sys_reset]": 14.842334404000042,
   "tests/fabric_gen_test/integration_test/test_full_intergration.py::test_compile_and_simulate_demo[verilog]": 51.06104468600002,
   "tests/fabric_gen_test/integration_test/test_full_intergration.py::test_compile_and_simulate_demo[vhdl]": 47.91619469999998,
-  "tests/fabric_gen_test/integration_test/test_full_intergration.py::test_run_verilog_simulation_CLI": 56.50417713300001,
+  "tests/fabric_gen_test/integration_test/test_full_intergration.py::test_run_verilog_simulation_cli": 56.50417713300001,
   "tests/fabric_gen_test/integration_test/test_full_intergration.py::test_run_verilog_simulation_makefile": 49.89519656199997,
   "tests/fabric_gen_test/integration_test/test_full_intergration.py::test_run_vhdl_simulation_makefile": 51.71582275700001,
   "tests/fabric_gen_test/parser_test/test_parse_csv.py::TestConfigMemLocation::test_the_tile_names_its_mapping_file[declared]": 2.533285116000002,

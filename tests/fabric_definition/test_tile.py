@@ -16,11 +16,11 @@ def _mk_tile(ports: list[TilePort]) -> Tile:
         name="T",
         ports=ports,
         bels=[],
-        tileDir=Path(),
+        tile_dir=Path(),
         switch_matrix=SwitchMatrix(matrix_file=Path(), connections={}),
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
         gen_ios=[],
-        userCLK=False,
+        user_clk=False,
     )
 
 

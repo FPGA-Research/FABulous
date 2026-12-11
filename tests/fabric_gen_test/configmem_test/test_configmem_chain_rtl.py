@@ -193,8 +193,10 @@ def test_configmem_chain_rtl_with_generated_configmem_simulation(
         pytest.skip("FLIPFLOP_CHAIN only; frame-based covered by test_configmem_rtl.py")
 
     # Skip impossible configurations where fabric capacity < tile requirements
-    fabric_capacity = fabric_config.frameBitsPerRow * fabric_config.maxFramesPerCol
-    tile_requirements = tile_config.globalConfigBits
+    fabric_capacity = (
+        fabric_config.frame_bits_per_row * fabric_config.max_frames_per_col
+    )
+    tile_requirements = tile_config.global_config_bits
     if fabric_capacity < tile_requirements and tile_requirements > 0:
         pytest.skip(
             f"Impossible configuration: fabric capacity ({fabric_capacity}) < "
@@ -204,21 +206,21 @@ def test_configmem_chain_rtl_with_generated_configmem_simulation(
     # Create code generator using the factory fixture, but with tmp_path output
     writer = code_generator_factory(hdl_lang, f"{tile_config.name}_ConfigMem")
     # Override the output path to use tmp_path
-    writer.outFileName = tmp_path / f"{tile_config.name}_ConfigMem{hdl_lang}"
+    writer.out_file_name = tmp_path / f"{tile_config.name}_ConfigMem{hdl_lang}"
 
     # Create CSV file in tmp_path
     csv_path = tmp_path / f"{tile_config.name}_configMem.csv"
 
     # Written to disk so the chain order below reads what the RTL was generated from.
     memory = ConfigMem.default(
-        tile_config.globalConfigBits,
-        frame_bits_per_row=fabric_config.frameBitsPerRow,
-        max_frames_per_col=fabric_config.maxFramesPerCol,
+        tile_config.global_config_bits,
+        frame_bits_per_row=fabric_config.frame_bits_per_row,
+        max_frames_per_col=fabric_config.max_frames_per_col,
         source=csv_path,
     )
     memory.to_csv()
 
-    if tile_config.globalConfigBits == 0:
+    if tile_config.global_config_bits == 0:
         with pytest.raises(ValueError, match="maps no configuration bits"):
             generate_config_mem(
                 writer,
@@ -235,15 +237,15 @@ def test_configmem_chain_rtl_with_generated_configmem_simulation(
         memory,
         config_bit_mode=fabric_config.config_bit_mode,
     )
-    assert writer.outFileName.exists(), (
-        f"ConfigMem RTL file {writer.outFileName} was not generated."
+    assert writer.out_file_name.exists(), (
+        f"ConfigMem RTL file {writer.out_file_name} was not generated."
     )
 
     mapped_indices = _flatten_mapped_indices(
         ConfigMem.from_csv(
             csv_path,
-            frame_bits_per_row=fabric_config.frameBitsPerRow,
-            max_frames_per_col=fabric_config.maxFramesPerCol,
+            frame_bits_per_row=fabric_config.frame_bits_per_row,
+            max_frames_per_col=fabric_config.max_frames_per_col,
         ).used_frames
     )
 
@@ -254,7 +256,7 @@ def test_configmem_chain_rtl_with_generated_configmem_simulation(
 
     models_source = Path(__file__).parent.parent / "testdata" / f"models{hdl_lang}"
     cocotb_runner(
-        sources=[models_source, writer.outFileName],
+        sources=[models_source, writer.out_file_name],
         hdl_top_level=f"{tile_config.name}_ConfigMem",
         test_module_path=Path(__file__),
     )
@@ -276,14 +278,14 @@ def test_configmem_chain_rtl_with_custom_configmem_simulation(
         hdl_lang,
         f"{default_tile.name}_ConfigMem",
     )
-    writer.outFileName = tmp_path / f"{default_tile.name}_ConfigMem{hdl_lang}"
-    writer.outFileName.touch()
+    writer.out_file_name = tmp_path / f"{default_tile.name}_ConfigMem{hdl_lang}"
+    writer.out_file_name.touch()
 
     configmem_list_data = configmem_list(default_fabric, default_tile)
     csv_path = tmp_path / f"{default_tile.name}_configMem.csv"
     memory = ConfigMem(
         tuple(configmem_list_data),
-        default_fabric.frameBitsPerRow,
+        default_fabric.frame_bits_per_row,
         len(configmem_list_data),
         source=csv_path,
     )
@@ -307,7 +309,7 @@ def test_configmem_chain_rtl_with_custom_configmem_simulation(
     # Set up cocotb simulation and run using the factory fixture
     models_source = Path(__file__).parent.parent / "testdata" / f"models{hdl_lang}"
     cocotb_runner(
-        sources=[models_source, writer.outFileName],
+        sources=[models_source, writer.out_file_name],
         hdl_top_level=f"{default_tile.name}_ConfigMem",
         test_module_path=Path(__file__),
     )

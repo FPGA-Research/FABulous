@@ -26,8 +26,8 @@ def make_fabric() -> Callable[..., Fabric]:
     def _make(**overrides: object) -> Fabric:
         defaults: dict[str, Any] = {
             "fabric_dir": Path("/tmp"),
-            "frameBitsPerRow": 32,
-            "maxFramesPerCol": 20,
+            "frame_bits_per_row": 32,
+            "max_frames_per_col": 20,
             "frame_select_width": 5,
             "desync_flag": 20,
             "number_of_columns": 15,

@@ -229,7 +229,7 @@ class TestCollectFabricVerilog:
 class TestFABulousFabricInitAdapter:
     """Integration test for `FABulousFabric.__init__` adapter logic.
 
-    Mocks `parseFabricCSV` so we do not depend on the CSV parser schema,
+    Mocks `parse_fabric_csv` so we do not depend on the CSV parser schema,
     and verifies the wrapper builds `fabric`, `macros`, `tile_sizes`
     from config variables and populates derived keys.
     """
@@ -245,9 +245,9 @@ class TestFABulousFabricInitAdapter:
         mock_fabric = mocker.MagicMock()
         mock_fabric.name = "MyFab"
         mocker.patch.object(
-            plugin_fabric_flow, "parseFabricCSV", return_value=mock_fabric
+            plugin_fabric_flow, "parse_fabric_csv", return_value=mock_fabric
         )
-        mocker.patch.object(plugin_fabric_flow, "generateFabric")
+        mocker.patch.object(plugin_fabric_flow, "generate_fabric")
 
         flow = FABulousFabric(
             config={
@@ -280,9 +280,9 @@ class TestFABulousFabricInitAdapter:
         mock_fabric = mocker.MagicMock()
         mock_fabric.name = "MyFab"
         mocker.patch.object(
-            plugin_fabric_flow, "parseFabricCSV", return_value=mock_fabric
+            plugin_fabric_flow, "parse_fabric_csv", return_value=mock_fabric
         )
-        mocker.patch.object(plugin_fabric_flow, "generateFabric")
+        mocker.patch.object(plugin_fabric_flow, "generate_fabric")
 
         flow = FABulousFabric(
             config={
@@ -303,7 +303,7 @@ class TestFABulousFabricInitAdapter:
         self, mocker: MockerFixture, tmp_path: Path
     ) -> None:
         macro_dir: Path = _write_macro_dir(tmp_path, "LUT4AB")
-        mocker.patch.object(plugin_fabric_flow, "parseFabricCSV")
+        mocker.patch.object(plugin_fabric_flow, "parse_fabric_csv")
 
         with pytest.raises(FlowException, match="does not exist"):
             FABulousFabric(
@@ -327,9 +327,9 @@ class TestFABulousFabricInitAdapter:
         mock_fabric = mocker.MagicMock()
         mock_fabric.name = "MyFab"
         mocker.patch.object(
-            plugin_fabric_flow, "parseFabricCSV", return_value=mock_fabric
+            plugin_fabric_flow, "parse_fabric_csv", return_value=mock_fabric
         )
-        mocker.patch.object(plugin_fabric_flow, "generateFabric")
+        mocker.patch.object(plugin_fabric_flow, "generate_fabric")
 
         with pytest.raises(FlowException, match="FABULOUS_TILE_MACROS is empty"):
             FABulousFabric(
@@ -397,9 +397,9 @@ class TestAutoDiscoveryIncludesSuperTiles:
         mock_fabric.super_tile_dic = {"DSP": mocker.MagicMock()}
 
         mocker.patch.object(
-            plugin_fabric_flow, "parseFabricCSV", return_value=mock_fabric
+            plugin_fabric_flow, "parse_fabric_csv", return_value=mock_fabric
         )
-        mocker.patch.object(plugin_fabric_flow, "generateFabric")
+        mocker.patch.object(plugin_fabric_flow, "generate_fabric")
         discover = mocker.patch.object(
             plugin_fabric_flow,
             "_discover_tile_macros",

@@ -43,7 +43,7 @@ def _fabric_from_bits(grid: list[list[int | None]]) -> Fabric:
     Parameters
     ----------
     grid : list[list[int | None]]
-        Per-tile ``globalConfigBits``; ``None`` marks an empty (NULL) cell.
+        Per-tile ``global_config_bits``; ``None`` marks an empty (NULL) cell.
 
     Returns
     -------
@@ -167,8 +167,8 @@ def test_spec_is_internally_consistent(generated_fabric: Fabric) -> None:
     spec = generate_bitstream_spec(fabric)
 
     arch = spec["ArchSpecs"]
-    assert arch["FrameBitsPerRow"] == fabric.frameBitsPerRow
-    assert arch["MaxFramesPerCol"] == fabric.maxFramesPerCol
+    assert arch["FrameBitsPerRow"] == fabric.frame_bits_per_row
+    assert arch["MaxFramesPerCol"] == fabric.max_frames_per_col
     assert arch["FrameSelectWidth"] == fabric.frame_select_width
     assert arch["DesyncBit"] == fabric.desync_flag
     # the flag must mirror the detector on the actual fabric
@@ -191,7 +191,7 @@ def test_spec_is_internally_consistent(generated_fabric: Fabric) -> None:
     assert set(spec["FrameMap"]) == grid_names
 
     # every config bit resolves to a real frame position (no unassigned -1 leaks)
-    max_bit = fabric.frameBitsPerRow * fabric.maxFramesPerCol
+    max_bit = fabric.frame_bits_per_row * fabric.max_frames_per_col
     for loc, features in spec["TileSpecs"].items():
         for feature, bits in features.items():
             for bit_index in bits:
@@ -227,7 +227,7 @@ def test_config_tile_in_border_row_sets_flag(generated_fabric: Fabric) -> None:
         tile
         for row in fabric.tile
         for tile in row
-        if tile is not None and tile.globalConfigBits > 0
+        if tile is not None and tile.global_config_bits > 0
     )
     # replace a placed cell in the top border row with the config-bearing tile
     top_row = fabric.tile[0]
@@ -365,11 +365,11 @@ def _build_fabric(
         name=_TILE_NAME,
         ports=[],
         bels=[bel],
-        tileDir=tile_dir / f"{_TILE_NAME}.csv",
+        tile_dir=tile_dir / f"{_TILE_NAME}.csv",
         switch_matrix=SwitchMatrix.from_file(matrix_path, _TILE_NAME),
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
         gen_ios=[],
-        userCLK=False,
+        user_clk=False,
     )
     tile.wire_list = wires
 
