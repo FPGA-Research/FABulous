@@ -347,7 +347,7 @@ class WireConstraints:
         self.eastPositions = []
         self.westPositions = []
 
-    def addConstraintsOf(self, stairWires: StairWires) -> None:
+    def add_constraints_of(self, stairWires: StairWires) -> None:
         """Add constraints from a stair wires structure.
 
         Parameters

@@ -44,7 +44,7 @@ class Border(Enum):
     NONE = "NONE"
 
 
-def oppositeIO(io: IO) -> IO:
+def opposite_io(io: IO) -> IO:
     """Return opposite IO port."""
     if io == IO.INPUT:
         return IO.OUTPUT

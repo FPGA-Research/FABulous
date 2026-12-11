@@ -137,8 +137,8 @@ class TileGeometry:
             self.smGeometry.relY
             + self.smGeometry.height
             + max(
-                self.smGeometry.eastWiresReservedHeight,
-                self.smGeometry.westWiresReservedHeight,
+                self.smGeometry.east_wires_reserved_height,
+                self.smGeometry.west_wires_reserved_height,
             )
             + 2 * padding
         )
@@ -192,7 +192,7 @@ class TileGeometry:
 
         # Bel positions are set by now, so the bel ports
         # of the switch matrix can be generated now.
-        self.smGeometry.generateBelPorts(self.belGeomList)
+        self.smGeometry.generate_bel_ports(self.belGeomList)
 
     def setBelPositions(self, padding: int) -> None:
         """Set BEL positions."""
@@ -279,7 +279,7 @@ class TileGeometry:
         )
         direct_wire_counts = Counter(
             portGeom.side_of_tile
-            for portGeom in self.smGeometry.portGeoms
+            for portGeom in self.smGeometry.port_geoms
             if abs(portGeom.offset) == 1
         )
         aligned_positions: list[tuple[Side, list[int]]] = []
@@ -326,7 +326,7 @@ class TileGeometry:
                     "cannot align them."
                 )
 
-        for portGeom in self.smGeometry.portGeoms:
+        for portGeom in self.smGeometry.port_geoms:
             if abs(portGeom.offset) != 1:
                 continue
             wireName = f"{portGeom.source_name} ⟶ {portGeom.destName}"
@@ -423,7 +423,7 @@ class TileGeometry:
         InvalidPortType
             If a port has abs(offset) > 1 but no tile side assigned.
         """
-        for portGeom in self.smGeometry.portGeoms:
+        for portGeom in self.smGeometry.port_geoms:
             if abs(portGeom.offset) < 2:
                 continue
 
@@ -476,7 +476,7 @@ class TileGeometry:
             stairWires = StairWires(stairWiresName)
             stairWires.generateGeometry(
                 self.northMiddleX - x_offset,
-                self.smGeometry.southPortsTopY
+                self.smGeometry.south_ports_top_y
                 + self.smGeometry.relY
                 - self.stairWireOffset,
                 portGeom.offset,
@@ -486,7 +486,7 @@ class TileGeometry:
                 self.height,
             )
             self.stairWiresList.append(stairWires)
-            self.wireConstraints.addConstraintsOf(stairWires)
+            self.wireConstraints.add_constraints_of(stairWires)
 
             if portGeom.wire_direction == Direction.NORTH:
                 stairReservedWidth = portGeom.groupWires * (abs(portGeom.offset) - 1)
@@ -585,7 +585,7 @@ class TileGeometry:
             stairWiresName = f"({portGeom.source_name} ⟶ {portGeom.destName})"
             stairWires = StairWires(stairWiresName)
             stairWires.generateGeometry(
-                self.smGeometry.westPortsRightX
+                self.smGeometry.west_ports_right_x
                 + self.smGeometry.relX
                 + self.stairWireOffset,
                 self.eastMiddleY + y_offset,
@@ -596,7 +596,7 @@ class TileGeometry:
                 self.height,
             )
             self.stairWiresList.append(stairWires)
-            self.wireConstraints.addConstraintsOf(stairWires)
+            self.wireConstraints.add_constraints_of(stairWires)
 
             if portGeom.wire_direction == Direction.EAST:
                 stairReservedWidth = portGeom.groupWires * (abs(portGeom.offset) - 1)
@@ -664,20 +664,20 @@ class TileGeometry:
         self.wireConstraints.westPositions.append(self.westMiddleY)
         self.westMiddleY += 1
 
-    def totalWireLines(self) -> int:
+    def total_wire_lines(self) -> int:
         """Return the total amount of lines (segments) of wires of the tiles routing."""
-        totalWireLines = 0
+        total_wire_lines = 0
 
         for wireGeom in self.wireGeomList:
             lines = len(wireGeom.path) - 1
-            totalWireLines += lines
+            total_wire_lines += lines
 
         for stairWires in self.stairWiresList:
             for wireGeom in stairWires.wireGeoms:
                 lines = len(wireGeom.path) - 1
-                totalWireLines += lines
+                total_wire_lines += lines
 
-        return totalWireLines
+        return total_wire_lines
 
     def saveToCSV(self, writer: "Writer") -> None:
         """Save tile geometry data to CSV format.

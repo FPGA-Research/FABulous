@@ -52,7 +52,7 @@ class PortGeometry:
         ID of the port group.
     groupWires : int
         Number of wires in the port group.
-    nextId : int
+    next_id : int
         ID of the next port in the group.
     """
 
@@ -68,7 +68,7 @@ class PortGeometry:
     wire_direction: Direction = Direction.JUMP
     groupId: int = 0
     groupWires: int = 0
-    nextId: int = 1
+    next_id: int = 1
 
     def saveToCSV(self, writer: "Writer") -> None:
         """Save port geometry data to CSV format.
