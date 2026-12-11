@@ -11,8 +11,18 @@ permissions:
 
 jobs:
   build:
-    name: Build AppImage
-    runs-on: ubuntu-latest
+    name: Build AppImage (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: ubuntu-latest
+          - arch: aarch64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    env:
+      APPIMAGE: FABulous-${{ matrix.arch }}.AppImage
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -34,11 +44,11 @@ jobs:
           nix build --impure --file nix/appimage.nix --out-link appimage-link \
             --extra-substituters https://nix-cache.fossi-foundation.org \
             --extra-trusted-public-keys nix-cache.fossi-foundation.org:3+K59iFwXqKsL7BNu6Guy0v+uTlwsxYQxjspXzqLYQs=
-          install -m 755 "$(readlink -f appimage-link)" FABulous-x86_64.AppImage
+          install -m 755 "$(readlink -f appimage-link)" "$APPIMAGE"
 
       - name: Check release asset size limit
         run: |
-          size=$(stat -c %s FABulous-x86_64.AppImage)
+          size=$(stat -c %s "$APPIMAGE")
           echo "AppImage size: $size bytes"
           if [ "$size" -ge 2147483648 ]; then
             echo "::error::$size bytes, GitHub release assets must be under 2 GiB"
@@ -48,8 +58,8 @@ jobs:
       - name: Store the AppImage
         uses: actions/upload-artifact@v7
         with:
-          name: appimage
-          path: FABulous-x86_64.AppImage
+          name: ${{ env.APPIMAGE }}
+          path: ${{ env.APPIMAGE }}
           compression-level: 0
           retention-days: 2
 
@@ -60,33 +70,48 @@ jobs:
       fail-fast: false
       matrix:
         # 22.04 allows user namespaces, newer versions block them and need proot.
-        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-latest]
+        os:
+          - ubuntu-22.04
+          - ubuntu-24.04
+          - ubuntu-latest
+          - ubuntu-22.04-arm
+          - ubuntu-24.04-arm
+          - ubuntu-26.04-arm
     # Fresh runners without Nix, so a missing dependency cannot be hidden.
     runs-on: ${{ matrix.os }}
+    env:
+      APPIMAGE: FABulous-${{ endsWith(matrix.os, '-arm') && 'aarch64' || 'x86_64' }}.AppImage
     steps:
       - name: Download the AppImage
         uses: actions/download-artifact@v8
         with:
-          name: appimage
+          name: ${{ env.APPIMAGE }}
 
       - name: Check which launcher is used
         run: |
-          chmod +x FABulous-x86_64.AppImage
-          ./FABulous-x86_64.AppImage true 2> launch.log || { cat launch.log; exit 1; }
+          chmod +x "$APPIMAGE"
+          "./$APPIMAGE" true 2> launch.log || { cat launch.log; exit 1; }
           cat launch.log
-          expected=${{ matrix.os == 'ubuntu-22.04' && '0' || '1' }}
+          expected=${{ startsWith(matrix.os, 'ubuntu-22.04') && '0' || '1' }}
           [ "$(grep -c 'using proot' launch.log)" = "$expected" ]
 
       - name: Run the fabric flow
         run: |
           # No arguments opens a shell; anything else runs as a command in it.
-          echo "FABulous --version && yosys --version" | ./FABulous-x86_64.AppImage
-          ./FABulous-x86_64.AppImage FABulous create-project demo
-          ./FABulous-x86_64.AppImage FABulous -p demo run run_fab
-          ./FABulous-x86_64.AppImage FABulous -p demo run "compile_design user_design/sequential_16bit_en.v"
+          echo "FABulous --version && yosys --version" | "./$APPIMAGE"
+          "./$APPIMAGE" FABulous create-project demo
+          "./$APPIMAGE" FABulous -p demo run run_fab
+          "./$APPIMAGE" FABulous -p demo run "compile_design user_design/sequential_16bit_en.v"
+
+      # Reads the VHDL BELs with GHDL and the design with Yosys's GHDL plugin.
+      - name: Run the VHDL fabric flow
+        run: |
+          "./$APPIMAGE" FABulous create-project -w vhdl demo_vhdl
+          "./$APPIMAGE" FABulous -p demo_vhdl run run_fab
+          "./$APPIMAGE" FABulous -p demo_vhdl run "compile_design user_design/sequential_16bit_en.vhdl"
 
   attach:
-    name: Attach AppImage to release
+    name: Attach AppImages to release
     if: github.event_name == 'release'
     needs: smoke-test
     runs-on: ubuntu-latest
@@ -94,14 +119,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download the AppImage
+      - name: Download the AppImages
         uses: actions/download-artifact@v8
         with:
-          name: appimage
+          merge-multiple: true
 
-      - name: Upload release asset
+      - name: Upload release assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" FABulous-x86_64.AppImage --clobber
+        run: gh release upload "$TAG" FABulous-*.AppImage --clobber

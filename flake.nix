@@ -115,6 +115,19 @@
             nix-eda.overlays.default
             devshell-overlay.overlays.default
             librelane.overlays.default
+            (
+              final: prev:
+              lib.optionalAttrs (system == "aarch64-linux") {
+                ghdl-llvm = final.callPackage ./nix/tools/ghdl-llvm.nix { inherit (prev) ghdl-llvm; };
+                # nix-eda does not list aarch64 Linux, so librelane's Yosys would
+                # lack the GHDL plugin that VHDL user designs need.
+                yosys-ghdl = prev.yosys-ghdl.overrideAttrs (old: {
+                  meta = old.meta // {
+                    platforms = [ system ];
+                  };
+                });
+              }
+            )
           ];
         }
       );
