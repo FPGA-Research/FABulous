@@ -38,15 +38,16 @@ stdenv.mkDerivation {
 
   sourceRoot = "source";
 
-  preFixup = lib.optionalString isLinux ''
-    addAutoPatchelfSearchPath ${gnatAdalib}
-  '';
-
   installPhase = ''
     runHook preInstall
 
     mkdir -p $out
     cp -r ./* $out/
+    ${lib.optionalString isLinux ''
+      # Copy the Ada runtime: linking to it in place would pull the whole GNAT
+      # compiler into the runtime closure.
+      install -Dm755 -t $out/lib ${gnatAdalib}/libgnat-13.so ${gnatAdalib}/libgnarl-13.so
+    ''}
 
     if [ ! -d "$out/bin" ] || [ ! -f "$out/bin/ghdl" ]; then
       echo "Error: GHDL binary not found after install"

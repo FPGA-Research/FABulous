@@ -1,0 +1,107 @@
+name: Build AppImage
+
+on:
+  release:
+    types: [published]
+  # Dry run: builds and smoke-tests, the AppImage is only a workflow artifact.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build AppImage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Not prepare_nix_environment: it also builds the devshell and would save
+      # a store cache under the release tag, which no other ref can read.
+      - name: Install Nix
+        uses: nixbuild/nix-quick-install-action@v36
+
+      - name: Free up disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+
+      - name: Build FABulous
+        env:
+          # Avoids the anonymous GitHub API rate limit when fetching sources.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: nix build --accept-flake-config .#default
+
+      # Calls mkAppImage instead of `nix bundle`, which cannot set the
+      # compression. With the gzip default the file is too big for a release asset.
+      - name: Build AppImage
+        env:
+          NIX_APPIMAGE: github:ralismark/nix-appimage/28b2101de3f7d0a30e3fff0ed4b6862adba42939
+        run: |
+          nix build --impure --out-link appimage-link --expr "
+            (builtins.getFlake \"$NIX_APPIMAGE\").lib.x86_64-linux.mkAppImage {
+              program = \"\${builtins.storePath \"$(readlink -f result)\"}/bin/fabulous-shell\";
+              squashfsArgs = [ \"-comp\" \"zstd\" \"-Xcompression-level\" \"19\" \"-b\" \"1M\" ];
+            }"
+          install -m 755 "$(readlink -f appimage-link)" FABulous-x86_64.AppImage
+
+      - name: Check release asset size limit
+        run: |
+          size=$(stat -c %s FABulous-x86_64.AppImage)
+          echo "AppImage size: $size bytes"
+          if [ "$size" -ge 2147483648 ]; then
+            echo "::error::$size bytes, GitHub release assets must be under 2 GiB"
+            exit 1
+          fi
+
+      - name: Store the AppImage
+        uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: FABulous-x86_64.AppImage
+          compression-level: 0
+          retention-days: 2
+
+  smoke-test:
+    name: Smoke test
+    needs: build
+    # A fresh runner without Nix, so a missing dependency cannot be hidden.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the AppImage
+        uses: actions/download-artifact@v8
+        with:
+          name: appimage
+
+      - name: Run the fabric flow
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          # Ubuntu 24.04+ blocks the user namespace the AppImage needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          chmod +x FABulous-x86_64.AppImage
+          # No arguments opens a shell; anything else runs as a command in it.
+          echo "FABulous --version && yosys --version" | ./FABulous-x86_64.AppImage
+          ./FABulous-x86_64.AppImage FABulous create-project demo
+          ./FABulous-x86_64.AppImage FABulous -p demo run run_fab
+          ./FABulous-x86_64.AppImage FABulous -p demo run "compile_design user_design/sequential_16bit_en.v"
+
+  attach:
+    name: Attach AppImage to release
+    if: github.event_name == 'release'
+    needs: smoke-test
+    runs-on: ubuntu-latest
+    # Separate job so the build never holds a token that can change releases.
+    permissions:
+      contents: write
+    steps:
+      - name: Download the AppImage
+        uses: actions/download-artifact@v8
+        with:
+          name: appimage
+
+      - name: Upload release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" FABulous-x86_64.AppImage --clobber
