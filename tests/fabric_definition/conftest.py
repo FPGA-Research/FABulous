@@ -15,7 +15,7 @@ __all__ = ["make_empty_tile"]
 
 
 @pytest.fixture
-def make_fabric() -> Callable[..., Fabric]:
+def make_fabric(tmp_path: Path) -> Callable[..., Fabric]:
     """Return a factory that creates a real Fabric with sensible defaults.
 
     Unlike the mocked fixtures in ``fabric_gen_test/conftest.py``, the objects
@@ -25,7 +25,7 @@ def make_fabric() -> Callable[..., Fabric]:
 
     def _make(**overrides: object) -> Fabric:
         defaults: dict[str, Any] = {
-            "fabric_dir": Path("/tmp"),
+            "fabric_dir": tmp_path,
             "frame_bits_per_row": 32,
             "max_frames_per_col": 20,
             "frame_select_width": 5,

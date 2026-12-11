@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     from fabulous.fabulous_settings import GlobalSettings
 
 MAX_BITBYTES = 16384
+REQUEST_TIMEOUT_S = 60
 # Angle brackets would be read as loguru colour tags when logged.
 PRE_2_PROJECT_MIGRATION = (
     "Create a new project with `FABulous create-project NEW_PROJECT_DIR -w verilog` "
@@ -670,7 +671,7 @@ def install_oss_cad_suite(destination_folder: Path, update: bool = False) -> Non
             "https://api.github.com/repos/YosysHQ/oss-cad-suite-build/releases/tags/"
             f"{OSS_CAD_SUITE_VERSION}"
         )
-    response = requests.get(github_releases_url)
+    response = requests.get(github_releases_url, timeout=REQUEST_TIMEOUT_S)
     system = platform.system().lower()
     machine = platform.machine().lower()
     url = None
@@ -737,7 +738,7 @@ def install_oss_cad_suite(destination_folder: Path, update: bool = False) -> Non
     # Download the file
     ocs_archive = destination_folder / url.split("/")[-1]
     logger.info(f"Downloading OSS-CAD-Suite {url}")
-    response = requests.get(url, stream=True)
+    response = requests.get(url, stream=True, timeout=REQUEST_TIMEOUT_S)
 
     if response.status_code == 200:
         with Path(ocs_archive).open("wb") as file:
@@ -749,7 +750,7 @@ def install_oss_cad_suite(destination_folder: Path, update: bool = False) -> Non
     logger.info(f"Extracting OSS-CAD-Suite to {destination_folder.absolute()}")
     if ocs_archive.suffix in [".tar.gz", ".tgz"]:
         with tarfile.open(ocs_archive, "r:gz") as tar:
-            tar.extractall(path=destination_folder)
+            tar.extractall(path=destination_folder, filter="data")
     else:
         raise ValueError(
             f"Unsupported file format. Please extract {ocs_archive} manually."
@@ -913,7 +914,8 @@ def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> Non
     RuntimeError
         If `git pull` or `git clone` fails.
     """
-    if shutil.which("git") is None:
+    git = shutil.which("git")
+    if git is None:
         raise FileNotFoundError("Application git not found in PATH")
 
     logger.info(f"Cloning repo {repo_url} (branch: {branch}) into {target_dir}")
@@ -927,7 +929,7 @@ def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> Non
         # Callers may run code from the checkout (FABulator's Maven
         # build), so only update a checkout of the requested repository.
         origin = subprocess.run(
-            ["git", "remote", "get-url", "origin"],
+            [git, "remote", "get-url", "origin"],
             cwd=target_dir,
             capture_output=True,
             text=True,
@@ -946,7 +948,7 @@ def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> Non
             )
         logger.info("Updating existing repository...")
         result = subprocess.run(
-            ["git", "pull", "origin", branch],
+            [git, "pull", "origin", branch],
             cwd=target_dir,
             capture_output=True,
             text=True,
@@ -965,7 +967,7 @@ def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> Non
     target_dir.parent.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(
         [
-            "git",
+            git,
             "clone",
             "--branch",
             branch,
@@ -1011,7 +1013,8 @@ def install_fabulator(install_dir: Path, verbose: bool = False) -> Path:
     fabulator_dir = (install_dir / "FABulator").absolute()
     repo_url = "https://github.com/FPGA-Research/FABulator.git"
 
-    if shutil.which("mvn") is None:
+    mvn = shutil.which("mvn")
+    if mvn is None:
         raise RuntimeError(
             "Application mvn (Java Maven) not found in PATH, "
             "please install it to build FABulator."
@@ -1030,7 +1033,7 @@ def install_fabulator(install_dir: Path, verbose: bool = False) -> Path:
     # Maven reports build errors on stdout, so without -v the output is
     # kept for the error message instead of being dropped.
     result = subprocess.run(
-        ["mvn", "-f", str(fabulator_dir / "pom.xml"), "compile"],
+        [mvn, "-f", str(fabulator_dir / "pom.xml"), "compile"],
         stdout=None if verbose else subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -1068,13 +1071,14 @@ def start_fabulator(settings: "GlobalSettings") -> None:
     """
     fabulator_root = settings.fabulator_root
     bundled = shutil.which("FABulator") if fabulator_root is None else None
-    if bundled is None and shutil.which("mvn") is None:
+    mvn = shutil.which("mvn")
+    if bundled is not None:
+        startup_cmd = [bundled]
+    elif mvn is None:
         raise EnvironmentNotSetError(
             "Application mvn (Java Maven) not found in PATH, "
             "please install it to use FABulator."
         )
-    if bundled is not None:
-        startup_cmd = [bundled]
     elif fabulator_root is None:
         raise EnvironmentNotSetError(
             "FABulator installation not found (FAB_FABULATOR_ROOT not set). "
@@ -1087,7 +1091,7 @@ def start_fabulator(settings: "GlobalSettings") -> None:
             "`FABulous install fabulator`)."
         )
     else:
-        startup_cmd = ["mvn", "-f", str(fabulator_root / "pom.xml"), "javafx:run"]
+        startup_cmd = [mvn, "-f", str(fabulator_root / "pom.xml"), "javafx:run"]
 
     logger.info(f"Found FABulator installation at {bundled or fabulator_root}")
     settings.user_config_dir.mkdir(parents=True, exist_ok=True)

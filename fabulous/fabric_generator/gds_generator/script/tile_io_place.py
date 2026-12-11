@@ -29,12 +29,13 @@ from fabulous.fabric_generator.gds_generator.script.odb_protocol import (
 
 def grid_to_tracks(origin: float, count: int, step: float) -> list[float]:
     """Return monotonically increasing track locations starting at origin."""
+    if count < 1:
+        raise ValueError(f"Track count must be positive, got {count}")
     tracks: list[float] = []
     pos = origin
     for _ in range(count):
         tracks.append(pos)
         pos += step
-    assert len(tracks) > 0
     tracks.sort()
 
     return tracks
@@ -485,7 +486,8 @@ class PinPlacementPlan:
             if key == GENERATED_HASH_KEY:
                 continue
             match = tile_pattern.match(key)
-            assert match is not None  # validated above
+            if match is None:
+                raise ValueError(f"Tile key {key!r} must have the form X<x>Y<y>")
             tile_config = entry or {}
             if not isinstance(tile_config, dict):
                 raise TypeError(
@@ -1138,7 +1140,10 @@ def io_place(
                 pins = bterm.getBPins()
                 if len(pins) > 0:
                     warn(f"{pin_name} already has shapes. Modifying existing shape.")
-                    assert len(pins) == 1
+                    if len(pins) != 1:
+                        raise ValueError(
+                            f"{pin_name} has {len(pins)} pin shapes, expected 1"
+                        )
                     pin_bpin = pins[0]
                 else:
                     pin_bpin = odb.dbBPin_create(bterm)

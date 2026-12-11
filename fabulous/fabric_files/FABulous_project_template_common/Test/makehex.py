@@ -18,7 +18,8 @@ outfile = argv[3]
 with Path(binfile).open("rb") as f:
     bindata = f.read()
 
-assert len(bindata) <= nbytes
+if len(bindata) > nbytes:
+    raise ValueError(f"{binfile} has {len(bindata)} bytes, more than {nbytes}")
 
 with Path(outfile).open("w") as f:
     for i in range(nbytes):

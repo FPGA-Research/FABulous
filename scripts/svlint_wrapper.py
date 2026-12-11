@@ -14,6 +14,7 @@ import tarfile
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from collections.abc import Generator
@@ -110,7 +111,7 @@ def fetch_json(url: str) -> dict[str, object]:
         msg += f"(attempt {attempt}/{DOWNLOAD_ATTEMPTS})\n"
         sys.stderr.write(msg)
         try:
-            with urllib.request.urlopen(url, timeout=60) as resp:
+            with urllib.request.urlopen(url, timeout=60) as resp:  # noqa: S310
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             last_exc = e
@@ -134,7 +135,7 @@ def fetch_archive(url: str, dest_dir: Path) -> Path:
         sys.stderr.write(msg)
         try:
             with (
-                urllib.request.urlopen(url, timeout=60) as resp,
+                urllib.request.urlopen(url, timeout=60) as resp,  # noqa: S310
                 tempfile.NamedTemporaryFile(
                     delete=False, dir=dest_dir, suffix=suffix
                 ) as tmp,
@@ -158,7 +159,7 @@ def extract_archive(archive: Path, dest: Path) -> None:
     """Extract a release archive into ``dest``."""
     if archive.suffix == ".zip":
         with zipfile.ZipFile(archive) as zf:
-            zf.extractall(dest)
+            zf.extractall(dest)  # noqa: S202
     else:
         with tarfile.open(archive) as tar:
             tar.extractall(dest, filter="data")
@@ -171,6 +172,8 @@ def download(dest: Path) -> None:
     if not isinstance(assets, list):
         sys.exit("svlint_wrapper: release response does not contain assets")
     url = pick_asset(assets)
+    if urllib.parse.urlsplit(url).scheme != "https":
+        sys.exit(f"svlint_wrapper: release asset URL is not https: {url}")
     dest.parent.mkdir(parents=True, exist_ok=True)
     archive = fetch_archive(url, dest.parent)
     staging = Path(tempfile.mkdtemp(dir=dest.parent, prefix=".staging-"))
@@ -223,7 +226,7 @@ def ensure_bin() -> Path:
 def main() -> None:
     """Resolve svlint then exec it with the original argv."""
     binary = ensure_bin()
-    os.execv(str(binary), [str(binary), *sys.argv[1:]])
+    os.execv(str(binary), [str(binary), *sys.argv[1:]])  # noqa: S606
 
 
 if __name__ == "__main__":

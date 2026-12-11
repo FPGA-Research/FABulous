@@ -188,7 +188,7 @@ def test_resolve_wire_pair(
     assert resolve_wire_pair(pairs, source, destination) == expected
 
 
-def test_fabric_puts_tile_ports_in_channel_order() -> None:
+def test_fabric_puts_tile_ports_in_channel_order(tmp_path: Path) -> None:
     """Constructing a fabric sorts each tile's ports by direction, then channel."""
 
     def tile(name: str, rows: list[str]) -> Tile:
@@ -209,7 +209,7 @@ def test_fabric_puts_tile_ports_in_channel_order() -> None:
         ],
     )
 
-    make_fabric_from_grid([[upper], [middle], [tile("V", [])]])
+    make_fabric_from_grid([[upper], [middle], [tile("V", [])]], fabric_dir=tmp_path)
 
     # S2MID and S2END sort as their sources S2BEG and S2BEGb, not by own name.
     assert [p.name for p in middle.ports_info if not p.name_is_null] == [

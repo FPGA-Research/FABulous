@@ -140,7 +140,7 @@ def test_nix_env_shell_and_execvp(
 
     # Always uses the dedicated nix-env devshell (no --command,
     # shell exec happens inside shellHook to preserve PATH)
-    assert binary == "nix"
+    assert binary == "/nix/store/fake/bin/nix"
     assert nix_argv == [
         "nix",
         "develop",

@@ -3,6 +3,8 @@
 This step has custom run() logic that selects between RSZ_CORNERS and STA_CORNERS.
 """
 
+from pathlib import Path
+
 from librelane.config.config import Config
 from librelane.state.state import State
 from pytest_mock import MockerFixture
@@ -14,7 +16,11 @@ class TestAddBuffers:
     """Test suite for AddBuffers step - focuses on corner selection logic."""
 
     def test_run_with_rsz_corners(
-        self, mocker: MockerFixture, mock_config: Config, mock_state: State
+        self,
+        mocker: MockerFixture,
+        mock_config: Config,
+        mock_state: State,
+        tmp_path: Path,
     ) -> None:
         """Test run method uses RSZ_CORNERS when available."""
         mock_config = mock_config.copy(RSZ_CORNERS=["typical", "fast"])
@@ -25,7 +31,7 @@ class TestAddBuffers:
         )
 
         step = AddBuffers(mock_config, mock_state)
-        step.step_dir = "/tmp/test"
+        step.step_dir = str(tmp_path)
         step.config = mock_config
 
         mocker.patch.object(step, "extract_env", return_value=({}, {}))
@@ -36,7 +42,11 @@ class TestAddBuffers:
         assert call_kwargs["corners"] == ["typical", "fast"]
 
     def test_run_fallback_to_sta_corners(
-        self, mocker: MockerFixture, mock_config: Config, mock_state: State
+        self,
+        mocker: MockerFixture,
+        mock_config: Config,
+        mock_state: State,
+        tmp_path: Path,
     ) -> None:
         """Test run method falls back to STA_CORNERS when RSZ_CORNERS is None."""
         mock_config = mock_config.copy(RSZ_CORNERS=None)
@@ -48,7 +58,7 @@ class TestAddBuffers:
         )
 
         step = AddBuffers(mock_config, mock_state)
-        step.step_dir = "/tmp/test"
+        step.step_dir = str(tmp_path)
         step.config = mock_config
 
         mocker.patch.object(step, "extract_env", return_value=({}, {}))

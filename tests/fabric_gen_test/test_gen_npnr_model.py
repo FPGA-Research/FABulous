@@ -34,14 +34,8 @@ NEXTPNR_ARTIFACTS = (
 
 
 @pytest.fixture
-def lut_fabric() -> Fabric:
-    """Build one LUT tile without invoking an external HDL parser.
-
-    Returns
-    -------
-    Fabric
-        In-memory fabric containing one LUT tile and one switch-matrix connection.
-    """
+def lut_fabric(tmp_path: Path) -> Fabric:
+    """Build an in-memory fabric with one LUT tile and one switch-matrix connection."""
     bel = Bel(
         src=Path("LUT4c_frame_config_dffesr.v"),
         prefix="LA_",
@@ -73,7 +67,7 @@ def lut_fabric() -> Fabric:
     tile.switch_matrix = SwitchMatrix(
         matrix_file=Path(), connections={"LA_O": ["J_BEG"]}
     )
-    return make_fabric_from_grid([[tile]])
+    return make_fabric_from_grid([[tile]], fabric_dir=tmp_path)
 
 
 def test_generate_nextpnr_model_emits_the_full_artifact_set(lut_fabric: Fabric) -> None:

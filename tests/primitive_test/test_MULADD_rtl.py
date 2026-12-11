@@ -543,7 +543,7 @@ async def cocotb_test_muladd_configbit5_output_select(dut: MULADDProtocol) -> No
 
     # ACC and sum must differ: sum = product + ACC, so sum != ACC when product != 0
     assert acc_output != sum_output, (
-        f"Output select has no effect: ACC output ({acc_output}) should differ "
+        f"Output select has no effect: ACC output ({acc_output}) should differ "  # noqa: S608
         f"from sum output ({sum_output}) when product is non-zero"
     )
 

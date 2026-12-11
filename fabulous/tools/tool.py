@@ -65,6 +65,7 @@ def _template_env() -> Environment:
     """
     return Environment(
         loader=PackageLoader("fabulous", "template"),
+        autoescape=False,  # noqa: S701
         undefined=StrictUndefined,
         trim_blocks=True,
         lstrip_blocks=True,

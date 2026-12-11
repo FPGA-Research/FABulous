@@ -84,7 +84,7 @@ def pre_rework_synth_compat_args(
             "synthesis arguments; the option will be passed through unchanged "
             "from FABulous 3.0."
         )
-        tokens = [token for token in tokens if token != "-iopad"]
+        tokens = [token for token in tokens if token != "-iopad"]  # noqa: S105
     if passes_lib:
         return " ".join(tokens)
     if "{{.SYNTH_EXTRA_ARGS" not in taskfile_text:
