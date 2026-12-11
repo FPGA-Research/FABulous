@@ -103,12 +103,14 @@ select = [
   "N806",
   "N815",
   "N816",
+  "S110",
+  "S112",
 ]
 
 
 # Future rules: Currently disabled, since it needs some more work.
 # - E501: Line too long -- Not automatically fixable
-# - S: flake8 Bandit
+# - S: flake8 Bandit, apart from S110 and S112
 # - TD: flake8 TODOS
 # - FIX: flake8 fixme
 # - PL: pylint
