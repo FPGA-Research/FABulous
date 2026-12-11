@@ -9,7 +9,7 @@ the results for efficient retrieval.
 
 from loguru import logger
 
-from fabulous.fabric_cad.timing_model.FABulous_timing_model import (
+from fabulous.fabric_cad.timing_model.fabulous_timing_model import (
     FABulousTileTimingModel,
 )
 from fabulous.fabric_cad.timing_model.models import (

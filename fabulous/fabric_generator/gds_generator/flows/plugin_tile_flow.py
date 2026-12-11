@@ -26,7 +26,7 @@ from fabulous.fabric_definition.define import (
 )
 from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.tile import Tile
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
 from fabulous.fabric_generator.gds_generator.flows.tile_macro_flow import (

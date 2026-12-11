@@ -14,10 +14,10 @@ from loguru import logger
 from fabulous.fabric_definition.define import IO, ConfigBitMode
 from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_generator.code_generator.code_generator import CodeGenerator
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
-from fabulous.fabric_generator.code_generator.code_generator_VHDL import (
+from fabulous.fabric_generator.code_generator.code_generator_vhdl import (
     VHDLCodeGenerator,
 )
 from fabulous.fabric_generator.gen_fabric.gen_fabric import iter_super_tile_anchors

@@ -6,7 +6,7 @@ import pytest
 from pytest_mock import MockerFixture
 
 from fabulous.custom_exception import PluginError
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
 from fabulous.fabulous_api import FABulousAPI

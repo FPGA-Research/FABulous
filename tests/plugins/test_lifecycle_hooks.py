@@ -7,7 +7,7 @@ import pytest
 from cmd2 import CommandSet
 
 from fabulous.custom_exception import PluginError
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
 from fabulous.fabulous_api import FABulousAPI

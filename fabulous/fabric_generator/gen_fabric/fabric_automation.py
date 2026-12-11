@@ -16,10 +16,10 @@ from fabulous.fabric_definition.define import IO, HDLType, MultiplexerStyle
 from fabulous.fabric_definition.gen_io import GenIO
 from fabulous.fabric_definition.port import TilePort
 from fabulous.fabric_generator.code_generator.code_generator import CodeGenerator
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
-from fabulous.fabric_generator.code_generator.code_generator_VHDL import (
+from fabulous.fabric_generator.code_generator.code_generator_vhdl import (
     VHDLCodeGenerator,
 )
 from fabulous.fabric_generator.parser.parse_hdl import parse_bel_file

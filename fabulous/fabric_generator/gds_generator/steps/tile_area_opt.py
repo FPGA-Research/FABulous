@@ -27,7 +27,7 @@ from fabulous.fabric_generator.gds_generator.steps.common_variables import (
 from fabulous.fabric_generator.gds_generator.steps.diodes_on_ports import (
     FABulousDiodesOnPorts,
 )
-from fabulous.fabric_generator.gds_generator.steps.tile_IO_placement import (
+from fabulous.fabric_generator.gds_generator.steps.tile_io_placement import (
     FABulousTileIOPlacement,
 )
 from fabulous.fabric_generator.gds_generator.steps.tile_pdn import FABulousTilePDN

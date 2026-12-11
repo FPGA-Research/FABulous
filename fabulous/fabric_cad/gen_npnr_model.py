@@ -12,7 +12,7 @@ placement and routing for user designs.
 import string
 
 from fabulous.custom_exception import InvalidState
-from fabulous.fabric_cad.timing_model.FABulous_timing_model_interface import (
+from fabulous.fabric_cad.timing_model.fabulous_timing_model_interface import (
     FABulousTimingModelInterface,
 )
 from fabulous.fabric_cad.timing_model.models import (

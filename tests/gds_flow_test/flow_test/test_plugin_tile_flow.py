@@ -81,7 +81,7 @@ class TestFABulousTileSchema:
         any mole99-style `config.yaml` before `run()` can supply a real
         value.
         """
-        from fabulous.fabric_generator.gds_generator.steps.tile_IO_placement import (
+        from fabulous.fabric_generator.gds_generator.steps.tile_io_placement import (
             FABulousTileIOPlacement,
         )
 
