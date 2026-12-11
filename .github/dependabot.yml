@@ -100,3 +100,15 @@ updates:
     # distinguish LTS (even-year .04) from interim releases, and break the build.
     ignore:
       - dependency-name: "ubuntu"
+
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 1
+    labels:
+      - "dependencies"
+    commit-message:
+      prefix: "chore"
+      include: "scope"

@@ -33,20 +33,24 @@ All of these files are produced together by the `gen_routing_model` CLI command.
 
 ## Experimental Himbächel database
 
-Initialize the nextpnr submodule from the FABulous repository root.
+Check out nextpnr's `himbaechel_dbgen` and `bba` sources from the FABulous repository root.
+The task fetches only those two folders of the YosysHQ nextpnr submodule.
 
 ```bash
-git submodule update --init experimental_plugin/himbaechel_db/_nextpnr
+uv run task himbaechel-dbgen
+cmake -S experimental_plugin/himbaechel_db/_nextpnr/bba -B build/bba -G Ninja
+ninja -C build/bba bbasm
 ```
 
-Build nextpnr from that checkout with `-DARCH=himbaechel -DHIMBAECHEL_UARCH=fabulous`.
-Put `bbasm` and `nextpnr-himbaechel` from the build on `PATH`.
+Put `build/bba/bbasm` on `PATH`, then export the chip database.
 
 ```bash
 FABulous -p my-project run --plugin "$PWD/experimental_plugin/himbaechel_db" \
   "gen_routing_model --backend nextpnr-himbaechel"
-nextpnr-himbaechel --device FABulous --chipdb my-project/.FABulous/chipdb-fabulous.bin --test
 ```
+
+A consumer loads `my-project/.FABulous/chipdb-fabulous.bin` with the ID table in
+`experimental_plugin/himbaechel_db/constids.inc`.
 
 The exporter supports single-clock fabrics with CSV or list switch matrices.
 It uses a fixed PIP delay and omits characterized timing.

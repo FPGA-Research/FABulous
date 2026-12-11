@@ -1,7 +1,6 @@
 """Integration check for the experimental Himbächel chip database exporter."""
 
-import os
-import subprocess
+import shutil
 from pathlib import Path
 
 import pytest
@@ -20,9 +19,8 @@ def test_export_himbaechel_chipdb(
     configured_backend: str | None,
     backend: str,
 ) -> None:
-    nextpnr = os.environ.get("NEXTPNR_HIMBAECHEL_TEST_BIN")
-    if nextpnr is None:
-        pytest.skip("Set NEXTPNR_HIMBAECHEL_TEST_BIN to a FABulous Himbächel build")
+    if shutil.which("bbasm") is None:
+        pytest.skip("Put nextpnr's `bbasm` executable on PATH")
 
     if configured_backend is not None:
         monkeypatch.setenv("FAB_HIMBAECHEL__BACKEND", configured_backend)
@@ -43,7 +41,3 @@ def test_export_himbaechel_chipdb(
     assert result.exit_code == 0, result.output
     chipdb = project / ".FABulous" / "chipdb-fabulous.bin"
     assert chipdb.is_file(), result.output
-    subprocess.run(
-        [nextpnr, "--device", "FABulous", "--chipdb", str(chipdb), "--test"],
-        check=True,
-    )
