@@ -25,23 +25,15 @@ jobs:
       - name: Free up disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
 
-      - name: Build FABulous
+      - name: Build AppImage
         env:
           # Avoids the anonymous GitHub API rate limit when fetching sources.
           GITHUB_TOKEN: ${{ github.token }}
-        run: nix build --accept-flake-config .#default
-
-      # Calls mkAppImage instead of `nix bundle`, which cannot set the
-      # compression. With the gzip default the file is too big for a release asset.
-      - name: Build AppImage
-        env:
-          NIX_APPIMAGE: github:ralismark/nix-appimage/28b2101de3f7d0a30e3fff0ed4b6862adba42939
         run: |
-          nix build --impure --out-link appimage-link --expr "
-            (builtins.getFlake \"$NIX_APPIMAGE\").lib.x86_64-linux.mkAppImage {
-              program = \"\${builtins.storePath \"$(readlink -f result)\"}/bin/fabulous-shell\";
-              squashfsArgs = [ \"-comp\" \"zstd\" \"-Xcompression-level\" \"19\" \"-b\" \"1M\" ];
-            }"
+          # `nix build --file` ignores the flake's nixConfig, so name the cache.
+          nix build --impure --file nix/appimage.nix --out-link appimage-link \
+            --extra-substituters https://nix-cache.fossi-foundation.org \
+            --extra-trusted-public-keys nix-cache.fossi-foundation.org:3+K59iFwXqKsL7BNu6Guy0v+uTlwsxYQxjspXzqLYQs=
           install -m 755 "$(readlink -f appimage-link)" FABulous-x86_64.AppImage
 
       - name: Check release asset size limit
@@ -62,23 +54,31 @@ jobs:
           retention-days: 2
 
   smoke-test:
-    name: Smoke test
+    name: Smoke test (${{ matrix.os }})
     needs: build
-    # A fresh runner without Nix, so a missing dependency cannot be hidden.
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22.04 allows user namespaces, latest blocks them and needs proot.
+        os: [ubuntu-22.04, ubuntu-latest]
+    # Fresh runners without Nix, so a missing dependency cannot be hidden.
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Download the AppImage
         uses: actions/download-artifact@v8
         with:
           name: appimage
 
-      - name: Run the fabric flow
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: "1"
+      - name: Check which launcher is used
         run: |
-          # Ubuntu 24.04+ blocks the user namespace the AppImage needs.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           chmod +x FABulous-x86_64.AppImage
+          ./FABulous-x86_64.AppImage true 2> launch.log || { cat launch.log; exit 1; }
+          cat launch.log
+          expected=${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
+          [ "$(grep -c 'using proot' launch.log)" = "$expected" ]
+
+      - name: Run the fabric flow
+        run: |
           # No arguments opens a shell; anything else runs as a command in it.
           echo "FABulous --version && yosys --version" | ./FABulous-x86_64.AppImage
           ./FABulous-x86_64.AppImage FABulous create-project demo
