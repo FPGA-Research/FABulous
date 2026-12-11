@@ -1,4 +1,4 @@
 [submodule "experimental_plugin/himbaechel_db/_nextpnr"]
 	path = experimental_plugin/himbaechel_db/_nextpnr
-	url = https://github.com/KelvinChung2000/nextpnr.git
-	branch = himbaechel-db-export
+	url = https://github.com/YosysHQ/nextpnr.git
+	branch = main

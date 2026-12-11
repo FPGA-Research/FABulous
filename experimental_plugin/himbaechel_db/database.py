@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from fabulous.custom_exception import PluginError
 
 _HIMBAECHEL_SOURCE = Path(__file__).resolve().parent / "_nextpnr" / "himbaechel"
+_CONSTIDS = Path(__file__).resolve().parent / "constids.inc"
 
 try:
     from ._nextpnr.himbaechel.himbaechel_dbgen.chip import (
@@ -23,8 +24,7 @@ except ModuleNotFoundError as exc:
     if (_HIMBAECHEL_SOURCE / "himbaechel_dbgen" / "chip.py").is_file():
         raise
     raise PluginError(
-        "Initialize the nextpnr submodule with `git submodule update --init "
-        "experimental_plugin/himbaechel_db/_nextpnr`."
+        "Check out nextpnr's himbaechel_dbgen with `uv run task himbaechel-dbgen`."
     ) from exc
 
 if TYPE_CHECKING:
@@ -84,7 +84,7 @@ class FabulousChip(Chip):
         self, *, name: str, width: int, height: int, pip_delay_ps: int
     ) -> None:
         super().__init__(_UARCH, name, width, height)
-        self.strs.read_constids(str(_HIMBAECHEL_SOURCE / "uarch/fabulous/constids.inc"))
+        self.strs.read_constids(str(_CONSTIDS))
         timing = self.set_speed_grades([_SPEED_GRADE])
         timing.set_pip_class(_SPEED_GRADE, PIP_CLASS, TimingValue(pip_delay_ps))
         self.package = self.create_package(_UARCH)
