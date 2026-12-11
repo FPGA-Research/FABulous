@@ -22,7 +22,7 @@ from typer.main import get_command
 
 from fabulous.custom_exception import (
     CommandError,
-    EnvironmentNotSet,
+    EnvironmentNotSetError,
     PipelineCommandError,
     ProjectUpgradeError,
 )
@@ -511,7 +511,7 @@ def start_fabulator_cmd() -> None:
     """
     try:
         start_fabulator(get_context())
-    except (EnvironmentNotSet, CommandError) as e:
+    except (EnvironmentNotSetError, CommandError) as e:
         logger.error(e)
         raise typer.Exit(1) from None
 

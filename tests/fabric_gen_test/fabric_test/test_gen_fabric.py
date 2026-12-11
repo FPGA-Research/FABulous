@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from pytest_mock import MockerFixture
 
-from fabulous.custom_exception import InvalidFabricDefinition
+from fabulous.custom_exception import InvalidFabricDefinitionError
 from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.define import (
     IO,
@@ -477,5 +477,5 @@ def test_neighbour_input_without_matching_output_raises(
     )
     writer = code_generator_factory(".v", "eFPGA")
 
-    with pytest.raises(InvalidFabricDefinition, match="Ci"):
+    with pytest.raises(InvalidFabricDefinitionError, match="Ci"):
         generate_fabric(writer, fabric)

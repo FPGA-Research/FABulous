@@ -28,7 +28,7 @@ from pick import pick
 
 from fabulous.custom_exception import (
     CommandError,
-    EnvironmentNotSet,
+    EnvironmentNotSetError,
     PipelineCommandError,
     PluginError,
     ProjectUpgradeError,
@@ -242,7 +242,7 @@ def _resolve_task_binary() -> Path:
 
     Raises
     ------
-    EnvironmentNotSet
+    EnvironmentNotSetError
         If the `task` binary can be found neither next to the running
         interpreter nor on ``PATH``.
     """
@@ -256,7 +256,7 @@ def _resolve_task_binary() -> Path:
 
     on_path = shutil.which("task")
     if on_path is None:
-        raise EnvironmentNotSet(
+        raise EnvironmentNotSetError(
             "The 'task' command (go-task) was found neither in the Python "
             f"environment ({script_dir}) nor on PATH. It ships with FABulous "
             "through the go-task-bin dependency, so reinstall FABulous."
@@ -1061,7 +1061,7 @@ def start_fabulator(settings: "GlobalSettings") -> None:
 
     Raises
     ------
-    EnvironmentNotSet
+    EnvironmentNotSetError
         If no FABulator installation is found, or Maven is missing to run it.
     CommandError
         If the process cannot be started.
@@ -1069,19 +1069,19 @@ def start_fabulator(settings: "GlobalSettings") -> None:
     fabulator_root = settings.fabulator_root
     bundled = shutil.which("FABulator") if fabulator_root is None else None
     if bundled is None and shutil.which("mvn") is None:
-        raise EnvironmentNotSet(
+        raise EnvironmentNotSetError(
             "Application mvn (Java Maven) not found in PATH, "
             "please install it to use FABulator."
         )
     if bundled is not None:
         startup_cmd = [bundled]
     elif fabulator_root is None:
-        raise EnvironmentNotSet(
+        raise EnvironmentNotSetError(
             "FABulator installation not found (FAB_FABULATOR_ROOT not set). "
             "Run `install_fabulator` (or `FABulous install fabulator`)."
         )
     elif not (fabulator_root / "pom.xml").is_file():
-        raise EnvironmentNotSet(
+        raise EnvironmentNotSetError(
             f"FAB_FABULATOR_ROOT is set to {fabulator_root} but it contains no "
             "FABulator pom.xml. Run `install_fabulator` (or "
             "`FABulous install fabulator`)."

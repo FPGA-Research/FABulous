@@ -14,8 +14,8 @@ from librelane.steps.step import Step
 from loguru import logger
 
 from fabulous.custom_exception import (
-    InvalidSupertileDefinition,
-    InvalidTileDefinition,
+    InvalidSupertileDefinitionError,
+    InvalidTileDefinitionError,
 )
 from fabulous.fabric_definition.define import (
     FRAME_BITS_PER_ROW,
@@ -144,8 +144,8 @@ class FABulousTile(SequentialFlow):
             )
         except (
             FileNotFoundError,
-            InvalidTileDefinition,
-            InvalidSupertileDefinition,
+            InvalidTileDefinitionError,
+            InvalidSupertileDefinitionError,
         ) as exc:
             raise FlowException(str(exc)) from exc
 

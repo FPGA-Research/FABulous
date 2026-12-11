@@ -102,7 +102,7 @@ def test_gl_rejects_vhdl(
 
     run_cmd(cli, f"run_simulation --gl fst {bitstream}")
 
-    # cmd2 catches the raised InvalidFileType and reports it via exit_code + log.
+    # cmd2 catches the raised InvalidFileTypeError and reports it via exit_code + log.
     assert cli.exit_code != 0
     assert "Verilog-only" in caplog.text
     run_task.assert_not_called()

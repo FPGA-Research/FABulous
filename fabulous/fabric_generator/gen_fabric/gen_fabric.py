@@ -15,7 +15,7 @@ Key features:
 
 from collections.abc import Generator
 
-from fabulous.custom_exception import InvalidFabricDefinition
+from fabulous.custom_exception import InvalidFabricDefinitionError
 from fabulous.fabric_definition.define import (
     IO,
     USER_CLK_PREDECESSOR,
@@ -301,7 +301,7 @@ def generate_fabric(writer: CodeGenerator, fabric: Fabric) -> None:
             for i, j in tile_location_offset:
                 here = fabric.tile[base_y + j][base_x + i]
                 if here is None:
-                    raise InvalidFabricDefinition(
+                    raise InvalidFabricDefinitionError(
                         f"Supertile containing {tile.name} at X{x}Y{y} expects a "
                         f"tile at X{base_x + i}Y{base_y + j}, but the fabric "
                         "cell is NULL."
@@ -339,7 +339,7 @@ def generate_fabric(writer: CodeGenerator, fabric: Fabric) -> None:
                             fabric.common_wire_pair, p.source_name, p.destination_name
                         )
                         if source not in neighbor_outputs:
-                            raise InvalidFabricDefinition(
+                            raise InvalidFabricDefinitionError(
                                 f"Input {p.name} of tile {here.name} at "
                                 f"X{base_x + i}Y{base_y + j} expects {source} from "
                                 f"tile {neighbor.name} at X{neighbor_x}Y{neighbor_y}, "
@@ -380,7 +380,7 @@ def generate_fabric(writer: CodeGenerator, fabric: Fabric) -> None:
             for i, j in tile_location_offset:
                 offset_tile = fabric.tile[base_y + j][base_x + i]
                 if offset_tile is None:
-                    raise InvalidFabricDefinition(
+                    raise InvalidFabricDefinitionError(
                         f"Supertile containing {tile.name} at X{x}Y{y} expects a "
                         f"tile at X{base_x + i}Y{base_y + j}, but the fabric "
                         "cell is NULL."

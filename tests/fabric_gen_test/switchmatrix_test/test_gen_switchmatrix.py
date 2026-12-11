@@ -8,8 +8,8 @@ from typing import cast
 import pytest
 
 from fabulous.custom_exception import (
-    InvalidSwitchMatrixDefinition,
-    InvalidTileDefinition,
+    InvalidSwitchMatrixDefinitionError,
+    InvalidTileDefinitionError,
 )
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.configmem import empty_config_mem
@@ -148,7 +148,9 @@ class TestCsvExportReaderDecides:
         sm = SwitchMatrix(
             matrix_file=Path("x.csv"), connections={"A": ["B", "GND0", "GND0", "C"]}
         )
-        with pytest.raises(InvalidSwitchMatrixDefinition, match="Keep the .list file"):
+        with pytest.raises(
+            InvalidSwitchMatrixDefinitionError, match="Keep the .list file"
+        ):
             sm.to_csv_file(tmp_path / "m.csv", "T")
 
 
@@ -162,13 +164,13 @@ class TestSwitchMatrixValidation:
     def test_csv_rejects_unknown_output(self, tmp_path: Path) -> None:
         csv = tmp_path / "m.csv"
         csv.write_text("T,X\nBOGUS,1\n")
-        with pytest.raises(InvalidSwitchMatrixDefinition):
+        with pytest.raises(InvalidSwitchMatrixDefinitionError):
             SwitchMatrix.from_file(csv, "T", ports=[], bels=[self._bel()])
 
     def test_list_rejects_unknown_input(self, tmp_path: Path) -> None:
         lst = tmp_path / "m.list"
         lst.write_text("A,NOT_A_SIGNAL\n")
-        with pytest.raises(InvalidSwitchMatrixDefinition):
+        with pytest.raises(InvalidSwitchMatrixDefinitionError):
             SwitchMatrix.from_file(lst, "T", ports=[], bels=[self._bel()])
 
     def test_without_ports_skips_validation(self, tmp_path: Path) -> None:
@@ -191,7 +193,9 @@ class TestHdlSwitchMatrix:
     def test_missing_config_bits_header_raises(self, tmp_path: Path) -> None:
         v = tmp_path / "T_switch_matrix.vhdl"
         v.write_text("entity T is end T;\n")
-        with pytest.raises(InvalidSwitchMatrixDefinition, match="NumberOfConfigBits"):
+        with pytest.raises(
+            InvalidSwitchMatrixDefinitionError, match="NumberOfConfigBits"
+        ):
             SwitchMatrix.from_file(v, "T")
 
     def test_generation_skips_hdl_matrix(self, tmp_path: Path) -> None:
@@ -260,7 +264,7 @@ class TestMissingMatrix:
                 if not line.startswith("MATRIX")
             )
         )
-        with pytest.raises(InvalidTileDefinition):
+        with pytest.raises(InvalidTileDefinitionError):
             parse_fabric_csv(project / "fabric.csv")
 
 

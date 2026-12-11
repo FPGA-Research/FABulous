@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from fabulous.custom_exception import InvalidFabricDefinition
+from fabulous.custom_exception import InvalidFabricDefinitionError
 from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.fabric import Fabric, resolve_wire_pair
 from fabulous.fabric_definition.supertile import SuperTile
@@ -306,7 +306,7 @@ def test_supertile_cells_need_exactly_one_complete_placement(
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
     )
 
-    with pytest.raises(InvalidFabricDefinition, match=match):
+    with pytest.raises(InvalidFabricDefinitionError, match=match):
         make_fabric(
             tile=[[tiles[name] for name in row] for row in grid],
             number_of_rows=len(grid),

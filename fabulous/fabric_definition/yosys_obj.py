@@ -8,7 +8,7 @@ from typing import Any, Literal, Self
 
 from loguru import logger
 
-from fabulous.custom_exception import InvalidFileType
+from fabulous.custom_exception import InvalidFileTypeError
 from fabulous.fabulous_settings import get_context
 from fabulous.tools.ghdl import GhdlTool
 from fabulous.tools.yosys import YosysTool
@@ -246,7 +246,7 @@ class YosysJson:
     ------
     FileNotFoundError
         If the JSON file doesn't exist.
-    InvalidFileType
+    InvalidFileTypeError
         If the file type is not .vhd, .vhdl, .v, or .sv.
     ValueError
         If there is a miss match in the VHDL entity and the Yosys top module.
@@ -261,7 +261,7 @@ class YosysJson:
         if not path.exists():
             raise FileNotFoundError(f"File {path} does not exist")
         if path.suffix not in {".vhd", ".vhdl", ".v", ".sv"}:
-            raise InvalidFileType(
+            raise InvalidFileTypeError(
                 f"Unsupported HDL file type: {path.suffix}. "
                 f"Supported types are .vhd, .vhdl, .v, .sv"
             )

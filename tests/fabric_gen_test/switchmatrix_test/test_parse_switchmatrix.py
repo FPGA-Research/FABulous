@@ -6,9 +6,9 @@ from typing import Literal
 import pytest
 
 from fabulous.custom_exception import (
-    InvalidListFileDefinition,
-    InvalidPortType,
-    InvalidSwitchMatrixDefinition,
+    InvalidListFileDefinitionError,
+    InvalidPortTypeError,
+    InvalidSwitchMatrixDefinitionError,
 )
 from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.define import IO, Direction
@@ -109,7 +109,7 @@ def test_expand_list_ports(
         pytest.param(
             "T,D0,D1,D2\nSRC,0,foo,1\n",
             None,
-            InvalidSwitchMatrixDefinition,
+            InvalidSwitchMatrixDefinitionError,
             id="non_integer_cell_value",
         ),
     ],
@@ -196,14 +196,14 @@ def test_parse_matrix_legacy_column_order(tmp_path: Path) -> None:
             {"test.list": "A,B\nA,C\nA,B\n"},
             "pair",
             None,
-            InvalidListFileDefinition,
+            InvalidListFileDefinitionError,
             id="repeated_pair",
         ),
         pytest.param(
             {"test.list": "A,B\nINCLUDE,inc.list\n", "inc.list": "A,B\n"},
             "pair",
             None,
-            InvalidListFileDefinition,
+            InvalidListFileDefinitionError,
             id="repeated_pair_through_include",
         ),
         pytest.param(
@@ -245,14 +245,14 @@ def test_parse_matrix_legacy_column_order(tmp_path: Path) -> None:
             {"test.list": "A,B,C\n"},
             "pair",
             None,
-            InvalidListFileDefinition,
+            InvalidListFileDefinitionError,
             id="invalid_format",
         ),
         pytest.param(
             {"test.list": "[A|B|C]END,[X|Y]END\n"},
             "pair",
             None,
-            InvalidListFileDefinition,
+            InvalidListFileDefinitionError,
             id="mismatched_expansion_count",
         ),
     ],
@@ -302,17 +302,17 @@ class TestParseSJumpPortLine:
         assert port.name == "Q"
 
     def test_both_non_null_rejected(self) -> None:
-        with pytest.raises(InvalidPortType, match="exactly one of source"):
+        with pytest.raises(InvalidPortTypeError, match="exactly one of source"):
             parse_port_line("SJUMP,A,0,0,Q,8")
 
     def test_both_null_rejected(self) -> None:
-        with pytest.raises(InvalidPortType, match="exactly one of source"):
+        with pytest.raises(InvalidPortTypeError, match="exactly one of source"):
             parse_port_line("SJUMP,NULL,0,0,NULL,8")
 
     def test_nonzero_offset_rejected(self) -> None:
-        with pytest.raises(InvalidPortType, match="offset must be 0,0"):
+        with pytest.raises(InvalidPortTypeError, match="offset must be 0,0"):
             parse_port_line("SJUMP,A,1,0,NULL,8")
-        with pytest.raises(InvalidPortType, match="offset must be 0,0"):
+        with pytest.raises(InvalidPortTypeError, match="offset must be 0,0"):
             parse_port_line("SJUMP,NULL,0,-1,Q,8")
 
 
@@ -378,5 +378,5 @@ class TestSuperTileMatrixValidation:
         if error_match is None:
             validate_super_tile_matrix(st, connections, path)
         else:
-            with pytest.raises(InvalidSwitchMatrixDefinition, match=error_match):
+            with pytest.raises(InvalidSwitchMatrixDefinitionError, match=error_match):
                 validate_super_tile_matrix(st, connections, path)

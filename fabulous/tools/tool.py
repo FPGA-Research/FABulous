@@ -29,7 +29,7 @@ from packaging.specifiers import SpecifierSet
 from packaging.version import InvalidVersion, Version
 from pydantic import TypeAdapter
 
-from fabulous.custom_exception import UnsupportedToolVersion
+from fabulous.custom_exception import UnsupportedToolVersionError
 
 
 @cache
@@ -190,7 +190,7 @@ class Tool(ABC):
 
         Raises
         ------
-        UnsupportedToolVersion
+        UnsupportedToolVersionError
             If the executable's version does not match the specifier set
             `tool_versions.toml` pins for `COMMAND`.
         """
@@ -214,7 +214,7 @@ class Tool(ABC):
                     f" {found} is a pre-release, which sorts before {release} "
                     f"under PEP 440. Use the {release} release or later."
                 )
-            raise UnsupportedToolVersion(message)
+            raise UnsupportedToolVersionError(message)
 
     @classmethod
     def run(
