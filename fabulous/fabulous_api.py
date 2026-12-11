@@ -14,7 +14,7 @@ from loguru import logger
 
 from fabulous.fabric_cad.gen_bitstream_spec import generate_bitstream_spec
 from fabulous.fabric_cad.gen_design_top_wrapper import generate_user_design_top_wrapper
-from fabulous.fabric_cad.timing_model.FABulous_timing_model_interface import (
+from fabulous.fabric_cad.timing_model.fabulous_timing_model_interface import (
     FABulousTimingModelInterface,
 )
 from fabulous.fabric_cad.timing_model.models import (
@@ -102,7 +102,7 @@ def _resolve_pdk(pdk: str | None, pdk_root: Path | None) -> tuple[str, Path]:
     return pdk, pdk_root
 
 
-class FABulous_API:
+class FABulousAPI:
     """Class for managing fabric and geometry generation.
 
     This class parses fabric data from 'fabric.csv', generates fabric layouts,

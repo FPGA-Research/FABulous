@@ -1,6 +1,6 @@
 """Generated I/O definition module.
 
-This module contains the Gen_IO class which represents generated I/O ports for FPGA
+This module contains the GenIO class which represents generated I/O ports for FPGA
 fabric tiles. These are automatically generated I/O interfaces that connect fabric
 internals to external pins.
 """
@@ -11,7 +11,7 @@ from fabulous.fabric_definition.define import IO
 
 
 @dataclass
-class Gen_IO:
+class GenIO:
     """Store information about a generated IO port (GEN_IO).
 
     The information are parsed from the `GEN_IO` definitions in the tile CSV file.

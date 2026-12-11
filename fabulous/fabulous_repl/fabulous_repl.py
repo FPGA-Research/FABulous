@@ -52,7 +52,7 @@ from loguru import logger
 
 from fabulous.custom_exception import CommandError, PluginError
 from fabulous.fabric_definition.define import HDLType
-from fabulous.fabulous_api import FABulous_API
+from fabulous.fabulous_api import FABulousAPI
 from fabulous.fabulous_repl.cmd_fabric_gen import FabricGenCommandSet
 from fabulous.fabulous_repl.cmd_gui import GuiCommandSet
 from fabulous.fabulous_repl.cmd_helper import HelperCommandSet
@@ -143,7 +143,7 @@ class FABulousREPL(Cmd):
         Introduction message displayed when REPL starts
     prompt : str
         Command prompt string displayed to users
-    fabulous_api : FABulous_API
+    fabulous_api : FABulousAPI
         Instance of the FABulous API for fabric operations
     project_dir : Path
         Current project directory path
@@ -174,7 +174,7 @@ class FABulousREPL(Cmd):
 
     intro: str = INTO_STRING
     prompt: str = "FABulous> "
-    fabulous_api: FABulous_API
+    fabulous_api: FABulousAPI
     project_dir: Path
     all_tile: list[str]
     csv_file: Path
@@ -237,7 +237,7 @@ class FABulousREPL(Cmd):
         except (ValueError, PluginError) as exc:
             logger.critical(f"Cannot build a code generator for {writer_type!r}: {exc}")
             sys.exit(1)
-        self.fabulous_api = FABulous_API(writer, plugin_manager=self.plugin_manager)
+        self.fabulous_api = FABulousAPI(writer, plugin_manager=self.plugin_manager)
 
         self.project_dir = get_context().proj_dir
         self.add_settable(

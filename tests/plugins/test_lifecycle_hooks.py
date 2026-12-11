@@ -7,10 +7,10 @@ import pytest
 from cmd2 import CommandSet
 
 from fabulous.custom_exception import PluginError
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
-from fabulous.fabulous_api import FABulous_API
+from fabulous.fabulous_api import FABulousAPI
 from fabulous.plugins import hookspecs
 from fabulous.plugins.manager import PluginManager
 
@@ -82,7 +82,7 @@ def test_hookimpl_may_omit_spec_arguments() -> None:
     manager = _manager_with("spy", _Spy())
 
     manager.notify_fabric_loaded(
-        FABulous_API(VerilogCodeGenerator(), plugin_manager=manager)
+        FABulousAPI(VerilogCodeGenerator(), plugin_manager=manager)
     )
 
     assert fired == [True]

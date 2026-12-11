@@ -11,9 +11,9 @@ from fabulous.fabric_generator.gds_generator.script.odb_power import (
 from fabulous.fabric_generator.gds_generator.script.odb_protocol import (
     OdbBlockLike,
     OdbBPinLike,
+    OdbBTermLike,
     OdbNetLike,
     OdbSWireLike,
-    odbBTermLike,
 )
 
 
@@ -169,7 +169,7 @@ class FakeNet:
 class FakeBPin:
     """Fake boundary pin."""
 
-    def __init__(self, bterm: odbBTermLike) -> None:
+    def __init__(self, bterm: OdbBTermLike) -> None:
         self._bterm = bterm
         self._status = None
 
@@ -283,7 +283,7 @@ class FakeOdb:
     def dbBTerm(self) -> FakeBTermFactory:
         return FakeBTermFactory()
 
-    def dbBPin_create(self, bterm: odbBTermLike) -> FakeBPin:
+    def dbBPin_create(self, bterm: OdbBTermLike) -> FakeBPin:
         return FakeBPin(bterm)
 
     def dbSBox_create(

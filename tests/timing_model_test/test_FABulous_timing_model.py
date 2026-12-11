@@ -3,8 +3,8 @@ from typing import cast
 
 import pytest
 
-import fabulous.fabric_cad.timing_model.FABulous_timing_model as tm_mod
-from fabulous.fabric_cad.timing_model.FABulous_timing_model import (
+import fabulous.fabric_cad.timing_model.fabulous_timing_model as tm_mod
+from fabulous.fabric_cad.timing_model.fabulous_timing_model import (
     CadTools,
     FABulousTileTimingModel,
 )

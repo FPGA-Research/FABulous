@@ -6,7 +6,7 @@ from typing import Self
 from librelane.config.variable import Variable
 from librelane.flows.flow import FlowException
 
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
 from fabulous.fabric_generator.gds_generator.flows.fabric_macro_flow import (

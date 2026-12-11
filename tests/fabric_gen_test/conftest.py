@@ -500,10 +500,10 @@ def code_generator_factory(tmp_path: Path) -> Callable[[str, str], CodeGenerator
     """Create code generators with temporary output files."""
 
     def _create_generator(extension: str, name: str = "test_output") -> CodeGenerator:
-        from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+        from fabulous.fabric_generator.code_generator.code_generator_verilog import (
             VerilogCodeGenerator,
         )
-        from fabulous.fabric_generator.code_generator.code_generator_VHDL import (
+        from fabulous.fabric_generator.code_generator.code_generator_vhdl import (
             VHDLCodeGenerator,
         )
 

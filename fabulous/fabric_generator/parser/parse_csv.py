@@ -36,7 +36,7 @@ from fabulous.fabric_definition.define import (
     Side,
 )
 from fabulous.fabric_definition.fabric import Fabric
-from fabulous.fabric_definition.gen_io import Gen_IO
+from fabulous.fabric_definition.gen_io import GenIO
 from fabulous.fabric_definition.port import NULL_PORT_NAME, TilePort
 from fabulous.fabric_definition.supertile import SuperTile, super_tile_directory
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
@@ -354,7 +354,7 @@ def parse_tiles_csv(
         bels: list[Bel] = []
         matrix_dir: Path | None = None
         config_mem_csv: Path | None = None
-        gen_ios: list[Gen_IO] = []
+        gen_ios: list[GenIO] = []
         with_user_clk = False
         tile_carry: dict[str, dict[IO, str]] = {}
         local_shared_ports: dict[str, list[TilePort]] = {}
@@ -494,7 +494,7 @@ def parse_tiles_csv(
 
                 if temp[3] not in (gio.prefix for gio in gen_ios):
                     gen_ios.append(
-                        Gen_IO(
+                        GenIO(
                             temp[3],
                             int(temp[1]),
                             IO[temp[2]],

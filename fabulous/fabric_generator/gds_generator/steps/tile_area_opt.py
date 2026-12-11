@@ -10,9 +10,7 @@ from librelane.flows.flow import FlowException
 from librelane.logging.logger import info
 from librelane.state.design_format import DesignFormat
 from librelane.state.state import State
-from librelane.steps import checker as Checker
-from librelane.steps import odb as Odb
-from librelane.steps import openroad as OpenROAD
+from librelane.steps import Checker, Odb, OpenROAD
 from librelane.steps.step import MetricsUpdate, Step, ViewsUpdate
 
 from fabulous.fabric_generator.gds_generator.helper import (
@@ -29,7 +27,7 @@ from fabulous.fabric_generator.gds_generator.steps.common_variables import (
 from fabulous.fabric_generator.gds_generator.steps.diodes_on_ports import (
     FABulousDiodesOnPorts,
 )
-from fabulous.fabric_generator.gds_generator.steps.tile_IO_placement import (
+from fabulous.fabric_generator.gds_generator.steps.tile_io_placement import (
     FABulousTileIOPlacement,
 )
 from fabulous.fabric_generator.gds_generator.steps.tile_pdn import FABulousTilePDN

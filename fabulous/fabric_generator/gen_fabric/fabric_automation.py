@@ -13,13 +13,13 @@ from loguru import logger
 from fabulous.custom_exception import InvalidFileType, InvalidPortType, SpecMissMatch
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.define import IO, HDLType, MultiplexerStyle
-from fabulous.fabric_definition.gen_io import Gen_IO
+from fabulous.fabric_definition.gen_io import GenIO
 from fabulous.fabric_definition.port import TilePort
 from fabulous.fabric_generator.code_generator.code_generator import CodeGenerator
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
-from fabulous.fabric_generator.code_generator.code_generator_VHDL import (
+from fabulous.fabric_generator.code_generator.code_generator_vhdl import (
     VHDLCodeGenerator,
 )
 from fabulous.fabric_generator.parser.parse_hdl import parse_bel_file
@@ -970,7 +970,7 @@ def add_bels_to_prim(
 
 
 def gen_io_bel(
-    gen_ios: list[Gen_IO],
+    gen_ios: list[GenIO],
     bel_path: Path,
     overwrite: bool = True,
     multiplexer_style: MultiplexerStyle = MultiplexerStyle.CUSTOM,
@@ -979,7 +979,7 @@ def gen_io_bel(
 
     Parameters
     ----------
-    gen_ios : list[Gen_IO]
+    gen_ios : list[GenIO]
         List of Generative IOs to generate the IO BEL.
     bel_path : Path
         Name of the BEL to be generated.
@@ -1030,13 +1030,13 @@ def gen_io_bel(
     )
     writer.out_file_name = bel_path
 
-    logger.info(f"Generating Gen_IO BEL {bel_name} in {bel_path}")
+    logger.info(f"Generating GenIO BEL {bel_name} in {bel_path}")
     if bel_path.exists():
         if overwrite:
-            logger.info(f"Overwriting existing Gen_IO BEL file: {bel_path}")
+            logger.info(f"Overwriting existing GenIO BEL file: {bel_path}")
             bel_path.unlink()
         else:
-            logger.info(f"Return existing Gen_IO BEL file: {bel_path}")
+            logger.info(f"Return existing GenIO BEL file: {bel_path}")
             return parse_bel_file(bel_path, "")
 
     config_bits = 0

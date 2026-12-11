@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from fabulous.fabric_cad.timing_model.FABulous_timing_model_interface import (
+from fabulous.fabric_cad.timing_model.fabulous_timing_model_interface import (
     FABulousTimingModelInterface,
 )
 from fabulous.fabric_cad.timing_model.models import TimingModelTarget
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabric_definition.fabric import Fabric
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
 from fabulous.plugins import hookspecs

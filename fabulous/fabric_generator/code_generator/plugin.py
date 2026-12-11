@@ -1,10 +1,10 @@
 """Built-in plugin registering the Verilog and VHDL code generators."""
 
 from fabulous.fabric_definition.define import HDLType
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
-from fabulous.fabric_generator.code_generator.code_generator_VHDL import (
+from fabulous.fabric_generator.code_generator.code_generator_vhdl import (
     VHDLCodeGenerator,
 )
 from fabulous.plugins import hookimpl
