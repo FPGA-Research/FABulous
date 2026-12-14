@@ -4,7 +4,9 @@ Each case edits a copy of a 2.2.0 reference project. The checker must report eve
 functional fault and accept every edit that preserves behaviour.
 """
 
+import os
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,6 +14,7 @@ import pytest
 
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabulous_settings import init_context
+from tests.equivalence import EquivalenceFailure, parse_project_cached
 from tests.reference_test.reference_projects_test import (
     load_reference_projects_config,
 )
@@ -413,15 +416,43 @@ def apply_edits(project: Path, edits: tuple[Edit, ...]) -> None:
         path.write_text(text.replace(edit.old, edit.new))
 
 
-@pytest.mark.parametrize("mutation", MUTATIONS, ids=lambda mutation: mutation.name)
-def test_checker_verdict(
+def _run_mutation(
     mutation: Mutation,
+    reference: Path,
+    models_pack: Path,
+    case_root: Path,
+) -> tuple[Mutation, list[EquivalenceFailure]]:
+    """Copy `reference`, apply `mutation`, and return its equivalence failures."""
+    mutated = case_root / reference.name
+    shutil.copytree(reference, mutated, symlinks=True)
+    apply_edits(mutated, mutation.edits)
+    failures = check_rtl_equivalence(
+        reference=reference,
+        regenerated=mutated,
+        models_pack=models_pack,
+        language=mutation.language,
+        top="eFPGA_top",
+        work_dir=case_root / "equivalence",
+    )
+    return mutation, failures
+
+
+@pytest.mark.parametrize(
+    "language",
+    [HDLType.VERILOG, HDLType.VHDL],
+    ids=lambda lang: lang.value,
+)
+def test_checker_verdict(
+    language: HDLType,
     config_path: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The checker reports `mutation` exactly when it changes behaviour."""
-    language = mutation.language
+    """The checker reports each `language` mutation iff it changes behaviour.
+
+    Grouping by language parses the reference (`gold`) design and populates the
+    per-file source cache once per runner, then checks all mutations concurrently.
+    """
     project_name = REFERENCE_PROJECT_NAMES[language]
     configured = {
         project.name: project.path
@@ -434,20 +465,36 @@ def test_checker_verdict(
             "or deselect rtl_equivalence_mutation_test.py."
         )
     reference = configured[project_name]
-    mutated = tmp_path / reference.name
-    shutil.copytree(reference, mutated, symlinks=True)
-    apply_edits(mutated, mutation.edits)
-    monkeypatch.setenv("FAB_PROJ_DIR", str(mutated))
+    models_pack = MODELS_PACKS[language]
+    monkeypatch.setenv("FAB_PROJ_DIR", str(reference))
     monkeypatch.setenv("FAB_PROJ_LANG", language.upper())
-    init_context(mutated)
+    init_context(reference)
 
-    failures = check_rtl_equivalence(
-        reference=reference,
-        regenerated=mutated,
-        models_pack=MODELS_PACKS[language],
+    # Warm the shared gold design and per-file source caches once on the main thread.
+    parse_project_cached(
+        project=reference,
+        models_pack=reference / models_pack,
         language=language,
         top="eFPGA_top",
-        work_dir=tmp_path / "equivalence",
+        tag="gold",
     )
 
-    assert bool(failures) == mutation.functional, failures
+    mutations = [m for m in MUTATIONS if m.language == language]
+    max_workers = min(4, len(mutations), os.cpu_count() or 1)
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        results = list(
+            pool.map(
+                lambda m: _run_mutation(m, reference, models_pack, tmp_path / m.name),
+                mutations,
+            )
+        )
+
+    mismatches = [
+        (mutation.name, mutation.functional, failures)
+        for mutation, failures in results
+        if bool(failures) != mutation.functional
+    ]
+    assert not mismatches, "\n".join(
+        f"{name}: expected functional={expected}, got failures={failures}"
+        for name, expected, failures in mismatches
+    )

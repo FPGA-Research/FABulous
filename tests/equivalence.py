@@ -21,6 +21,7 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -99,6 +100,7 @@ def fabric_files(
     ]
 
 
+_CACHE_LOCK = threading.Lock()
 _UNIQUE_SOURCES_CACHE: dict[str, dict[str, Any]] = {}
 _VHDL_PACK_PREFIXES_CACHE: dict[str, tuple[str, ...]] = {}
 
@@ -154,12 +156,14 @@ def unique_sources(files: list[Path], work_dir: Path) -> list[Path]:
         seen_hashes.add(digest)
         deduped_entries.append((path, digest))
 
-        if digest not in _UNIQUE_SOURCES_CACHE:
+        with _CACHE_LOCK:
+            in_mem = digest in _UNIQUE_SOURCES_CACHE
+        if not in_mem:
             disk_file = disk_cache_dir / f"{digest}.json"
             if disk_file.is_file():
-                _UNIQUE_SOURCES_CACHE[digest] = json.loads(
-                    disk_file.read_text(encoding="utf-8")
-                )
+                loaded = json.loads(disk_file.read_text(encoding="utf-8"))
+                with _CACHE_LOCK:
+                    _UNIQUE_SOURCES_CACHE[digest] = loaded
             else:
                 missing_netlists.append(
                     (
@@ -177,13 +181,15 @@ def unique_sources(files: list[Path], work_dir: Path) -> list[Path]:
         )
         for _, netlist, digest in missing_netlists:
             defined = json.loads(netlist.read_text())["modules"]
-            _UNIQUE_SOURCES_CACHE[digest] = defined
+            with _CACHE_LOCK:
+                _UNIQUE_SOURCES_CACHE[digest] = defined
             _write_json_atomic(disk_cache_dir / f"{digest}.json", defined)
 
     definitions: dict[str, tuple[Path, Any]] = {}
     sources: list[Path] = []
     for path, digest in deduped_entries:
-        defined = _UNIQUE_SOURCES_CACHE[digest]
+        with _CACHE_LOCK:
+            defined = _UNIQUE_SOURCES_CACHE[digest]
         is_techmap_rule = any(
             name.removeprefix("\\").startswith("$") for name in defined
         )
@@ -210,21 +216,24 @@ def vhdl_pack_prefixes(models_pack: Path, library: Path) -> tuple[str, ...]:
     digest = hashlib.sha256(
         f"{GhdlTool.executable()}\0".encode() + models_pack.read_bytes()
     ).hexdigest()
-    cached = _VHDL_PACK_PREFIXES_CACHE.get(digest)
+    with _CACHE_LOCK:
+        cached = _VHDL_PACK_PREFIXES_CACHE.get(digest)
     if cached is not None:
         return cached
 
     disk_file = _equivalence_cache_root() / "vhdl_pack_prefixes" / f"{digest}.json"
     if disk_file.is_file():
         cached = tuple(json.loads(disk_file.read_text(encoding="utf-8")))
-        _VHDL_PACK_PREFIXES_CACHE[digest] = cached
+        with _CACHE_LOCK:
+            _VHDL_PACK_PREFIXES_CACHE[digest] = cached
         return cached
 
     entities = GhdlTool.analyze(
         files=[models_pack], workdir=library, flags=GHDL_ANALYSIS_FLAGS
     )
     prefixes = tuple(f"{entity}_B" for entity in entities)
-    _VHDL_PACK_PREFIXES_CACHE[digest] = prefixes
+    with _CACHE_LOCK:
+        _VHDL_PACK_PREFIXES_CACHE[digest] = prefixes
     _write_json_atomic(disk_file, list(prefixes))
     return prefixes
 
@@ -549,7 +558,10 @@ def prove_modules(
             (module, sorted({kind for kind, _ in gold_project_instances.values()}))
         )
 
-    with ThreadPoolExecutor() as pool:
+    if not jobs:
+        return failures
+
+    with ThreadPoolExecutor(max_workers=min(len(jobs), os.cpu_count() or 1)) as pool:
         results = pool.map(
             lambda job: _check_module(
                 module=job[1][0],
