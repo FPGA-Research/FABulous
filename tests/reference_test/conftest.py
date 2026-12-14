@@ -1,5 +1,6 @@
 """Pytest configuration and fixtures for reference testing."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -64,7 +65,10 @@ def pytest_configure(config: pytest.Config) -> None:
     _session_config.projects_conf = Path(
         config.getoption("--reference-projects-config")
     )
-    _session_config.download_projects = config.getoption("--download-projects")
+    _session_config.download_projects = (
+        config.getoption("--download-projects")
+        and os.environ.get("FABULOUS_SKIP_REF_DOWNLOAD") != "1"
+    )
     _session_config.verbose = config.getoption("-v") > 0
 
     if _session_config.download_projects:

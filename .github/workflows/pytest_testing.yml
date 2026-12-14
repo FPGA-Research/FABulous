@@ -129,6 +129,7 @@ jobs:
       - name: Run pytest
         env:
           FABULOUS_TEST_CACHE_DIR: ${{ runner.temp }}/fabulous-test-cache
+          FABULOUS_SKIP_REF_DOWNLOAD: "1"
         run: |
           echo "Running pytest in '${{ matrix.environment }}' environment"
           rm -f .coverage* || true
@@ -146,7 +147,7 @@ jobs:
             --durations-out .test_durations
             --coverage-prefix .coverage
             --
-            -v -x --runslow --no-download-projects
+            -v -x --runslow
             --cov=fabulous --cov-branch --cov-config=pyproject.toml --cov-report=
           )
           if [ "${{ matrix.environment }}" = "nix" ]; then

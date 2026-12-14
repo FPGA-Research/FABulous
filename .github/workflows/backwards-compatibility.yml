@@ -41,8 +41,8 @@ jobs:
       - uses: ./.github/actions/prepare_FABulous_container
       - name: Generate project with base branch FABulous
         run: |
-          uv sync --directory _base_repo --locked --no-dev
-          uv run --directory _base_repo FABulous -c /tmp/demo_${{ matrix.type }} -w ${{ matrix.type }}
+          uv sync --directory _base_repo --python "$pythonLocation/bin/python" --locked --no-dev
+          uv run --directory _base_repo --no-sync FABulous -c /tmp/demo_${{ matrix.type }} -w ${{ matrix.type }}
           rm -rf _base_repo
       - name: Run fabric generator flow and simulation with FABulous makefile
         run: |
