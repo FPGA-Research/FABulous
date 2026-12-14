@@ -438,20 +438,24 @@ def _run_mutation(
 
 
 @pytest.mark.parametrize(
-    "language",
-    [HDLType.VERILOG, HDLType.VHDL],
-    ids=lambda lang: lang.value,
+    ("language", "functional_filter"),
+    [
+        pytest.param(HDLType.VERILOG, True, id="verilog-functional"),
+        pytest.param(HDLType.VERILOG, False, id="verilog-cosmetic"),
+        pytest.param(HDLType.VHDL, None, id="vhdl"),
+    ],
 )
 def test_checker_verdict(
     language: HDLType,
+    functional_filter: bool | None,
     config_path: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The checker reports each `language` mutation iff it changes behaviour.
+    """The checker reports each mutation in the batch iff it changes behaviour.
 
     Grouping by language parses the reference (`gold`) design and populates the
-    per-file source cache once per runner, then checks all mutations concurrently.
+    per-file source cache once per batch, then checks mutations concurrently.
     """
     project_name = REFERENCE_PROJECT_NAMES[language]
     configured = {
@@ -479,7 +483,12 @@ def test_checker_verdict(
         tag="gold",
     )
 
-    mutations = [m for m in MUTATIONS if m.language == language]
+    mutations = [
+        m
+        for m in MUTATIONS
+        if m.language == language
+        and (functional_filter is None or m.functional is functional_filter)
+    ]
     max_workers = min(4, len(mutations), os.cpu_count() or 1)
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         results = list(
