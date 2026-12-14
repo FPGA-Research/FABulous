@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.13'",
@@ -1279,7 +1279,7 @@ wheels = [
 
 [[package]]
 name = "librelane"
-version = "3.1.0.dev8"
+version = "3.1.0rc1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ciel" },
@@ -1297,9 +1297,9 @@ dependencies = [
     { name = "semver" },
     { name = "yamlcore" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d2/e8/3b1fdec1cf90e6489c716a156783f47030380e78e1a88ef07fe053821356/librelane-3.1.0.dev8.tar.gz", hash = "sha256:f8531172b1b28e896b10411ab3fa7564dee6277905ba3263850d122696d1e1df", size = 317779, upload-time = "2026-11-28T15:55:05.082Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/94/fc/ecbfb10c6d4d2df5ea2dbc744618c45286c601ae832c624628ac5e2329b7/librelane-3.1.0rc1.tar.gz", hash = "sha256:c2dc0ec9a3742ad9acb1c67c4e1caf782bea701e6b59cd9cb5c2eb7e7080efa5", size = 320281, upload-time = "2026-12-07T14:42:39.803Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4e/ed/cf8b6b89d828bd49735442e636947a60033d48304a1fec2bc32d78b56192/librelane-3.1.0.dev8-py3-none-any.whl", hash = "sha256:afd90960d16e2f490d6d26c9cd481669069787a8e7a87a090ef9f8c85cde4bf0", size = 438051, upload-time = "2026-11-28T15:55:03.613Z" },
+    { url = "https://files.pythonhosted.org/packages/28/9f/c3b1e37507b48cc6be6f5bd9dd96188c65af07cc7384d260fd9a35c01c2d/librelane-3.1.0rc1-py3-none-any.whl", hash = "sha256:d7475c0515764cf084f8c1c69a8cb05df00381b399bde928fd0af5f1fe4a05bb", size = 442958, upload-time = "2026-12-07T14:42:38.22Z" },
 ]
 
 [[package]]
@@ -3497,14 +3497,14 @@ sdist = { url = "https://files.pythonhosted.org/packages/03/86/cd085f8278831a867
 
 [[package]]
 name = "yamlcore"
-version = "0.0.4"
+version = "0.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/eb/d4/113dfc4c85f945de13b045a20eca50be5f6efa33342d9a9bd6162d26b288/yamlcore-0.0.4.tar.gz", hash = "sha256:c2b1a08dd117cf76a70ee124e936b3c568b0b5c4e5131e69b513f4a877a44881", size = 10456, upload-time = "2024-10-09T17:26:02.601Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f2/ff/d96b723fe194349df8547f26324146bd3f60e7c0c5ccbc39717ebb462e86/yamlcore-0.1.1.tar.gz", hash = "sha256:7a3a7e83e659b7b282610b70a632ff27708b3315ac884890c0382476bf453f28", size = 10644, upload-time = "2026-11-11T18:04:11.244Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b1/47/632498fd9a3fe4f175e5de71162dd8cd9b2141180a98f0bef6af293aeaa6/yamlcore-0.0.4-py3-none-any.whl", hash = "sha256:f82a7f7d16baf6531a8c3266b0b63ece251ee2abaf2b9eee040a2f64c8fc618d", size = 5969, upload-time = "2024-10-09T17:26:01.507Z" },
+    { url = "https://files.pythonhosted.org/packages/d6/80/17597c65886db896fcd3d9d272156f269b42792ed6ba29b2b327c9b6265a/yamlcore-0.1.1-py3-none-any.whl", hash = "sha256:85adda6abfe2ed6b13c80818d6b733f286bd6685314f7e6705321f4477f2dba1", size = 6055, upload-time = "2026-11-11T18:04:10.032Z" },
 ]
 
 [[package]]
