@@ -114,7 +114,9 @@ select = [
 # - PYI063: https://docs.astral.sh/ruff/rules/pep484-style-positional-only-parameter/
 # - TRY003: https://docs.astral.sh/ruff/rules/raise-vanilla-args/
 # - S603: fires on every subprocess call, with no code change that clears it
-ignore = ["TRY003", "S603"]
+# - S105, S106, S107: match names such as `token` as passwords; FABulous holds no secrets
+# - S608: SQL injection; FABulous runs no SQL
+ignore = ["TRY003", "S603", "S105", "S106", "S107", "S608"]
 
 # Allow fix for all enabled rules (when `--fix`) is provided.
 fixable = ["ALL"]
