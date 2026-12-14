@@ -22,8 +22,8 @@ let
     else
       pkgs.callPackage (./tools + "/${toolName}.nix") baseArgs;
 
-  # GHDL: pre-built binaries for both platforms
-  ghdl =
+  # GHDL: pre-built binaries where upstream provides them
+  ghdl-bin =
     let
       tarball =
         if pkgs.stdenv.isLinux then
@@ -38,7 +38,7 @@ let
     };
 in
 {
-  inherit ghdl;
+  ghdl = if pkgs.stdenv.hostPlatform.system == "aarch64-linux" then pkgs.ghdl-llvm else ghdl-bin;
 
   nextpnr = buildTool "nextpnr";
   fabulator = buildTool "fabulator";
