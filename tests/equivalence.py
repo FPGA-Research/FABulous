@@ -362,24 +362,27 @@ def parse_project_cached(
     return cached_design
 
 
+def _strip_src_attributes(obj: object) -> object:
+    """Recursively copy a Yosys JSON value without `src` attribute entries."""
+    if isinstance(obj, dict):
+        return {
+            k: (
+                {ak: av for ak, av in v.items() if ak != "src"}
+                if k == "attributes" and isinstance(v, dict)
+                else _strip_src_attributes(v)
+            )
+            for k, v in obj.items()
+        }
+    if isinstance(obj, list):
+        return [_strip_src_attributes(v) for v in obj]
+    return obj
+
+
 def _normalize_module(module_body: dict[str, Any]) -> dict[str, Any]:
     """Return `module_body` with `src` entries removed from `attributes` dicts."""
-
-    def _clean(obj: Any) -> Any:  # noqa: ANN401
-        if isinstance(obj, dict):
-            return {
-                k: (
-                    {ak: av for ak, av in v.items() if ak != "src"}
-                    if k == "attributes" and isinstance(v, dict)
-                    else _clean(v)
-                )
-                for k, v in obj.items()
-            }
-        if isinstance(obj, list):
-            return [_clean(v) for v in obj]
-        return obj
-
-    return _clean(module_body)
+    cleaned = _strip_src_attributes(module_body)
+    assert isinstance(cleaned, dict)
+    return cleaned
 
 
 def _module_cone_identical(

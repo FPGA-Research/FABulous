@@ -215,8 +215,7 @@ ogp_site_url = "https://fabulous.readthedocs.io/en/latest/"
 ogp_site_name = "FABulous: Open-Source Embedded FPGA Framework"
 ogp_description_length = 200
 ogp_image = "_static/figs/FABulouslogo_wide_2.png"
-# Rendering a matplotlib social-card PNG per HTML/AutoAPI page adds ~1-2 min to
-# PR doc checks; keep it enabled on Read the Docs where the cards are published.
+# Only render per-page matplotlib social-card PNGs on Read the Docs.
 ogp_social_cards = {
     "enable": os.environ.get("READTHEDOCS") == "True",
     "image": "_static/figs/FABulouslogo_wide_2.png",
@@ -298,7 +297,7 @@ autoapi_own_page_level = (
 # remove_from_toctrees = ["generated_doc/FABulous/*/index.rst"]  # Disabled to ensure content accessibility
 
 
-def strip_redundant_rtype_fields(app, domain, objtype, contentnode) -> None:  # noqa: ARG001
+def strip_redundant_rtype_fields(_app, domain, objtype, contentnode) -> None:
     """Remove redundant return-type field blocks for documented callables."""
     if domain != "py" or objtype not in {"function", "method"}:
         return

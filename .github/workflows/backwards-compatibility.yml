@@ -16,10 +16,8 @@ permissions:
   contents: read
 
 jobs:
-  # Single job per language: generating the base-branch project only copies
-  # template files (no EDA toolchain needed), so checking out both refs lets us
-  # run prepare_FABulous_container once instead of twice and skips the artifact
-  # round-trip.
+  # Generating the base project only copies templates, so check out both refs in
+  # one job and run prepare_FABulous_container once.
   run_simulation:
     name: Run simulation with PR branch against base project (${{ matrix.name }})
     # ghdl/setup-ghdl reads its OS matrix from the GHDL release inventory.json; v6.0.0 has no Ubuntu 26.04 build.

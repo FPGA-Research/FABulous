@@ -21,7 +21,7 @@ _SCOPE_PROJECT = "Project Specific Environment Variables"
 _SCOPE_ORDER = [_SCOPE_GLOBAL, _SCOPE_PROJECT]
 
 
-def setup(app: Sphinx) -> dict[str, str | bool]:  # noqa: ARG001
+def setup(app: Sphinx) -> dict[str, str | bool]:
     """Set up the Sphinx extension.
 
     Parameters
@@ -42,7 +42,7 @@ def setup(app: Sphinx) -> dict[str, str | bool]:  # noqa: ARG001
     }
 
 
-def generate_module_docs(app: Sphinx, conf: Config) -> None:  # noqa: ARG001
+def generate_module_docs(app: Sphinx, conf: Config) -> None:
     """Generate FABulous configuration variable documentation.
 
     Parameters
@@ -58,8 +58,7 @@ def generate_module_docs(app: Sphinx, conf: Config) -> None:  # noqa: ARG001
         If documentation generation fails.
     """
     try:
-        conf_py_path: str = conf._raw_config["__file__"]  # noqa: SLF001
-        doc_root_dir: Path = Path(conf_py_path).parent
+        doc_root_dir = Path(app.srcdir)
 
         template_relpath: str = conf.templates_path[0]
         all_templates_path = doc_root_dir / template_relpath

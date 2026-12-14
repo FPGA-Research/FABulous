@@ -57,7 +57,6 @@ def run_pytest_group(
     durations_path = group_dir / DURATIONS_FILE
     pytest_cache_dir = group_dir / ".pytest_cache"
 
-    # Copy the initial durations file to the group's isolated path
     if (TEMP_RUN_DIR / DURATIONS_FILE).exists():
         shutil.copy(TEMP_RUN_DIR / DURATIONS_FILE, durations_path)
 
@@ -257,7 +256,6 @@ def main() -> None:
     if forwarded and forwarded[0] == "--":
         forwarded = forwarded[1:]
 
-    # --- 1. Determine splits and concurrency ---
     if args.parallel.lower() == "auto":
         num_processes = os.cpu_count() or 4
     elif args.parallel.isdecimal() and int(args.parallel) >= 1:
@@ -287,7 +285,6 @@ def main() -> None:
         f"with {max_workers} worker(s)."
     )
 
-    # --- 2. Prepare environment ---
     if TEMP_RUN_DIR.exists():
         shutil.rmtree(TEMP_RUN_DIR)
     TEMP_RUN_DIR.mkdir(parents=True)
@@ -309,7 +306,6 @@ def main() -> None:
         args.coverage_prefix.resolve() if args.coverage_prefix is not None else None
     )
 
-    # --- 3. Run tests in parallel ---
     failed_groups = []
     pytest_args = forwarded
 
@@ -333,7 +329,6 @@ def main() -> None:
                     {"index": group_index, "stdout": stdout, "stderr": stderr}
                 )
 
-    # --- 4. Report results ---
     logger.info("=" * 50)
     logger.info("Run Summary")
     logger.info("=" * 50)
@@ -357,7 +352,6 @@ def main() -> None:
             merge_and_update_durations(group_indices, durations_out=args.durations_out)
         final_exit_code = 1
 
-    # --- 5. Cleanup ---
     if TEMP_RUN_DIR.exists():
         shutil.rmtree(TEMP_RUN_DIR)
     logger.info(f"Cleaned up temporary directory: {TEMP_RUN_DIR}")

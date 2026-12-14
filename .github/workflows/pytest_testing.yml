@@ -122,10 +122,8 @@ jobs:
             https://github.com/FPGA-Research/FABulous-demo-projects.git \
             tests/reference_test/FABulous-demo-projects
 
-      # Each ubuntu-24.04 runner has 4 vCPUs; sub-splitting the 8 matrix legs
-      # into 32 `least_duration` pytest-split groups saturates all cores while
-      # keeping `--store-durations` and `--cov` conflict-free (pytest-split's
-      # cache plugin crashes under pytest-xdist workers).
+      # Sub-split each 4-vCPU leg into 4 parallel pytest-split groups (32 total);
+      # pytest-split's --store-durations plugin is incompatible with pytest-xdist.
       - name: Run pytest
         env:
           FABULOUS_TEST_CACHE_DIR: ${{ runner.temp }}/fabulous-test-cache
