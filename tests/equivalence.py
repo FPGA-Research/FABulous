@@ -99,6 +99,18 @@ def fabric_files(
     ]
 
 
+_UNIQUE_SOURCES_CACHE: dict[str, dict[str, Any]] = {}
+_VHDL_PACK_PREFIXES_CACHE: dict[str, tuple[str, ...]] = {}
+
+
+def _write_json_atomic(dest: Path, payload: object) -> None:
+    """Write JSON atomically so concurrent processes never read partial files."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(f".{dest.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(payload), encoding="utf-8")
+    tmp.replace(dest)
+
+
 def unique_sources(files: list[Path], work_dir: Path) -> list[Path]:
     """Drop every file that only repeats modules an earlier file defines.
 
@@ -125,27 +137,53 @@ def unique_sources(files: list[Path], work_dir: Path) -> list[Path]:
         If a file redefines a module differently.
     """
     work_dir.mkdir(parents=True, exist_ok=True)
+    yosys_exe = str(YosysTool.executable())
+    disk_cache_dir = _equivalence_cache_root() / "unique_sources"
+
     # Drop exact byte-identical duplicates (such as shared BEL files copied into
-    # multiple tile directories) before invoking Yosys.
-    deduped_files: list[Path] = []
-    seen_hashes: set[bytes] = set()
+    # multiple tile directories) and look up already-parsed files by content hash.
+    deduped_entries: list[tuple[Path, str]] = []
+    seen_hashes: set[str] = set()
+    missing_netlists: list[tuple[Path, Path, str]] = []
+
     for path in files:
-        digest = hashlib.sha256(path.read_bytes()).digest()
+        content = path.read_bytes()
+        digest = hashlib.sha256(f"{yosys_exe}\0".encode() + content).hexdigest()
         if digest in seen_hashes:
             continue
         seen_hashes.add(digest)
-        deduped_files.append(path)
+        deduped_entries.append((path, digest))
 
-    netlists = [
-        (path, work_dir / f"source_{index:03d}.json")
-        for index, path in enumerate(deduped_files)
-    ]
-    run_yosys_script(work_dir / "sources.ys", "unique_sources.ys.j2", sources=netlists)
+        if digest not in _UNIQUE_SOURCES_CACHE:
+            disk_file = disk_cache_dir / f"{digest}.json"
+            if disk_file.is_file():
+                _UNIQUE_SOURCES_CACHE[digest] = json.loads(
+                    disk_file.read_text(encoding="utf-8")
+                )
+            else:
+                missing_netlists.append(
+                    (
+                        path,
+                        work_dir / f"source_{len(missing_netlists):03d}.json",
+                        digest,
+                    )
+                )
+
+    if missing_netlists:
+        run_yosys_script(
+            work_dir / "sources.ys",
+            "unique_sources.ys.j2",
+            sources=[(path, netlist) for path, netlist, _ in missing_netlists],
+        )
+        for _, netlist, digest in missing_netlists:
+            defined = json.loads(netlist.read_text())["modules"]
+            _UNIQUE_SOURCES_CACHE[digest] = defined
+            _write_json_atomic(disk_cache_dir / f"{digest}.json", defined)
 
     definitions: dict[str, tuple[Path, Any]] = {}
     sources: list[Path] = []
-    for path, netlist in netlists:
-        defined = json.loads(netlist.read_text())["modules"]
+    for path, digest in deduped_entries:
+        defined = _UNIQUE_SOURCES_CACHE[digest]
         is_techmap_rule = any(
             name.removeprefix("\\").startswith("$") for name in defined
         )
@@ -169,10 +207,26 @@ def vhdl_pack_prefixes(models_pack: Path, library: Path) -> tuple[str, ...]:
     GHDL names a module `<entity>_B<architecture>`, with generic values appended.
     Entity names are lower case, so `<entity>_B` matches no other entity's modules.
     """
+    digest = hashlib.sha256(
+        f"{GhdlTool.executable()}\0".encode() + models_pack.read_bytes()
+    ).hexdigest()
+    cached = _VHDL_PACK_PREFIXES_CACHE.get(digest)
+    if cached is not None:
+        return cached
+
+    disk_file = _equivalence_cache_root() / "vhdl_pack_prefixes" / f"{digest}.json"
+    if disk_file.is_file():
+        cached = tuple(json.loads(disk_file.read_text(encoding="utf-8")))
+        _VHDL_PACK_PREFIXES_CACHE[digest] = cached
+        return cached
+
     entities = GhdlTool.analyze(
         files=[models_pack], workdir=library, flags=GHDL_ANALYSIS_FLAGS
     )
-    return tuple(f"{entity}_B" for entity in entities)
+    prefixes = tuple(f"{entity}_B" for entity in entities)
+    _VHDL_PACK_PREFIXES_CACHE[digest] = prefixes
+    _write_json_atomic(disk_file, list(prefixes))
+    return prefixes
 
 
 def parse_project(

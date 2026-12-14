@@ -106,14 +106,13 @@ async def cocotb_test_configmem_chain(dut: ConfigMemChainDUT) -> None:
         f"but ConfigBits width is {n}"
     )
 
+    all_ones = (1 << n) - 1
+
     # --- 0. Init: flush all FFs to 0, assert clean state ---
     await initialize_configmem_chain(dut)
-    for i in range(n):
-        assert _read_bit(dut.ConfigBits, i) == 0, f"ConfigBits[{i}] not 0 after init"
-        assert _read_bit(dut.ConfigBits_N, i) == 1, (
-            f"ConfigBits_N[{i}] not 1 after init"
-        )
-    assert dut.CONFout.value == 0
+    assert int(dut.ConfigBits.value) == 0, "ConfigBits not all 0 after init"
+    assert int(dut.ConfigBits_N.value) == all_ones, "ConfigBits_N not all 1 after init"
+    assert int(dut.CONFout.value) == 0
 
     # --- 1. Edge sensitivity: no shift without a posedge ---
     dut.CONFin.value = 1
@@ -134,19 +133,18 @@ async def cocotb_test_configmem_chain(dut: ConfigMemChainDUT) -> None:
     dut.CONFin.value = 0
 
     for pos in range(n):
-        for i in range(n):
-            expected = 1 if i == mapped_indices[pos] else 0
-            assert _read_bit(dut.ConfigBits, i) == expected, (
-                f"single-1 walk, chain position {pos}: "
-                f"ConfigBits[{i}] expected {expected}, "
-                f"got {_read_bit(dut.ConfigBits, i)}"
-            )
+        expected_val = 1 << mapped_indices[pos]
+        actual_val = int(dut.ConfigBits.value)
+        assert actual_val == expected_val, (
+            f"single-1 walk, chain position {pos}: "
+            f"ConfigBits expected 0x{expected_val:x}, got 0x{actual_val:x}"
+        )
         if pos == n - 1:
-            assert dut.CONFout.value == 1, (
+            assert int(dut.CONFout.value) == 1, (
                 "CONFout should be 1 when the 1 has reached the last chain stage"
             )
         else:
-            assert dut.CONFout.value == 0
+            assert int(dut.CONFout.value) == 0
             await clock_chain(dut)
 
     # --- 3. 1010101 feed: data integrity + complement ---
@@ -157,16 +155,20 @@ async def cocotb_test_configmem_chain(dut: ConfigMemChainDUT) -> None:
         await clock_chain(dut)
     dut.CONFin.value = 0
 
+    expected_val = 0
     for chain_pos, cfg_idx in enumerate(mapped_indices):
-        expected = pattern[n - 1 - chain_pos]
-        assert _read_bit(dut.ConfigBits, cfg_idx) == expected, (
-            f"1010101 feed, chain position {chain_pos} -> ConfigBits[{cfg_idx}]: "
-            f"expected {expected}, got {_read_bit(dut.ConfigBits, cfg_idx)}"
-        )
-        assert _read_bit(dut.ConfigBits_N, cfg_idx) == 1 - expected, (
-            f"1010101 feed, ConfigBits_N[{cfg_idx}] expected {1 - expected}"
-        )
-    assert dut.CONFout.value == pattern[0], (
+        if pattern[n - 1 - chain_pos]:
+            expected_val |= 1 << cfg_idx
+    actual_val = int(dut.ConfigBits.value)
+    assert actual_val == expected_val, (
+        f"1010101 feed: ConfigBits expected 0x{expected_val:x}, got 0x{actual_val:x}"
+    )
+    actual_n_val = int(dut.ConfigBits_N.value)
+    assert actual_n_val == (all_ones ^ expected_val), (
+        f"1010101 feed: ConfigBits_N expected 0x{all_ones ^ expected_val:x}, "
+        f"got 0x{actual_n_val:x}"
+    )
+    assert int(dut.CONFout.value) == pattern[0], (
         f"CONFout expected {pattern[0]} (first bit shifted in, now at chain end)"
     )
 

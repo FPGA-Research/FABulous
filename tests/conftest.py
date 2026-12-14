@@ -141,7 +141,7 @@ def cocotb_runner(tmp_path: Path, request: pytest.FixtureRequest) -> CocotbRunne
         build_dir = tmp_path / "cocotb_build"
 
         if sim == "verilator":
-            build_args = ["-Wno-fatal", "--timing"]
+            build_args = ["-Wno-fatal", "--timing", "-CFLAGS", "-O0"]
             if enable_coverage:
                 build_args.append("--coverage")
             runner.build(

@@ -77,7 +77,7 @@ jobs:
         # Push/PR runs use only the fast apt/oss-cad-suite container env. The
         # slower Nix devshell is added on the nightly schedule.
         environment: ${{ github.event_name == 'schedule' && fromJSON('["container", "nix"]') || fromJSON('["container"]') }}
-        job-index: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        job-index: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     steps:
       # These two steps will be executed only when there IS a cache hit (exact match or not).
       # When a matrix job is retried, it will reuse the same artifact, to execute the exact same split.
@@ -131,7 +131,7 @@ jobs:
           rm -f .coverage* || true
           pytest_args=(
             -v -x --runslow
-            --splits 16
+            --splits 14
             --group "${{ matrix.job-index }}"
             --splitting-algorithm least_duration
             --store-durations
@@ -181,7 +181,7 @@ jobs:
         with:
           pattern: test-durations-after-partial-container-*
 
-      # This step regroups the 16 partial files and sorts keys alphabetically:
+      # This step regroups the 14 partial files and sorts keys alphabetically:
       - name: Merge all partial test durations
         run: |
           jq -s 'add' test-durations-after-partial-container-*/.test_durations \
