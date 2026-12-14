@@ -21,7 +21,11 @@ import fabulous.fabric_files as _fab_template_pkg
 import fabulous.fabulous_settings
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
-from tests.conftest import make_default_project, run_cmd
+from tests.conftest import (
+    PASSTHROUGH_SUBPROCESS_RUNS,
+    make_default_project,
+    run_cmd,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -54,6 +58,7 @@ def _disable_pdk_download(
             unset_key(env_file, "FAB_PDK_ROOT")
         return result
 
+    PASSTHROUGH_SUBPROCESS_RUNS.add(scrubbing_run)
     monkeypatch.setattr(subprocess, "run", scrubbing_run)
 
 

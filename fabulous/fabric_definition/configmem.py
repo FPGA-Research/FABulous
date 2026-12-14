@@ -192,6 +192,21 @@ class ConfigMem:
         """Name the memory in a message by the file it belongs to."""
         return f"bitstream mapping file {self.source}"
 
+    def __deepcopy__(self, _memo: dict[int, object]) -> Self:
+        """Return `self` unchanged because configuration memories are immutable.
+
+        Parameters
+        ----------
+        _memo : dict[int, object]
+            Memo dictionary passed by `copy.deepcopy`.
+
+        Returns
+        -------
+        Self
+            This `ConfigMem` instance.
+        """
+        return self
+
     @property
     def used_frames(self) -> tuple[ConfigMemFrame, ...]:
         """The frames holding at least one bit, in index order."""

@@ -4,6 +4,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import weakref
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Protocol
@@ -39,6 +40,7 @@ from fabulous.tools.yosys import YosysTool
 
 _REAL_SUBPROCESS_RUN = subprocess.run
 _REAL_TOOL_RUN = Tool.run.__func__
+PASSTHROUGH_SUBPROCESS_RUNS: weakref.WeakSet[Callable[..., object]] = weakref.WeakSet()
 
 VERILOG_SOURCE_PATH = (
     Path(__file__).parent.parent
@@ -432,12 +434,21 @@ def cache_bel_synthesis(
     yosys_disk_dir = _shared_cache_dir("yosys_bel_json")
     ghdl_disk_dir = _shared_cache_dir("ghdl_bel_verilog")
 
+    def _is_tool_mocked(cls: type[YosysTool] | type[GhdlTool]) -> bool:
+        subprocess_mocked = (
+            subprocess.run is not _REAL_SUBPROCESS_RUN
+            and subprocess.run not in PASSTHROUGH_SUBPROCESS_RUNS
+        )
+        return (
+            subprocess_mocked
+            or getattr(cls.run, "__func__", None) is not _REAL_TOOL_RUN
+        )
+
     def cached_convert_to_json(
         cls: type[YosysTool], verilog_input: Path, json_output: Path
     ) -> None:
         if (
-            subprocess.run is not _REAL_SUBPROCESS_RUN
-            or getattr(cls.run, "__func__", None) is not _REAL_TOOL_RUN
+            _is_tool_mocked(cls)
             or not verilog_input.is_file()
             or verilog_input.stat().st_size == 0
         ):
@@ -470,8 +481,7 @@ def cache_bel_synthesis(
         cls: type[GhdlTool], vhdl_file: Path, models_pack: Path, std: str = "08"
     ) -> str:
         if (
-            subprocess.run is not _REAL_SUBPROCESS_RUN
-            or getattr(cls.run, "__func__", None) is not _REAL_TOOL_RUN
+            _is_tool_mocked(cls)
             or not vhdl_file.is_file()
             or not models_pack.is_file()
             or vhdl_file.stat().st_size == 0

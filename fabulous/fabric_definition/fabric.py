@@ -303,32 +303,61 @@ class Fabric:
         # Order ports by channel, not CSV row, so abutting tiles list a shared edge
         # alike. Grid cells and subtiles are copies, so each is sorted. The switch
         # matrix keeps its read order, which fixes the config bit layout.
+        source_of = {dst: src for src, dst in self.common_wire_pair}
+        dest_of = dict(self.common_wire_pair)
+
         def channel_key(port: TilePort) -> tuple[Direction, str]:
-            source, _ = resolve_wire_pair(
-                self.common_wire_pair, port.source_name, port.destination_name
+            source = (
+                source_of.get(port.destination_name, port.destination_name)
+                if port.source_name == NULL_PORT_NAME
+                else port.source_name
             )
             return port.wire_direction, source
 
+        sorted_ports_cache: dict[tuple[int, ...], list[TilePort]] = {}
         for tile in [
             *self.tile_dic.values(),
             *(t for row in self.tile for t in row if t is not None),
             *(t for st in self.super_tile_dic.values() for t in st.tiles),
         ]:
-            tile.ports_info = sorted(tile.ports_info, key=channel_key)
+            ports_key = tuple(id(p) for p in tile.ports_info)
+            sorted_ports = sorted_ports_cache.get(ports_key)
+            if sorted_ports is None:
+                sorted_ports = sorted(tile.ports_info, key=channel_key)
+                sorted_ports_cache[ports_key] = sorted_ports
+            tile.ports_info = list(sorted_ports)
 
+        short_wires_cache: dict[
+            tuple[Direction, str, str, int, int, int], list[Wire]
+        ] = {}
         for y, row in enumerate(self.tile):
             for x, tile in enumerate(row):
                 if tile is None:
                     continue
+                src_tile = f"X{x}Y{y}"
+                wire_list = tile.wire_list
+                seen_ports: set[tuple[Direction, str, str, int, int, int]] = set()
                 for port in tile.ports_info:
+                    port_key = (
+                        port.wire_direction,
+                        port.source_name,
+                        port.destination_name,
+                        port.x_offset,
+                        port.y_offset,
+                        port.wire_count,
+                    )
+                    if port_key in seen_ports:
+                        continue
+                    seen_ports.add(port_key)
                     if (
                         abs(port.x_offset) <= 1
                         and abs(port.y_offset) <= 1
                         and port.source_name != NULL_PORT_NAME
                         and port.destination_name != NULL_PORT_NAME
                     ):
-                        for i in range(port.wire_count):
-                            tile.wire_list.append(
+                        cached_wires = short_wires_cache.get(port_key)
+                        if cached_wires is None:
+                            cached_wires = [
                                 Wire(
                                     direction=port.wire_direction,
                                     source=f"{port.source_name}{i}",
@@ -338,13 +367,17 @@ class Fabric:
                                     source_tile="",
                                     destination_tile="",
                                 )
-                            )
+                                for i in range(port.wire_count)
+                            ]
+                            short_wires_cache[port_key] = cached_wires
+                        wire_list.extend(cached_wires)
                     elif NULL_PORT_NAME not in (
                         port.source_name,
                         port.destination_name,
                     ):
                         # clamp the x_offset to 1 or -1
                         value = min(max(port.x_offset, -1), 1)
+                        dest_tile_x = f"X{x + value}Y{y + port.y_offset}"
                         cascaded_i = 0
                         for i in range(port.wire_count * abs(port.x_offset)):
                             if i < port.wire_count:
@@ -353,33 +386,32 @@ class Fabric:
                                 )
                             else:
                                 cascaded_i = i - port.wire_count
-                                tile.wire_list.append(
+                                wire_list.append(
                                     Wire(
                                         direction=Direction.JUMP,
                                         source=f"{port.destination_name}{i}",
                                         x_offset=0,
                                         y_offset=0,
                                         destination=f"{port.source_name}{i}",
-                                        source_tile=f"X{x}Y{y}",
-                                        destination_tile=f"X{x}Y{y}",
+                                        source_tile=src_tile,
+                                        destination_tile=src_tile,
                                     )
                                 )
-                            tile.wire_list.append(
+                            wire_list.append(
                                 Wire(
                                     direction=port.wire_direction,
                                     source=f"{port.source_name}{i}",
                                     x_offset=value,
                                     y_offset=port.y_offset,
                                     destination=f"{port.destination_name}{cascaded_i}",
-                                    source_tile=f"X{x}Y{y}",
-                                    destination_tile=(
-                                        f"X{x + value}Y{y + port.y_offset}"
-                                    ),
+                                    source_tile=src_tile,
+                                    destination_tile=dest_tile_x,
                                 )
                             )
 
                         # clamp the y_offset to 1 or -1
                         value = min(max(port.y_offset, -1), 1)
+                        dest_tile_y = f"X{x + port.x_offset}Y{y + value}"
                         cascaded_i = 0
                         for i in range(port.wire_count * abs(port.y_offset)):
                             if i < port.wire_count:
@@ -388,72 +420,65 @@ class Fabric:
                                 )
                             else:
                                 cascaded_i = i - port.wire_count
-                                tile.wire_list.append(
+                                wire_list.append(
                                     Wire(
                                         direction=Direction.JUMP,
                                         source=f"{port.destination_name}{i}",
                                         x_offset=0,
                                         y_offset=0,
                                         destination=f"{port.source_name}{i}",
-                                        source_tile=f"X{x}Y{y}",
-                                        destination_tile=f"X{x}Y{y}",
+                                        source_tile=src_tile,
+                                        destination_tile=src_tile,
                                     )
                                 )
-                            tile.wire_list.append(
+                            wire_list.append(
                                 Wire(
                                     direction=port.wire_direction,
                                     source=f"{port.source_name}{i}",
                                     x_offset=port.x_offset,
                                     y_offset=value,
                                     destination=f"{port.destination_name}{cascaded_i}",
-                                    source_tile=f"X{x}Y{y}",
-                                    destination_tile=(
-                                        f"X{x + port.x_offset}Y{y + value}"
-                                    ),
+                                    source_tile=src_tile,
+                                    destination_tile=dest_tile_y,
                                 )
                             )
                     elif (
                         port.source_name != NULL_PORT_NAME
                         and port.destination_name == NULL_PORT_NAME
                     ):
-                        source_name, dest_name = resolve_wire_pair(
-                            self.common_wire_pair,
-                            port.source_name,
-                            port.destination_name,
-                        )
+                        source_name = port.source_name
+                        dest_name = dest_of.get(source_name, source_name)
 
                         value = min(max(port.x_offset, -1), 1)
+                        dest_tile_x = f"X{x + value}Y{y + port.y_offset}"
                         for i in range(port.wire_count * abs(port.x_offset)):
-                            tile.wire_list.append(
+                            wire_list.append(
                                 Wire(
                                     direction=port.wire_direction,
                                     source=f"{source_name}{i}",
                                     x_offset=value,
                                     y_offset=port.y_offset,
                                     destination=f"{dest_name}{i}",
-                                    source_tile=f"X{x}Y{y}",
-                                    destination_tile=(
-                                        f"X{x + value}Y{y + port.y_offset}"
-                                    ),
+                                    source_tile=src_tile,
+                                    destination_tile=dest_tile_x,
                                 )
                             )
 
                         value = min(max(port.y_offset, -1), 1)
+                        dest_tile_y = f"X{x + port.x_offset}Y{y + value}"
                         for i in range(port.wire_count * abs(port.y_offset)):
-                            tile.wire_list.append(
+                            wire_list.append(
                                 Wire(
                                     direction=port.wire_direction,
                                     source=f"{source_name}{i}",
                                     x_offset=port.x_offset,
                                     y_offset=value,
                                     destination=f"{dest_name}{i}",
-                                    source_tile=f"X{x}Y{y}",
-                                    destination_tile=(
-                                        f"X{x + port.x_offset}Y{y + value}"
-                                    ),
+                                    source_tile=src_tile,
+                                    destination_tile=dest_tile_y,
                                 )
                             )
-                tile.wire_list = list(dict.fromkeys(tile.wire_list))
+                tile.wire_list = list(dict.fromkeys(wire_list))
 
         # SJUMP wire pass: for every supertile placement, add SJUMP wires from the
         # child tiles to the master tile (forward) and back (reverse).

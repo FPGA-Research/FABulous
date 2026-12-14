@@ -77,7 +77,7 @@ jobs:
         # Push/PR runs use only the fast apt/oss-cad-suite container env. The
         # slower Nix devshell is added on the nightly schedule.
         environment: ${{ github.event_name == 'schedule' && fromJSON('["container", "nix"]') || fromJSON('["container"]') }}
-        job-index: [1, 2, 3, 4, 5, 6, 7, 8]
+        job-index: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       # These two steps will be executed only when there IS a cache hit (exact match or not).
       # When a matrix job is retried, it will reuse the same artifact, to execute the exact same split.
@@ -122,8 +122,6 @@ jobs:
             https://github.com/FPGA-Research/FABulous-demo-projects.git \
             tests/reference_test/FABulous-demo-projects
 
-      # Sub-split each 4-vCPU leg into 4 parallel pytest-split groups (32 total);
-      # pytest-split's --store-durations plugin is incompatible with pytest-xdist.
       - name: Run pytest
         env:
           FABULOUS_TEST_CACHE_DIR: ${{ runner.temp }}/fabulous-test-cache
@@ -131,31 +129,20 @@ jobs:
         run: |
           echo "Running pytest in '${{ matrix.environment }}' environment"
           rm -f .coverage* || true
-          matrix_legs=8
-          sub_splits=4
-          total_splits=$(( matrix_legs * sub_splits ))
-          # Stripe groups across legs (leg i runs i, i+8, i+16, i+24) so the
-          # heaviest least_duration groups are spread across runners rather than
-          # landing together on leg 1.
-          runner_args=(
-            scripts/run_tests.py
-            --parallel "$sub_splits"
-            --total-splits "$total_splits"
-            --group-start "${{ matrix.job-index }}"
-            --group-end "$total_splits"
-            --group-stride "$matrix_legs"
-            --durations-in .test_durations
-            --durations-out .test_durations
-            --coverage-prefix .coverage
-            --
+          pytest_args=(
             -v -x --runslow
+            --splits 16
+            --group "${{ matrix.job-index }}"
+            --splitting-algorithm least_duration
+            --store-durations
+            --clean-durations
             --cov=fabulous --cov-branch --cov-config=pyproject.toml --cov-report=
           )
           if [ "${{ matrix.environment }}" = "nix" ]; then
             # pytest (and all simulators) live on PATH inside the devshell.
-            nix develop --command python3 "${runner_args[@]}"
+            nix develop --command pytest "${pytest_args[@]}"
           else
-            uv run python "${runner_args[@]}"
+            uv run pytest "${pytest_args[@]}"
           fi
 
       - name: Show coverage data files
@@ -194,7 +181,7 @@ jobs:
         with:
           pattern: test-durations-after-partial-container-*
 
-      # This step regroups the 8 partial files and sorts keys alphabetically:
+      # This step regroups the 16 partial files and sorts keys alphabetically:
       - name: Merge all partial test durations
         run: |
           jq -s 'add' test-durations-after-partial-container-*/.test_durations \

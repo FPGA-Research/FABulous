@@ -43,14 +43,13 @@ def run_pytest_group(
     pytest_args: list[str],
     *,
     cache_dir: Path,
-    coverage_prefix: Path | None = None,
 ) -> tuple[int, int, str, str]:
     """Run one pytest-split group with isolated durations and cache files.
 
     Return the group index, exit code, stdout and stderr. Running from the
-    repository root keeps `pyproject.toml` and relative coverage config working
-    identically to a direct `pytest` invocation, while per-group paths prevent
-    workers from racing on `.test_durations`, `.pytest_cache`, or `.coverage`.
+    repository root keeps `pyproject.toml` working identically to a direct
+    `pytest` invocation, while per-group paths prevent workers from racing on
+    `.test_durations` or `.pytest_cache`.
     """
     group_dir = TEMP_RUN_DIR / f"group_{group_index}"
     group_dir.mkdir(parents=True, exist_ok=True)
@@ -101,8 +100,6 @@ def run_pytest_group(
             else str(REPO_ROOT)
         )
     env.setdefault("FABULOUS_TEST_CACHE_DIR", str(cache_dir))
-    if coverage_prefix is not None:
-        env["COVERAGE_FILE"] = f"{coverage_prefix}.{group_index}"
 
     process = subprocess.run(
         command, capture_output=True, text=True, cwd=REPO_ROOT, env=env
@@ -145,19 +142,10 @@ def _collect_partial_durations(group_indices: list[int]) -> dict[str, float]:
     return dict(sorted(merged.items()))
 
 
-def merge_and_update_durations(
-    group_indices: list[int], durations_out: Path | None = None
-) -> None:
-    """Merge per-group duration files into `durations_out` or the fallback file."""
+def merge_and_update_durations(num_groups: int) -> None:
+    """Merge per-group duration files and update fallback if test count increased."""
     logger.info("Merging test durations…")
-    merged = _collect_partial_durations(group_indices)
-
-    if durations_out is not None:
-        durations_out.parent.mkdir(parents=True, exist_ok=True)
-        with durations_out.open("w") as f:
-            json.dump(merged, f, indent=2)
-        logger.success(f"Wrote {len(merged)} merged durations to '{durations_out}'.")
-        return
+    merged = _collect_partial_durations(list(range(1, num_groups + 1)))
 
     if not merged:
         logger.warning("No new durations found; fallback not updated.")
@@ -209,53 +197,6 @@ def main() -> None:
         "Use an integer (e.g., 8) or 'auto' to use all available CPU cores. \n"
         "Default: 4",
     )
-    parser.add_argument(
-        "--total-splits",
-        type=int,
-        default=None,
-        help="Total pytest-split groups (defaults to --parallel). Use with "
-        "--group-start/--group-end to run a slice of a larger split in CI.",
-    )
-    parser.add_argument(
-        "--group-start",
-        type=int,
-        default=1,
-        help="First 1-based group index to run (default: 1).",
-    )
-    parser.add_argument(
-        "--group-end",
-        type=int,
-        default=None,
-        help="Last 1-based group index to run, inclusive (defaults to --total-splits).",
-    )
-    parser.add_argument(
-        "--group-stride",
-        type=int,
-        default=1,
-        help="Step between group indices (default: 1). Use with --group-start "
-        "and --group-end to stripe least_duration groups across runners.",
-    )
-    parser.add_argument(
-        "--durations-in",
-        type=Path,
-        default=None,
-        help=(
-            "Input durations JSON for pytest-split "
-            "(defaults to .test_durations_fallback)."
-        ),
-    )
-    parser.add_argument(
-        "--durations-out",
-        type=Path,
-        default=None,
-        help="Write merged partial durations for the executed groups to this path.",
-    )
-    parser.add_argument(
-        "--coverage-prefix",
-        type=Path,
-        default=None,
-        help="Set COVERAGE_FILE=<prefix>.<group> per worker for parallel coverage.",
-    )
     # We intentionally do NOT predeclare pytest arguments. Anything unknown
     # to this wrapper will be forwarded to pytest (so users can just write
     # `scripts/run_tests.py -p 8 -k foo --runslow -vv` without an explicit `--`).
@@ -274,24 +215,7 @@ def main() -> None:
         )
         sys.exit(1)
 
-    total_splits = args.total_splits if args.total_splits is not None else num_processes
-    group_start = args.group_start
-    group_end = args.group_end if args.group_end is not None else total_splits
-    group_stride = args.group_stride
-    if group_stride < 1 or not (1 <= group_start <= group_end <= total_splits):
-        logger.error(
-            f"Invalid group range {group_start}..{group_end} (stride {group_stride}) "
-            f"for --total-splits {total_splits}."
-        )
-        sys.exit(1)
-
-    group_indices = list(range(group_start, group_end + 1, group_stride))
-    max_workers = min(num_processes, len(group_indices))
-    logger.info(
-        f"Starting parallel pytest run: "
-        f"groups {group_indices} / {total_splits} "
-        f"with {max_workers} worker(s)."
-    )
+    logger.info(f"Starting parallel pytest run with {num_processes} processes.")
 
     if TEMP_RUN_DIR.exists():
         shutil.rmtree(TEMP_RUN_DIR)
@@ -299,35 +223,28 @@ def main() -> None:
     shared_cache_dir = (TEMP_RUN_DIR / "cache").resolve()
     shared_cache_dir.mkdir(parents=True, exist_ok=True)
 
-    durations_in = (
-        args.durations_in if args.durations_in is not None else DURATIONS_FALLBACK_FILE
-    )
-    if durations_in.exists():
-        logger.info(f"Using '{durations_in}' for test splitting.")
-        shutil.copy(durations_in, TEMP_RUN_DIR / DURATIONS_FILE)
+    if DURATIONS_FALLBACK_FILE.exists():
+        logger.info(f"Using '{DURATIONS_FALLBACK_FILE}' for test splitting.")
+        shutil.copy(DURATIONS_FALLBACK_FILE, TEMP_RUN_DIR / DURATIONS_FILE)
     else:
         logger.warning(
-            f"'{durations_in}' not found. Tests will be split evenly by default."
+            f"'{DURATIONS_FALLBACK_FILE}' not found. "
+            "Tests will be split evenly by default."
         )
-
-    coverage_prefix = (
-        args.coverage_prefix.resolve() if args.coverage_prefix is not None else None
-    )
 
     failed_groups = []
     pytest_args = forwarded
 
-    with ProcessPoolExecutor(max_workers=max_workers) as executor:
+    with ProcessPoolExecutor(max_workers=num_processes) as executor:
         futures = [
             executor.submit(
                 run_pytest_group,
                 i,
-                total_splits,
+                num_processes,
                 pytest_args,
                 cache_dir=shared_cache_dir,
-                coverage_prefix=coverage_prefix,
             )
-            for i in group_indices
+            for i in range(1, num_processes + 1)
         ]
 
         for future in as_completed(futures):
@@ -343,7 +260,7 @@ def main() -> None:
 
     if not failed_groups:
         logger.success("✅ All test groups passed!")
-        merge_and_update_durations(group_indices, durations_out=args.durations_out)
+        merge_and_update_durations(num_processes)
         final_exit_code = 0
     else:
         logger.error(f"❌ {len(failed_groups)} test group(s) failed.")
@@ -356,8 +273,6 @@ def main() -> None:
                 logger.error("--- STDERR ---")
                 logger.error(f"\n{failure['stderr']}")
             logger.info("-" * 20)
-        if args.durations_out is not None:
-            merge_and_update_durations(group_indices, durations_out=args.durations_out)
         final_exit_code = 1
 
     if TEMP_RUN_DIR.exists():

@@ -94,6 +94,21 @@ class SwitchMatrix:
     preserve_list_order: bool = False
     hdl_config_bits: int | None = None
 
+    def __deepcopy__(self, _memo: dict[int, object]) -> Self:
+        """Return `self` unchanged because switch matrices are immutable.
+
+        Parameters
+        ----------
+        _memo : dict[int, object]
+            Memo dictionary passed by `copy.deepcopy`.
+
+        Returns
+        -------
+        Self
+            This `SwitchMatrix` instance.
+        """
+        return self
+
     @property
     def no_config_bits(self) -> int:
         """Number of configuration bits required by this switch matrix.

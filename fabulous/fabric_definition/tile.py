@@ -1,8 +1,10 @@
 """Tile class definition for FPGA fabric representation."""
 
+from copy import copy
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
+from typing import Self
 
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.configmem import ConfigMem
@@ -161,6 +163,24 @@ class Tile:
         if __o is None or not isinstance(__o, Tile):
             return False
         return self.name == __o.name
+
+    def copy_for_placement(self) -> Self:
+        """Return a placement copy sharing immutable tile metadata.
+
+        Grid cells need their own `wire_list` and top-level containers, while
+        `switch_matrix`, `bels`, `gen_ios`, `ports_info` entries, and
+        `config_mem` are read-only tile definitions shared across placements.
+
+        Returns
+        -------
+        Self
+            A `Tile` copy ready to be placed in the fabric grid.
+        """
+        tile_copy = copy(self)
+        tile_copy.ports_info = list(self.ports_info)
+        tile_copy.wire_list = []
+        tile_copy.pin_order_config = dict(self.pin_order_config)
+        return tile_copy
 
     def get_west_side_ports(self) -> list[TilePort]:
         """Get all ports physically located on the west side of the tile.
