@@ -47,6 +47,7 @@ jobs:
               - '.cursorrules'
               - '.github/copilot-instructions.md'
               - 'tests/**'
+              - 'scripts/run_tests.py'
               - 'pyproject.toml'
               - 'uv.lock'
               - 'flake.nix'

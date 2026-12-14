@@ -49,12 +49,15 @@ jobs:
 
       - name: DevShell smoke test
         run: |
-          nix develop --command bash -c "FABulous --version"
-          nix develop --command bash -c "openroad -version"
-          nix develop --command bash -c "yosys --version"
-          nix develop --command bash -c "yosys -m ghdl -p help"
+          nix develop --command bash -c "
+            set -e
+            FABulous --version
+            openroad -version
+            yosys --version
+            yosys -m ghdl -p help
+          "
 
       - name: End-to-end flow
         # FABulous is on PATH in the devshell; skip `uv run` (its .venv is a
         # different Python and ABI-incompatible with the devshell packages).
-        run: nix develop --command task smoke-test FABULOUS=FABulous
+        run: nix develop --command task smoke-test FABULOUS=FABulous WAVEFORM_TYPE=none

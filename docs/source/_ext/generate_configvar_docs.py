@@ -21,7 +21,7 @@ _SCOPE_PROJECT = "Project Specific Environment Variables"
 _SCOPE_ORDER = [_SCOPE_GLOBAL, _SCOPE_PROJECT]
 
 
-def setup(app: Sphinx) -> dict[str, str]:  # noqa: ARG001
+def setup(app: Sphinx) -> dict[str, str | bool]:  # noqa: ARG001
     """Set up the Sphinx extension.
 
     Parameters
@@ -31,11 +31,15 @@ def setup(app: Sphinx) -> dict[str, str]:  # noqa: ARG001
 
     Returns
     -------
-    dict[str, str]
+    dict[str, str | bool]
         Extension metadata.
     """
     app.connect("config-inited", generate_module_docs)
-    return {"version": "1.0"}
+    return {
+        "version": "1.0",
+        "parallel_read_safe": True,
+        "parallel_write_safe": True,
+    }
 
 
 def generate_module_docs(app: Sphinx, conf: Config) -> None:  # noqa: ARG001

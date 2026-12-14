@@ -374,7 +374,13 @@ async def upload_bitstream(
         await Timer(delay_ns, unit="ns")
 
 
-async def setup_fabric(dut: FabricConfigDUT, settle_ns: int = 10) -> PCF:
+async def setup_fabric(
+    dut: FabricConfigDUT,
+    settle_ns: int = 10,
+    *,
+    bitstream_path: Path | None = None,
+    pcf_path: Path | None = None,
+) -> PCF:
     """Bring up the fabric DUT and return a parsed PCF.
 
     Reads the PCF / bitstream / row-count paths the pytest fixture handed
@@ -392,6 +398,10 @@ async def setup_fabric(dut: FabricConfigDUT, settle_ns: int = 10) -> PCF:
         cocotb top-level handle.
     settle_ns : int
         Per-phase settling delay in ns. Default ``10``.
+    bitstream_path : Path | None
+        Explicit bitstream path; defaults to the ``FAB_BIT`` plusarg.
+    pcf_path : Path | None
+        Explicit PCF path; defaults to the ``FAB_PCF`` plusarg.
 
     Returns
     -------
@@ -399,12 +409,16 @@ async def setup_fabric(dut: FabricConfigDUT, settle_ns: int = 10) -> PCF:
         A parsed PCF object for driving/sampling signals by user-design
         signal name.
     """
-    pcf = PCF(cast("HierarchyObject", dut), _plusarg_path("FAB_PCF"))
+    resolved_pcf = pcf_path if pcf_path is not None else _plusarg_path("FAB_PCF")
+    resolved_bit = (
+        bitstream_path if bitstream_path is not None else _plusarg_path("FAB_BIT")
+    )
+    pcf = PCF(cast("HierarchyObject", dut), resolved_pcf)
     await zero_bitstream(dut)
     await Timer(settle_ns, unit="ns")
     await upload_bitstream(
         dut,
-        _plusarg_path("FAB_BIT"),
+        resolved_bit,
         num_data_rows=int(cocotb.plusargs["FAB_NUM_DATA_ROWS"]),
     )
     await Timer(settle_ns, unit="ns")

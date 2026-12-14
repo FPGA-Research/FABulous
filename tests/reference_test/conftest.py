@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from filelock import FileLock
 
 from fabulous.fabulous_repl.helper import clone_git_repo
 from tests.reference_test.reference_projects_test import load_reference_projects_config
@@ -67,7 +68,10 @@ def pytest_configure(config: pytest.Config) -> None:
     _session_config.verbose = config.getoption("-v") > 0
 
     if _session_config.download_projects:
-        clone_git_repo(_session_config.repo_url, _session_config.projects_dir)
+        lock_path = _session_config.projects_dir.with_suffix(".clone.lock")
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        with FileLock(lock_path):
+            clone_git_repo(_session_config.repo_url, _session_config.projects_dir)
 
     if not _session_config.projects_conf.exists():
         raise FileNotFoundError(
@@ -82,6 +86,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         action="store_true",
         default=True,
         help="Download or update reference projects before running tests",
+    )
+    parser.addoption(
+        "--no-download-projects",
+        action="store_false",
+        dest="download_projects",
+        help="Skip cloning/pulling reference projects (use an existing checkout)",
     )
     parser.addoption(
         "--repo-url",

@@ -15,13 +15,18 @@ projects. GHDL drops the latch enable in that Verilog, so this route checks the
 config latches as plain connections.
 """
 
+import atexit
+import hashlib
 import json
 import os
+import shutil
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from filelock import FileLock
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from fabulous.fabric_definition.define import HDLType
@@ -120,9 +125,20 @@ def unique_sources(files: list[Path], work_dir: Path) -> list[Path]:
         If a file redefines a module differently.
     """
     work_dir.mkdir(parents=True, exist_ok=True)
+    # Drop exact byte-identical duplicates (such as shared BEL files copied into
+    # multiple tile directories) before invoking Yosys.
+    deduped_files: list[Path] = []
+    seen_hashes: set[bytes] = set()
+    for path in files:
+        digest = hashlib.sha256(path.read_bytes()).digest()
+        if digest in seen_hashes:
+            continue
+        seen_hashes.add(digest)
+        deduped_files.append(path)
+
     netlists = [
         (path, work_dir / f"source_{index:03d}.json")
-        for index, path in enumerate(files)
+        for index, path in enumerate(deduped_files)
     ]
     run_yosys_script(work_dir / "sources.ys", "unique_sources.ys.j2", sources=netlists)
 
@@ -239,6 +255,174 @@ def parse_project(
     return Design(rtlil=rtlil, modules=modules, project_modules=project_modules)
 
 
+_GOLD_DESIGN_CACHE: dict[str, Design] = {}
+_LOCAL_CACHE_ROOT: Path | None = None
+
+
+def _equivalence_cache_root() -> Path:
+    """Return the directory used to cache parsed reference designs."""
+    global _LOCAL_CACHE_ROOT
+    env_root = os.environ.get("FABULOUS_TEST_CACHE_DIR")
+    if env_root:
+        root = Path(env_root) / "equivalence_gold"
+        root.mkdir(parents=True, exist_ok=True)
+        return root
+    if _LOCAL_CACHE_ROOT is None:
+        tmp_dir = Path(tempfile.mkdtemp(prefix="fabulous_equiv_cache_"))
+        atexit.register(shutil.rmtree, tmp_dir, True)
+        _LOCAL_CACHE_ROOT = tmp_dir
+    return _LOCAL_CACHE_ROOT
+
+
+def _project_fingerprint(
+    project: Path, models_pack: Path, language: HDLType, top: str
+) -> str:
+    """Hash the RTL sources and tool paths that determine `parse_project`'s output."""
+    suffixes = VHDL_SUFFIXES if language == HDLType.VHDL else VERILOG_SUFFIXES
+    hasher = hashlib.sha256()
+    hasher.update(f"{language.value}\0{top}\0{YosysTool.executable()}\0".encode())
+    if language == HDLType.VHDL:
+        hasher.update(f"{GhdlTool.executable()}\0".encode())
+    for path in [models_pack, *fabric_files(project, models_pack, suffixes)]:
+        rel = path.relative_to(project).as_posix()
+        hasher.update(f"{rel}\0".encode())
+        hasher.update(path.read_bytes())
+        hasher.update(b"\0")
+    return hasher.hexdigest()
+
+
+def parse_project_cached(
+    project: Path,
+    models_pack: Path,
+    language: HDLType,
+    top: str,
+    tag: str = "gold",
+) -> Design:
+    """Return a cached `parse_project` result for an immutable reference project.
+
+    Results are cached in-process and on disk under `FABULOUS_TEST_CACHE_DIR`
+    (when set) so parallel pytest workers reuse the same elaborated RTLIL and
+    JSON without re-running GHDL/Yosys.
+    """
+    key = _project_fingerprint(project, models_pack, language, top)
+    if key in _GOLD_DESIGN_CACHE:
+        return _GOLD_DESIGN_CACHE[key]
+
+    entry_dir = _equivalence_cache_root() / key
+    lock_path = entry_dir.with_suffix(".lock")
+    rtlil_path = entry_dir / f"{tag}.il"
+    meta_path = entry_dir / f"{tag}_meta.json"
+    ready_path = entry_dir / ".ready"
+
+    with FileLock(lock_path):
+        if ready_path.is_file() and rtlil_path.is_file() and meta_path.is_file():
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            design = Design(
+                rtlil=rtlil_path,
+                modules=meta["modules"],
+                project_modules=set(meta["project_modules"]),
+            )
+            _GOLD_DESIGN_CACHE[key] = design
+            return design
+
+        build_dir = entry_dir.with_name(f"{key}.build.{os.getpid()}")
+        if build_dir.exists():
+            shutil.rmtree(build_dir)
+        build_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            design = parse_project(
+                project=project,
+                models_pack=models_pack,
+                language=language,
+                top=top,
+                work_dir=build_dir,
+                tag=tag,
+            )
+            entry_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(design.rtlil, rtlil_path)
+            meta_path.write_text(
+                json.dumps(
+                    {
+                        "modules": design.modules,
+                        "project_modules": sorted(design.project_modules),
+                    }
+                ),
+                encoding="utf-8",
+            )
+            ready_path.touch()
+        finally:
+            shutil.rmtree(build_dir, ignore_errors=True)
+
+    cached_design = Design(
+        rtlil=rtlil_path,
+        modules=design.modules,
+        project_modules=design.project_modules,
+    )
+    _GOLD_DESIGN_CACHE[key] = cached_design
+    return cached_design
+
+
+def _normalize_module(module_body: dict[str, Any]) -> dict[str, Any]:
+    """Return `module_body` with `src` entries removed from `attributes` dicts."""
+
+    def _clean(obj: Any) -> Any:  # noqa: ANN401
+        if isinstance(obj, dict):
+            return {
+                k: (
+                    {ak: av for ak, av in v.items() if ak != "src"}
+                    if k == "attributes" and isinstance(v, dict)
+                    else _clean(v)
+                )
+                for k, v in obj.items()
+            }
+        if isinstance(obj, list):
+            return [_clean(v) for v in obj]
+        return obj
+
+    return _clean(module_body)
+
+
+def _module_cone_identical(
+    gold: Design,
+    gate: Design,
+    module: str,
+    normalized_gold: dict[str, dict[str, Any]],
+    normalized_gate: dict[str, dict[str, Any]],
+) -> bool:
+    """Return True if `module` and every inlined non-project dependency match."""
+    visited: set[str] = set()
+    stack = [module]
+    while stack:
+        current = stack.pop()
+        if current in visited:
+            continue
+        visited.add(current)
+
+        in_gold = current in gold.modules
+        in_gate = current in gate.modules
+        if not in_gold and not in_gate:
+            continue
+        if in_gold != in_gate:
+            return False
+
+        gold_norm = normalized_gold.setdefault(
+            current, _normalize_module(gold.modules[current])
+        )
+        gate_norm = normalized_gate.setdefault(
+            current, _normalize_module(gate.modules[current])
+        )
+        if gold_norm != gate_norm:
+            return False
+
+        # Project-module children are cut by `expose -evert` and checked on
+        # their own; only non-project (models-pack) dependencies are inlined.
+        for cell in gold.modules[current]["cells"].values():
+            cell_type = cell["type"]
+            if cell_type not in gold.project_modules and cell_type not in visited:
+                stack.append(cell_type)
+    return True
+
+
 def _check_module(
     module: str,
     children: list[str],
@@ -274,6 +458,8 @@ def prove_modules(
     """Compare the instance maps of `modules` and prove each module equivalent."""
     failures: list[EquivalenceFailure] = []
     jobs: list[tuple[str, list[str]]] = []
+    normalized_gold: dict[str, dict[str, Any]] = {}
+    normalized_gate: dict[str, dict[str, Any]] = {}
     for module in modules:
         gold_project_instances, gate_project_instances = (
             {
@@ -283,7 +469,8 @@ def prove_modules(
             }
             for design in (gold, gate)
         )
-        if gold_project_instances != gate_project_instances:
+        instances_match = gold_project_instances == gate_project_instances
+        if not instances_match:
             differing = sorted(
                 name
                 for name in gold_project_instances.keys()
@@ -297,6 +484,10 @@ def prove_modules(
                     detail=", ".join(differing),
                 )
             )
+        elif _module_cone_identical(
+            gold, gate, module, normalized_gold, normalized_gate
+        ):
+            continue
         jobs.append(
             (module, sorted({kind for kind, _ in gold_project_instances.values()}))
         )

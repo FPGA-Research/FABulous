@@ -1,5 +1,6 @@
 # Configuration file for the Sphinx documentation builder.
 
+import os
 import sys
 from importlib import import_module
 from pathlib import Path
@@ -214,7 +215,12 @@ ogp_site_url = "https://fabulous.readthedocs.io/en/latest/"
 ogp_site_name = "FABulous: Open-Source Embedded FPGA Framework"
 ogp_description_length = 200
 ogp_image = "_static/figs/FABulouslogo_wide_2.png"
-ogp_social_cards = {"enable": True, "image": "_static/figs/FABulouslogo_wide_2.png"}
+# Rendering a matplotlib social-card PNG per HTML/AutoAPI page adds ~1-2 min to
+# PR doc checks; keep it enabled on Read the Docs where the cards are published.
+ogp_social_cards = {
+    "enable": os.environ.get("READTHEDOCS") == "True",
+    "image": "_static/figs/FABulouslogo_wide_2.png",
+}
 
 # JSON-LD structured data for search engines and LLM crawlers
 _jsonld = {
@@ -315,7 +321,11 @@ def setup(app):
     # Connect AutoAPI skip member hook to avoid duplicates
     app.connect("autoapi-skip-member", autoapi_skip_member)
     app.connect("object-description-transform", strip_redundant_rtype_fields)
-    return {"version": "0.1", "parallel_read_safe": True}
+    return {
+        "version": "0.1",
+        "parallel_read_safe": True,
+        "parallel_write_safe": True,
+    }
 
 
 # Only suppress warnings that are definitely safe to ignore

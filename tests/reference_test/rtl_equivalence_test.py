@@ -12,7 +12,12 @@ import pytest
 
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabulous_settings import get_context
-from tests.equivalence import EquivalenceFailure, parse_project, prove_modules
+from tests.equivalence import (
+    EquivalenceFailure,
+    parse_project,
+    parse_project_cached,
+    prove_modules,
+)
 from tests.reference_test.helpers import generate_project
 from tests.reference_test.reference_projects_test import (
     ReferenceProject,
@@ -73,16 +78,20 @@ def check_rtl_equivalence(
         If the reference project contains no project modules to check.
     """
     work_dir.mkdir(parents=True, exist_ok=True)
-    gold, gate = (
-        parse_project(
-            project=project,
-            models_pack=project / models_pack,
-            language=language,
-            top=top,
-            work_dir=work_dir,
-            tag=tag,
-        )
-        for project, tag in ((reference, "gold"), (regenerated, "gate"))
+    gold = parse_project_cached(
+        project=reference,
+        models_pack=reference / models_pack,
+        language=language,
+        top=top,
+        tag="gold",
+    )
+    gate = parse_project(
+        project=regenerated,
+        models_pack=regenerated / models_pack,
+        language=language,
+        top=top,
+        work_dir=work_dir,
+        tag="gate",
     )
 
     failures = [
