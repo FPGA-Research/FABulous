@@ -1025,17 +1025,11 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
                 )
             preserve_list_order = fields[1] == "TRUE"
 
-    # For backwards compatibility parse tiles in fabric config
-    new_tiles, new_common_wire_pair = parse_tiles_csv(csv_file, preserve_list_order)
-    _add_unique_tiles(tile_dic, new_tiles)
-    common_wire_pair += new_common_wire_pair
-
-    new_supertiles = parse_supertiles_csv(csv_file, tile_dic)
-    _add_unique_supertiles(super_tile_dic, new_supertiles)
-
-    if new_tiles or new_supertiles:
-        logger.warning(
-            f"Deprecation warning: {csv_file} should not contain tile descriptions."
+    if re.search(r"^\s*(Super)?TILE\s*,", file, re.MULTILINE):
+        raise InvalidFabricDefinition(
+            f"{csv_file} declares a TILE or SuperTILE block. Tiles are read only from "
+            "their own CSV: move each block into its own file and reference it "
+            "with a `Tile,<csv>` or `Supertile,<csv>` parameter."
         )
 
     # parse the parameters

@@ -22,10 +22,9 @@ from fabulous.fabric_definition.tile import Tile
 def super_tile_directory(name: str, tile_dir: Path, tiles: list[Tile]) -> Path:
     """Return the directory a supertile's wrapper and its child tiles sit in.
 
-    A supertile declared inside `fabric.csv` has no CSV of its own, so its
-    directory is the parent of its first child's, where `generate_super_tile`
-    expects it. A free function because the parser needs it before the
-    `SuperTile` exists.
+    A supertile whose CSV is not named after it takes the parent of its first
+    child's directory instead, where `generate_super_tile` expects it. A free
+    function because the parser needs it before the `SuperTile` exists.
 
     Parameters
     ----------
