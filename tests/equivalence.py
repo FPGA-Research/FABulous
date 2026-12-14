@@ -495,7 +495,12 @@ def prove_modules(
             (module, sorted({kind for kind, _ in gold_project_instances.values()}))
         )
 
-    with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
+    max_workers = (
+        max(1, (os.cpu_count() or 1) // 2)
+        if os.environ.get("FABULOUS_TEST_CACHE_DIR")
+        else os.cpu_count()
+    )
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
         results = pool.map(
             lambda job: _check_module(
                 module=job[1][0],

@@ -131,16 +131,19 @@ jobs:
         run: |
           echo "Running pytest in '${{ matrix.environment }}' environment"
           rm -f .coverage* || true
+          matrix_legs=8
           sub_splits=4
-          total_splits=$(( 8 * sub_splits ))
-          group_start=$(( (${{ matrix.job-index }} - 1) * sub_splits + 1 ))
-          group_end=$(( ${{ matrix.job-index }} * sub_splits ))
+          total_splits=$(( matrix_legs * sub_splits ))
+          # Stripe groups across legs (leg i runs i, i+8, i+16, i+24) so the
+          # heaviest least_duration groups are spread across runners rather than
+          # landing together on leg 1.
           runner_args=(
             scripts/run_tests.py
             --parallel "$sub_splits"
             --total-splits "$total_splits"
-            --group-start "$group_start"
-            --group-end "$group_end"
+            --group-start "${{ matrix.job-index }}"
+            --group-end "$total_splits"
+            --group-stride "$matrix_legs"
             --durations-in .test_durations
             --durations-out .test_durations
             --coverage-prefix .coverage

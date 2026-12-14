@@ -229,6 +229,13 @@ def main() -> None:
         help="Last 1-based group index to run, inclusive (defaults to --total-splits).",
     )
     parser.add_argument(
+        "--group-stride",
+        type=int,
+        default=1,
+        help="Step between group indices (default: 1). Use with --group-start "
+        "and --group-end to stripe least_duration groups across runners.",
+    )
+    parser.add_argument(
         "--durations-in",
         type=Path,
         default=None,
@@ -270,18 +277,19 @@ def main() -> None:
     total_splits = args.total_splits if args.total_splits is not None else num_processes
     group_start = args.group_start
     group_end = args.group_end if args.group_end is not None else total_splits
-    if not (1 <= group_start <= group_end <= total_splits):
+    group_stride = args.group_stride
+    if group_stride < 1 or not (1 <= group_start <= group_end <= total_splits):
         logger.error(
-            f"Invalid group range {group_start}..{group_end} "
+            f"Invalid group range {group_start}..{group_end} (stride {group_stride}) "
             f"for --total-splits {total_splits}."
         )
         sys.exit(1)
 
-    group_indices = list(range(group_start, group_end + 1))
+    group_indices = list(range(group_start, group_end + 1, group_stride))
     max_workers = min(num_processes, len(group_indices))
     logger.info(
         f"Starting parallel pytest run: "
-        f"groups {group_start}..{group_end}/{total_splits} "
+        f"groups {group_indices} / {total_splits} "
         f"with {max_workers} worker(s)."
     )
 
