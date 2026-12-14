@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     mkdir -p /nix && chown -R nixuser:nixuser /nix
 
 # Install Nix as nixuser and configure for single-user mode with flakes
-RUN su - nixuser -c 'curl -L https://nixos.org/nix/install | sh -s -- --no-daemon' && \
+RUN su - nixuser -c 'curl -L https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel-add' && \
     mkdir -p /home/nixuser/.config/nix && \
     { echo 'experimental-features = nix-command flakes'; \
     echo 'cores = 0'; \

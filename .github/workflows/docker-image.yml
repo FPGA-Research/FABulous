@@ -71,8 +71,11 @@ jobs:
           context: .
           file: .devcontainer/Dockerfile
           tags: ${{ steps.tags.outputs.tags }}
-          push: ${{ github.event_name != 'pull_request' }}
-          load: true
+          # zstd layers are much smaller than the gzip default; type=docker
+          # also loads the image for the tests below.
+          outputs: |
+            type=registry,compression=zstd,compression-level=19,force-compression=true,oci-mediatypes=true
+            type=docker
 
       - name: Test Docker image
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
