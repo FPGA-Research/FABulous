@@ -157,22 +157,18 @@ class Bel:
                     f"Port {port} of BEL {src} does not start with prefix {prefix}"
                 )
         self.input_ports = [
-            BelPort(p.removeprefix(prefix), io, 1, prefix=prefix)
-            for p, io in internal
-            if io == IO.INPUT
+            BelPort(p, io, 1, prefix=prefix) for p, io in internal if io == IO.INPUT
         ]
         self.output_ports = [
-            BelPort(p.removeprefix(prefix), io, 1, prefix=prefix)
-            for p, io in internal
-            if io == IO.OUTPUT
+            BelPort(p, io, 1, prefix=prefix) for p, io in internal if io == IO.OUTPUT
         ]
         self.external_input_ports = [
-            BelPort(p.removeprefix(prefix), io, 1, prefix=prefix, external=True)
+            BelPort(p, io, 1, prefix=prefix, external=True)
             for p, io in external
             if io == IO.INPUT
         ]
         self.external_output_ports = [
-            BelPort(p.removeprefix(prefix), io, 1, prefix=prefix, external=True)
+            BelPort(p, io, 1, prefix=prefix, external=True)
             for p, io in external
             if io == IO.OUTPUT
         ]
