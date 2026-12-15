@@ -70,22 +70,26 @@ pdk::sky130A:
 # --------------------------------- CellSpec ---------------------------------
 
 
-def test_cell_spec_yosys_arg_buffer() -> None:
-    spec = CellSpec(cell="buf_1", input_ports=["A"], output_ports=["X"])
-
-    assert spec.yosys_arg == "buf_1 A X"
-
-
-def test_cell_spec_yosys_arg_tie_cell() -> None:
-    spec = CellSpec(cell="conb_1", output_ports=["HI"])
-
-    assert spec.yosys_arg == "conb_1 HI"
-
-
-def test_cell_spec_yosys_arg_multiple_ports() -> None:
-    spec = CellSpec(cell="mux", input_ports=["S", "A", "B"], output_ports=["Y"])
-
-    assert spec.yosys_arg == "mux S A B Y"
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        pytest.param(
+            CellSpec(cell="buf_1", input_ports=["A"], output_ports=["X"]),
+            "buf_1 A X",
+            id="buffer",
+        ),
+        pytest.param(
+            CellSpec(cell="conb_1", output_ports=["HI"]), "conb_1 HI", id="tie-cell"
+        ),
+        pytest.param(
+            CellSpec(cell="mux", input_ports=["S", "A", "B"], output_ports=["Y"]),
+            "mux S A B Y",
+            id="multiple-ports",
+        ),
+    ],
+)
+def test_cell_spec_yosys_arg(spec: CellSpec, expected: str) -> None:
+    assert spec.yosys_arg == expected
 
 
 # ------------------------------ StdCellLibrary ------------------------------
@@ -175,28 +179,27 @@ def _buffer_section(liberty: str) -> str:
     )
 
 
-def test_expands_variables(tmp_path: Path) -> None:
-    _write_std_cell_library(tmp_path, _buffer_section("${PDK_ROOT}/${PDK}/x.lib"))
+@pytest.mark.parametrize(
+    ("liberty", "variables", "expected"),
+    [
+        pytest.param(
+            "${PDK_ROOT}/${PDK}/x.lib",
+            {"PDK_ROOT": "/pdks", "PDK": "p"},
+            "/pdks/p/x.lib",
+            id="expands-variables",
+        ),
+        pytest.param("/abs/x.lib", {"PDK_ROOT": "/pdks"}, "/abs/x.lib", id="absolute"),
+        pytest.param("cells/x.lib", None, "cells/x.lib", id="relative-to-project"),
+    ],
+)
+def test_liberty_path_resolution(
+    tmp_path: Path, liberty: str, variables: dict[str, str] | None, expected: str
+) -> None:
+    _write_std_cell_library(tmp_path, _buffer_section(liberty))
 
-    library = StdCellLibrary.load(tmp_path, "p", {"PDK_ROOT": "/pdks", "PDK": "p"})
+    library = StdCellLibrary.load(tmp_path, "p", variables)
 
-    assert library.liberty_files == [Path("/pdks/p/x.lib")]
-
-
-def test_absolute_path_unchanged(tmp_path: Path) -> None:
-    _write_std_cell_library(tmp_path, _buffer_section("/abs/x.lib"))
-
-    library = StdCellLibrary.load(tmp_path, "p", {"PDK_ROOT": "/pdks"})
-
-    assert library.liberty_files == [Path("/abs/x.lib")]
-
-
-def test_relative_path_resolved_against_project_dir(tmp_path: Path) -> None:
-    _write_std_cell_library(tmp_path, _buffer_section("cells/x.lib"))
-
-    library = StdCellLibrary.load(tmp_path, "p")
-
-    assert library.liberty_files == [tmp_path / "cells" / "x.lib"]
+    assert library.liberty_files == [tmp_path / expected]
 
 
 def test_unknown_variable_raises(tmp_path: Path) -> None:

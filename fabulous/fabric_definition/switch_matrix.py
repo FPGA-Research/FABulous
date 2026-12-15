@@ -8,7 +8,9 @@ lives in `fabulous.fabric_generator.gen_fabric.gen_switchmatrix`.
 """
 
 import re
+from collections import Counter
 from dataclasses import dataclass
+from itertools import chain
 from pathlib import Path
 from typing import Self
 
@@ -47,26 +49,27 @@ def switch_matrix_signal_order(
         `(sources, dests)` - the ordered, de-duplicated mux-output and
         mux-input signal names.
     """
-    sources: list[str] = []
-    dests: list[str] = []
+    regular_in: list[str] = []
+    regular_out: list[str] = []
+    jump_in: list[str] = []
+    jump_out: list[str] = []
     for port in ports:
-        if port.wire_direction != Direction.JUMP:
-            port_inputs, port_outputs = port.expand_port_info(
-                ExpandMode.AUTO_SWITCH_MATRIX
-            )
-            sources += port_inputs
-            dests += port_outputs
-    for bel in bels:
-        sources.extend(p.name for p in bel.input_ports)
-        dests.extend(p.name for p in bel.output_ports + bel.external_output_ports)
-    for port in ports:
-        if port.wire_direction == Direction.JUMP:
-            port_inputs, port_outputs = port.expand_port_info(
-                ExpandMode.AUTO_SWITCH_MATRIX
-            )
-            sources += port_inputs
-            dests += port_outputs
-    return list(dict.fromkeys(sources)), list(dict.fromkeys(dests))
+        port_inputs, port_outputs = port.expand_port_info(ExpandMode.AUTO_SWITCH_MATRIX)
+        target_in, target_out = (
+            (jump_in, jump_out)
+            if port.wire_direction == Direction.JUMP
+            else (regular_in, regular_out)
+        )
+        target_in += port_inputs
+        target_out += port_outputs
+    bel_in = [p.name for bel in bels for p in bel.input_ports]
+    bel_out = [
+        p.name for bel in bels for p in bel.output_ports + bel.external_output_ports
+    ]
+    return (
+        list(dict.fromkeys(regular_in + bel_in + jump_in)),
+        list(dict.fromkeys(regular_out + bel_out + jump_out)),
+    )
 
 
 @dataclass(frozen=True)
@@ -108,11 +111,16 @@ class SwitchMatrix:
         Returns
         -------
         int
-            Total configuration bits across all muxes.
+            Total select bits across all muxes; one with fewer than two inputs
+            needs none.
         """
         if self.hdl_config_bits is not None:
             return self.hdl_config_bits
-        return self._count_config_bits(self.connections)
+        return sum(
+            (len(sources) - 1).bit_length()
+            for sources in self.connections.values()
+            if len(sources) >= 2
+        )
 
     @classmethod
     def from_file(
@@ -179,7 +187,11 @@ class SwitchMatrix:
             case ".list":
                 if ports is not None:
                     connections = cls._canonical_list_connections(
-                        path, ports, bels or [], preserve_list_order
+                        parse_list(path, "pair"),
+                        path.name,
+                        ports,
+                        bels or [],
+                        preserve_list_order,
                     )
                 else:
                     # No tile context to canonicalise against, so honour the
@@ -219,56 +231,30 @@ class SwitchMatrix:
     @classmethod
     def _canonical_list_connections(
         cls,
-        path: Path,
+        pairs: list[tuple[str, str]],
+        filename: str,
         ports: list[TilePort],
         bels: list[Bel],
         preserve_list_order: bool,
     ) -> dict[str, list[str]]:
-        """Read a `.list` into canonical `{mux_output: [mux_inputs]}` order.
-
-        Reproduces the old `bootstrapSwitchMatrix` + `list2CSV` +
-        `parse_matrix` result without writing a CSV: keys follow the canonical
-        source order, and each key's inputs follow the canonical dest-column
-        order (or the reversed `.list` order when `preserve_list_order`).
-
-        Parameters
-        ----------
-        path : Path
-            The `.list` file.
-        ports : list[TilePort]
-            Tile ports, for the canonical signal order.
-        bels : list[Bel]
-            Tile BELs, for the canonical signal order.
-        preserve_list_order : bool
-            Keep `.list` mux-input order (reversed) instead of dest order.
-
-        Returns
-        -------
-        dict[str, list[str]]
-            Canonically ordered connectivity.
-        """
-        from fabulous.fabric_generator.parser.parse_switchmatrix import parse_list
-
+        """Read `.list` pairs into canonical `{mux_output: [mux_inputs]}` order."""
         raw: dict[str, list[str]] = {}
-        for source, sink in parse_list(path, "pair"):
+        for source, sink in pairs:
             raw.setdefault(source, []).append(sink)
 
         sources, dests = switch_matrix_signal_order(ports, bels)
         dest_index = {d: i for i, d in enumerate(dests)}
-
-        cls._check_signals(raw, sources, dests, path.name)
-
-        connections: dict[str, list[str]] = {}
-        for source in sources:
-            # Unconnected outputs keep an empty entry so generation's
-            # "not connected to anything" check still fires (with final,
-            # post-assembly tile ports).
-            sinks = raw.get(source, [])
-            if preserve_list_order:
-                connections[source] = list(reversed(sinks))
-            else:
-                connections[source] = sorted(sinks, key=lambda d: dest_index[d])
-        return connections
+        cls._check_signals(raw, sources, dests, filename)
+        # Unconnected outputs keep an empty entry so generation's
+        # "not connected to anything" check still fires.
+        return {
+            source: (
+                list(reversed(raw.get(source, [])))
+                if preserve_list_order
+                else sorted(raw.get(source, []), key=dest_index.__getitem__)
+            )
+            for source in sources
+        }
 
     @staticmethod
     def _check_signals(
@@ -339,40 +325,18 @@ class SwitchMatrix:
                     f"Switch matrix output {mux_output!r} repeats an input, and a "
                     ".csv matrix has one cell per input. Keep the .list file."
                 )
-        # Column headers = unique mux-input signals, in first-seen order.
-        mux_inputs_ordered: list[str] = []
-        seen: set[str] = set()
-        for signals in self.connections.values():
-            for s in signals:
-                if s not in seen:
-                    seen.add(s)
-                    mux_inputs_ordered.append(s)
-
-        input_index = {s: j for j, s in enumerate(mux_inputs_ordered)}
-        mux_outputs = list(self.connections.keys())
-
-        # matrix[row][col]: row = mux output, col = mux input signal. The value
-        # is a 1-based descending index (first input = highest) so parse_matrix's
-        # (-value, column) sort recovers this exact order, not the column order.
-        matrix: list[list[int]] = [[0] * len(mux_inputs_ordered) for _ in mux_outputs]
-        for i, signals in enumerate(self.connections.values()):
-            n = len(signals)
-            for idx, src in enumerate(signals):
-                matrix[i][input_index[src]] = n - idx
-
-        col_counts = [
-            sum(1 for row in matrix if row[j] != 0)
-            for j in range(len(mux_inputs_ordered))
-        ]
-
+        column_counts = Counter(chain.from_iterable(self.connections.values()))
         with path.open("w") as f:
-            f.write(f"{tile_name},{','.join(mux_inputs_ordered)}\n")
-            for i, dest in enumerate(mux_outputs):
-                row_nonzero = sum(1 for v in matrix[i] if v != 0)
-                f.write(
-                    f"{dest},{','.join(str(v) for v in matrix[i])},#,{row_nonzero}\n"
+            f.write(f"{tile_name},{','.join(column_counts)}\n")
+            for dest, signals in self.connections.items():
+                weights = {
+                    signal: weight for weight, signal in enumerate(reversed(signals), 1)
+                }
+                cells = ",".join(
+                    str(weights.get(signal, 0)) for signal in column_counts
                 )
-            f.write(f"#,{','.join(str(c) for c in col_counts)}")
+                f.write(f"{dest},{cells},#,{len(signals)}\n")
+            f.write(f"#,{','.join(map(str, column_counts.values()))}")
 
     def to_list_file(self, path: Path) -> None:
         """Write the switch matrix connections to a `.list` file.
@@ -399,27 +363,6 @@ class SwitchMatrix:
                     continue
                 inputs = mux_inputs[::-1]
                 f.write(f"{{{len(mux_inputs)}}}{mux_output},[{'|'.join(inputs)}]\n")
-
-    @staticmethod
-    def _count_config_bits(connections: dict[str, list[str]]) -> int:
-        """Count config bits needed to select each mux's inputs.
-
-        Parameters
-        ----------
-        connections : dict[str, list[str]]
-            Mux output -> mux inputs.
-
-        Returns
-        -------
-        int
-            Total select bits summed over every mux (a mux with fewer than two
-            inputs needs none).
-        """
-        total = 0
-        for sources in connections.values():
-            if len(sources) >= 2:
-                total += (len(sources) - 1).bit_length()
-        return total
 
     @staticmethod
     def _extract_config_bits_from_hdl(path: Path) -> int:

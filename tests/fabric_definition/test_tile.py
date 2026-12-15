@@ -3,6 +3,8 @@
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.define import IO, Direction, Side
 from fabulous.fabric_definition.port import TilePort
@@ -65,30 +67,31 @@ def _directional_ports(
 class TestGetPortCount:
     """``get_port_count`` must return physical pin count, not 2× the wire count."""
 
-    def test_single_direction_counts_once_per_wire(self) -> None:
-        # One NORTH wire produces N1BEG on N edge and N1END on S edge.
-        # Each edge should report exactly wire_count pins, not 2× wire_count.
-        tile = _mk_tile(_directional_ports("NORTH", "N1BEG", "N1END", 4))
-        assert tile.get_port_count(Side.NORTH) == 4
-        assert tile.get_port_count(Side.SOUTH) == 4
-
-    def test_distance_multiplies_wire_count(self) -> None:
-        # N4 wire with distance 4 and wire_count=4 expands to 16 physical pins
-        # per edge in "all" mode (4 tiles of passthrough × 4 wires).
-        tile = _mk_tile(_directional_ports("NORTH", "N4BEG", "N4END", 4, y_offset=-4))
-        assert tile.get_port_count(Side.NORTH) == 16
-        assert tile.get_port_count(Side.SOUTH) == 16
-
-    def test_opposite_directions_sum_on_shared_edge(self) -> None:
-        # A north-going wire (N1BEG on N edge) and a south-going wire
-        # (S1END on N edge, received from north neighbor) both contribute
-        # physical pins to the N edge.
-        ports = _directional_ports("NORTH", "N1BEG", "N1END", 4) + _directional_ports(
-            "SOUTH", "S1BEG", "S1END", 4, y_offset=1
-        )
+    @pytest.mark.parametrize(
+        ("ports", "expected"),
+        [
+            pytest.param(
+                _directional_ports("NORTH", "N1BEG", "N1END", 4), 4, id="one-direction"
+            ),
+            pytest.param(
+                _directional_ports("NORTH", "N4BEG", "N4END", 4, y_offset=-4),
+                16,
+                id="distance-multiplies-wire-count",
+            ),
+            pytest.param(
+                _directional_ports("NORTH", "N1BEG", "N1END", 4)
+                + _directional_ports("SOUTH", "S1BEG", "S1END", 4, y_offset=1),
+                8,
+                id="opposite-directions-sum",
+            ),
+        ],
+    )
+    def test_counts_physical_pins_per_edge(
+        self, ports: list[TilePort], expected: int
+    ) -> None:
         tile = _mk_tile(ports)
-        assert tile.get_port_count(Side.NORTH) == 8  # 4 N1BEG + 4 S1END
-        assert tile.get_port_count(Side.SOUTH) == 8  # 4 N1END + 4 S1BEG
+        assert tile.get_port_count(Side.NORTH) == expected
+        assert tile.get_port_count(Side.SOUTH) == expected
 
     def test_null_ports_excluded(self) -> None:
         # GND/VCC-like ports with NULL source count only the non-NULL side.
