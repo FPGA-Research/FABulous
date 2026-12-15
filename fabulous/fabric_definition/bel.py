@@ -197,3 +197,19 @@ class Bel:
             raise ValueError(f"Unknown file type {self.src.suffix} for BEL {self.src}")
         self.carry = carry
         self.local_shared = local_shared
+
+    @property
+    def is_io(self) -> bool:
+        """Whether a design's I/O can be constrained to the BEL.
+
+        True when the BEL has a `BelPort.external` port and a port in the routing.
+        """
+        ports = [
+            *self.input_ports,
+            *self.output_ports,
+            *self.external_input_ports,
+            *self.external_output_ports,
+        ]
+        has_external = any(port.external for port in ports)
+        has_routing = any(not port.external for port in ports)
+        return has_external and has_routing
