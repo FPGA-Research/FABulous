@@ -137,7 +137,9 @@ class TestBelPort:
     """Tests for BelPort."""
 
     @pytest.mark.parametrize(
-        ("name", "pin_name"), [("I0", "I0"), ("UserCLK", "CLK")], ids=["data", "clock"]
+        ("name", "pin_name"),
+        [("LA_I0", "I0"), ("LA_UserCLK", "CLK")],
+        ids=["data", "clock"],
     )
     def test_pin_name_drops_prefix(self, name: str, pin_name: str) -> None:
         """The pin name drops the prefix, and `UserCLK` is called `CLK`."""
@@ -150,9 +152,14 @@ class TestBelPort:
         assert (data.name, data.width, data.is_clock) == ("O", 1, False)
         assert (clock.name, clock.width, clock.is_clock) == ("UserCLK", 1, True)
 
+    def test_name_without_the_prefix_raises(self) -> None:
+        """The name must already start with the BEL prefix."""
+        with pytest.raises(ValueError, match="does not start with prefix LA_"):
+            BelPort(name="I0", io_direction=IO.INPUT, width=1, prefix="LA_")
+
     def test_expand_uses_prefixed_name(self) -> None:
         """Expansion uses the prefixed name."""
-        port = BelPort(name="sig", io_direction=IO.INPUT, width=1, prefix="lut_")
+        port = BelPort(name="lut_sig", io_direction=IO.INPUT, width=1, prefix="lut_")
         assert port.expand() == ["lut_sig"]
 
     def test_clock_fields_reach_the_base_port(self) -> None:
@@ -170,7 +177,7 @@ class TestBelPort:
 
     def test_serialize_includes_belport_fields(self) -> None:
         """Serialization adds prefix, external and control."""
-        port = BelPort(name="sig", io_direction=IO.INPUT, width=1, prefix="lut_")
+        port = BelPort(name="lut_sig", io_direction=IO.INPUT, width=1, prefix="lut_")
         data = port.serialize()
         assert data["name"] == "lut_sig"
         assert data["prefix"] == "lut_"
@@ -205,13 +212,13 @@ class TestSlicedPort:
     def test_width_spans_high_to_low_inclusive(self) -> None:
         """The slice width counts both endpoints."""
         original = BelPort(name="bus", io_direction=IO.OUTPUT, width=8)
-        assert SlicedPort(original, high=5, low=2).width == 4
-        assert SlicedPort(original, high=3, low=3).width == 1
+        assert SlicedPort.of(original, high=5, low=2).width == 4
+        assert SlicedPort.of(original, high=3, low=3).width == 1
 
     def test_expand_indexes_the_original_port(self) -> None:
         """Expansion names the original port's bits from low up to high."""
         original = BelPort(name="bus", io_direction=IO.OUTPUT, width=8)
-        assert SlicedPort(original, high=3, low=1).expand() == [
+        assert SlicedPort.of(original, high=3, low=1).expand() == [
             "bus[1]",
             "bus[2]",
             "bus[3]",
@@ -220,13 +227,13 @@ class TestSlicedPort:
     def test_expand_of_nested_slice_indexes_the_parent(self) -> None:
         """A slice of a slice selects into the parent's expansion."""
         original = BelPort(name="bus", io_direction=IO.OUTPUT, width=8)
-        parent = SlicedPort(original, high=5, low=2)
-        assert SlicedPort(parent, high=2, low=1).expand() == ["bus[3]", "bus[4]"]
+        parent = SlicedPort.of(original, high=5, low=2)
+        assert SlicedPort.of(parent, high=2, low=1).expand() == ["bus[3]", "bus[4]"]
 
     def test_serialize_carries_high_and_low(self) -> None:
         """Serialization records the endpoints separately."""
         original = BelPort(name="bus", io_direction=IO.OUTPUT, width=8)
-        data = SlicedPort(original, high=6, low=4).serialize()
+        data = SlicedPort.of(original, high=6, low=4).serialize()
         assert data["high"] == 6
         assert data["low"] == 4
         assert data["original_port"] == "bus"
@@ -244,13 +251,13 @@ class TestSlicedPort:
         """A slice outside the original port or written low-to-high is rejected."""
         original = BelPort(name="bus", io_direction=IO.OUTPUT, width=8)
         with pytest.raises(ValueError, match=match):
-            SlicedPort(original, high=high, low=low)
+            SlicedPort.of(original, high=high, low=low)
 
     def test_endpoints_are_required(self) -> None:
         """The range must be given explicitly; there is no default slice."""
         original = BelPort(name="bus", io_direction=IO.OUTPUT, width=8)
         with pytest.raises(TypeError):
-            SlicedPort(original)  # ty: ignore[missing-argument]
+            SlicedPort.of(original)  # ty: ignore[missing-argument]
 
 
 class TestSharedPort:

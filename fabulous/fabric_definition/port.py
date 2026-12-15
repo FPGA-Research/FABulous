@@ -10,8 +10,8 @@ in the FPGA fabric:
 - ConfigPort: A configuration port with features
 """
 
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, NoReturn, Self
+from dataclasses import KW_ONLY, dataclass, field
+from typing import TYPE_CHECKING, Self
 
 from fabulous.fabric_definition.define import (
     IO,
@@ -33,24 +33,9 @@ def _expand_bus(name: str, width: int) -> list[str]:
     return [name] if width == 1 else [f"{name}[{i}]" for i in range(width)]
 
 
+@dataclass(frozen=True, eq=False, repr=False)
 class Port:
     """Base class for all port types.
-
-    Parameters
-    ----------
-    name : str
-        The name of the port.
-    io_direction : IO
-        The I/O direction (INPUT, OUTPUT, INOUT).
-    width : int
-        The bit width of the port.
-    is_clock : bool
-        Whether the port carries a clock. Defaults to False.
-    is_global : bool
-        Whether the port is driven by a fabric-wide signal, such as the global
-        user clock, rather than a locally generated one. Defaults to False.
-    net : str
-        The net the port belongs to. Defaults to "", the global net.
 
     Attributes
     ----------
@@ -67,34 +52,26 @@ class Port:
         user clock, rather than a locally generated one. Defaults to False.
     net : str
         The net the port belongs to. Defaults to "", the global net.
+
+    Raises
+    ------
+    ValueError
+        If the width is not greater than 0.
+    TypeError
+        If io_direction is not an instance of IO, if name is not a string, or if
+        is_clock or is_global is not a bool.
     """
 
     name: str
     io_direction: IO
     width: int
+    _: KW_ONLY
     is_clock: bool = False
     is_global: bool = False
     net: str = ""
 
-    def __init__(
-        self,
-        name: str,
-        io_direction: IO,
-        width: int,
-        is_clock: bool = False,
-        is_global: bool = False,
-        net: str = "",
-    ) -> None:
-        object.__setattr__(self, "name", name)
-        object.__setattr__(self, "io_direction", io_direction)
-        object.__setattr__(self, "width", width)
-        object.__setattr__(self, "is_clock", is_clock)
-        object.__setattr__(self, "is_global", is_global)
-        object.__setattr__(self, "net", net)
-        self._validate()
-
-    def _validate(self) -> None:
-        """Validate core port attributes."""
+    def __post_init__(self) -> None:
+        """Validate the fields that every port has."""
         if self.width <= 0:
             raise ValueError(f"Width must be greater than 0, got {self.width}")
         if not isinstance(self.io_direction, IO):
@@ -107,10 +84,6 @@ class Port:
             raise TypeError(f"is_clock must be a bool, got {type(self.is_clock)}")
         if not isinstance(self.is_global, bool):
             raise TypeError(f"is_global must be a bool, got {type(self.is_global)}")
-
-    def __setattr__(self, name: str, value: object) -> NoReturn:
-        """Reject attribute mutation on immutable ports."""
-        raise AttributeError(f"{type(self).__name__} is immutable")
 
     def __repr__(self) -> str:
         """Return a string representation of the port."""
@@ -181,12 +154,6 @@ class TilePort(Port):
 
     Attributes
     ----------
-    name : str
-        The name of the port.
-    io_direction : IO
-        The I/O direction (INPUT, OUTPUT, INOUT).
-    width : int
-        The bit width of the port.
     side_of_tile : Side
         The side of the tile where the port is located.
     term : bool
@@ -209,9 +176,6 @@ class TilePort(Port):
         The number of wires. Defaults to 1.
     """
 
-    name: str
-    io_direction: IO
-    width: int
     side_of_tile: Side
     term: bool = False
     tile: "Tile | None" = None
@@ -222,10 +186,6 @@ class TilePort(Port):
     y_offset: int = 0
     destination_name: str = ""
     wire_count: int = 1
-
-    def __post_init__(self) -> None:
-        """Validate base port fields after construction."""
-        self._validate()
 
     def __repr__(self) -> str:
         """Return a string representation of the TilePort."""
@@ -366,23 +326,26 @@ class SlicedPort(Port):
         The most significant bit index of the slice, inclusive.
     low : int
         The least significant bit index of the slice, inclusive.
-    name : str
-        Name inherited from `original_port`.
-    io_direction : IO
-        I/O direction inherited from `original_port`.
-    width : int
-        Bit width of the slice (`high - low + 1`).
     """
 
     original_port: Port
     high: int
     low: int
-    name: str = field(init=False)
-    io_direction: IO = field(init=False)
-    width: int = field(init=False)
+
+    @classmethod
+    def of(cls, original_port: Port, *, high: int, low: int) -> Self:
+        """Return bits `high` down to `low` of `original_port`."""
+        return cls(
+            name=original_port.name,
+            io_direction=original_port.io_direction,
+            width=high - low + 1,
+            original_port=original_port,
+            high=high,
+            low=low,
+        )
 
     def __post_init__(self) -> None:
-        """Validate slice bounds and populate derived port attributes."""
+        """Validate the slice bounds against the original port."""
         if self.low < 0:
             raise ValueError(f"Slice low index must not be negative, got {self.low}")
         if self.high < self.low:
@@ -395,10 +358,7 @@ class SlicedPort(Port):
                 f"Slice high index {self.high} is outside the width of "
                 f"{self.original_port.name} ({self.original_port.width} bits)"
             )
-        object.__setattr__(self, "name", self.original_port.name)
-        object.__setattr__(self, "io_direction", self.original_port.io_direction)
-        object.__setattr__(self, "width", self.high - self.low + 1)
-        self._validate()
+        super().__post_init__()
 
     def expand(self) -> list[str]:
         """Expand the slice into indexed wire names, least significant bit first."""
@@ -435,41 +395,25 @@ class BelPort(Port):
 
     Attributes
     ----------
-    name : str
-        The name of the port.
-    io_direction : IO
-        The I/O direction (INPUT, OUTPUT, INOUT).
-    width : int
-        The bit width of the port.
     prefix : str
-        Prefix added to the port name. Defaults to "".
+        Prefix of the BEL, which `name` starts with. Defaults to "".
     external : bool
         Whether the port is exposed externally. Defaults to False.
     control : bool
         Whether the port is a control signal. Defaults to False.
-    is_clock : bool
-        Whether the port carries a clock. Defaults to False.
-    is_global : bool
-        Whether the port is driven by a fabric-wide signal. Defaults to False.
-    net : str
-        The net the port belongs to. Defaults to "", the global net.
     """
 
-    name: str
-    io_direction: IO
-    width: int
     prefix: str = ""
     external: bool = False
     control: bool = False
-    is_clock: bool = False
-    is_global: bool = False
-    net: str = ""
 
     def __post_init__(self) -> None:
-        """Validate port fields and prepend any BEL prefix to the name."""
-        self._validate()
-        if self.prefix:
-            object.__setattr__(self, "name", f"{self.prefix}{self.name}")
+        """Require the port name to carry the BEL prefix."""
+        super().__post_init__()
+        if not self.name.startswith(self.prefix):
+            raise ValueError(
+                f"BEL port {self.name} does not start with prefix {self.prefix}"
+            )
 
     @property
     def pin_name(self) -> str:
@@ -513,29 +457,14 @@ class ConfigPort(Port):
 
     Attributes
     ----------
-    name : str
-        The name of the port.
-    io_direction : IO
-        The I/O direction (INPUT, OUTPUT, INOUT).
-    width : int
-        The bit width of the port.
     features : list[FeatureValue]
         List of features associated with this port. Defaults to an empty list.
     feature_type : FeatureType
         The type of feature encoding. Defaults to FeatureType.ENUMERATE.
     """
 
-    name: str
-    io_direction: IO
-    width: int
     features: list[FeatureValue] = field(default_factory=list)
     feature_type: FeatureType = FeatureType.ENUMERATE
-
-    def __post_init__(self) -> None:
-        """Validate port fields and normalize None features to an empty list."""
-        self._validate()
-        if self.features is None:
-            object.__setattr__(self, "features", [])
 
     def __repr__(self) -> str:
         """Return a string representation of the ConfigPort."""
@@ -558,24 +487,11 @@ class SharedPort(Port):
 
     Attributes
     ----------
-    name : str
-        The name of the port.
-    io_direction : IO
-        The I/O direction (INPUT, OUTPUT, INOUT).
-    width : int
-        The bit width of the port.
     shared_with : str
         Name of the entity this port is shared with. Defaults to "".
     """
 
-    name: str
-    io_direction: IO
-    width: int
     shared_with: str = ""
-
-    def __post_init__(self) -> None:
-        """Validate base port fields after construction."""
-        self._validate()
 
     def share_expand(self) -> list[str]:
         """Expand the port name into a list of strings based on the width.
