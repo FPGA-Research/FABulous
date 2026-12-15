@@ -1143,6 +1143,12 @@ def gen_io_bel(
     writer.add_new_line()
     # declare architecture
     writer.add_design_description_start(f"{bel_name}")
+    # VHDL only allows signal declarations before "begin".
+    for gio in gen_ios:
+        if gio.clocked_mux and not gio.config_access:
+            for i in range(gio.pins):
+                j = "" if gio.pins == 1 else f"{i}"
+                writer.add_connection_scalar(f"{gio.prefix}_Q{j}", True)
     writer.add_logic_start()
 
     # gen_io config bit access
@@ -1236,7 +1242,6 @@ def gen_io_bel(
                         inv = "not " if language == "vhdl" else "~"
                         bypass = f"{inv}{source}"
 
-                    writer.add_connection_scalar(reg, True)
                     writer.add_register(
                         reg,
                         source,
