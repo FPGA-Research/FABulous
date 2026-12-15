@@ -4,17 +4,16 @@ Each case edits a copy of a 2.2.0 reference project. The checker must report eve
 functional fault and accept every edit that preserves behaviour.
 """
 
-import os
 import shutil
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import pytest
 
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabulous_settings import init_context
-from tests.equivalence import EquivalenceFailure, parse_project_cached
+from tests.equivalence import Design, parse_project
 from tests.reference_test.reference_projects_test import (
     load_reference_projects_config,
 )
@@ -30,6 +29,7 @@ MODELS_PACKS = {
     HDLType.VERILOG: Path("Fabric/models_pack.v"),
     HDLType.VHDL: Path("Fabric/models_pack.vhdl"),
 }
+TOP = "eFPGA_top"
 SWITCH_MATRIX = "Tile/LUT4AB/LUT4AB_switch_matrix.v"
 CONFIG_MEM = "Tile/LUT4AB/LUT4AB_ConfigMem.v"
 BEL = "Tile/LUT4AB/LUT4c_frame_config_dffesr.v"
@@ -416,47 +416,37 @@ def apply_edits(project: Path, edits: tuple[Edit, ...]) -> None:
         path.write_text(text.replace(edit.old, edit.new))
 
 
-def _run_mutation(
-    mutation: Mutation,
-    reference: Path,
-    models_pack: Path,
-    case_root: Path,
-) -> tuple[Mutation, list[EquivalenceFailure]]:
-    """Copy `reference`, apply `mutation`, and return its equivalence failures."""
-    mutated = case_root / reference.name
-    shutil.copytree(reference, mutated, symlinks=True)
-    apply_edits(mutated, mutation.edits)
-    failures = check_rtl_equivalence(
-        reference=reference,
-        regenerated=mutated,
-        models_pack=models_pack,
-        language=mutation.language,
-        top="eFPGA_top",
-        work_dir=case_root / "equivalence",
+@pytest.fixture(scope="module")
+def gold_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Directory that holds the parsed references for the whole module."""
+    return tmp_path_factory.mktemp("gold")
+
+
+@cache
+def parse_reference(reference: Path, language: HDLType, gold_dir: Path) -> Design:
+    """Parse the unedited `reference` once for all mutations of its language."""
+    work_dir = gold_dir / language
+    work_dir.mkdir()
+    return parse_project(
+        project=reference,
+        models_pack=reference / MODELS_PACKS[language],
+        language=language,
+        top=TOP,
+        work_dir=work_dir,
+        tag="gold",
     )
-    return mutation, failures
 
 
-@pytest.mark.parametrize(
-    ("language", "functional_filter"),
-    [
-        pytest.param(HDLType.VERILOG, True, id="verilog-functional"),
-        pytest.param(HDLType.VERILOG, False, id="verilog-cosmetic"),
-        pytest.param(HDLType.VHDL, None, id="vhdl"),
-    ],
-)
+@pytest.mark.parametrize("mutation", MUTATIONS, ids=lambda mutation: mutation.name)
 def test_checker_verdict(
-    language: HDLType,
-    functional_filter: bool | None,
+    mutation: Mutation,
     config_path: Path,
+    gold_dir: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The checker reports each mutation in the batch iff it changes behaviour.
-
-    Grouping by language parses the reference (`gold`) design and populates the
-    per-file source cache once per batch, then checks mutations concurrently.
-    """
+    """The checker reports `mutation` exactly when it changes behaviour."""
+    language = mutation.language
     project_name = REFERENCE_PROJECT_NAMES[language]
     configured = {
         project.name: project.path
@@ -469,41 +459,22 @@ def test_checker_verdict(
             "or deselect rtl_equivalence_mutation_test.py."
         )
     reference = configured[project_name]
-    models_pack = MODELS_PACKS[language]
-    monkeypatch.setenv("FAB_PROJ_DIR", str(reference))
+    mutated = tmp_path / reference.name
+    shutil.copytree(reference, mutated, symlinks=True)
+    apply_edits(mutated, mutation.edits)
+    monkeypatch.setenv("FAB_PROJ_DIR", str(mutated))
     monkeypatch.setenv("FAB_PROJ_LANG", language.upper())
-    init_context(reference)
+    init_context(mutated)
 
-    # Warm the shared gold design and per-file source caches once on the main thread.
-    parse_project_cached(
-        project=reference,
-        models_pack=reference / models_pack,
+    work_dir = tmp_path / "equivalence"
+    work_dir.mkdir()
+    failures = check_rtl_equivalence(
+        gold=parse_reference(reference, language, gold_dir),
+        regenerated=mutated,
+        models_pack=MODELS_PACKS[language],
         language=language,
-        top="eFPGA_top",
-        tag="gold",
+        top=TOP,
+        work_dir=work_dir,
     )
 
-    mutations = [
-        m
-        for m in MUTATIONS
-        if m.language == language
-        and (functional_filter is None or m.functional is functional_filter)
-    ]
-    max_workers = min(4, len(mutations), os.cpu_count() or 1)
-    with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        results = list(
-            pool.map(
-                lambda m: _run_mutation(m, reference, models_pack, tmp_path / m.name),
-                mutations,
-            )
-        )
-
-    mismatches = [
-        (mutation.name, mutation.functional, failures)
-        for mutation, failures in results
-        if bool(failures) != mutation.functional
-    ]
-    assert not mismatches, "\n".join(
-        f"{name}: expected functional={expected}, got failures={failures}"
-        for name, expected, failures in mismatches
-    )
+    assert bool(failures) == mutation.functional, failures

@@ -38,33 +38,21 @@ logger.add(
 
 
 def run_pytest_group(
-    group_index: int,
-    total_groups: int,
-    pytest_args: list[str],
-    *,
-    cache_dir: Path,
+    group_index: int, total_groups: int, pytest_args: list[str]
 ) -> tuple[int, int, str, str]:
-    """Run one pytest-split group with isolated durations and cache files.
+    """Run one pytest-split group in its own directory.
 
-    Return the group index, exit code, stdout and stderr. Running from the
-    repository root keeps `pyproject.toml` working identically to a direct
-    `pytest` invocation, while per-group paths prevent workers from racing on
-    `.test_durations` or `.pytest_cache`.
+    Return the group index, exit code, stdout and stderr. The separate directory
+    stops groups racing on the `.test_durations` file.
     """
     group_dir = TEMP_RUN_DIR / f"group_{group_index}"
     group_dir.mkdir(parents=True, exist_ok=True)
-    durations_path = group_dir / DURATIONS_FILE
-    pytest_cache_dir = group_dir / ".pytest_cache"
 
+    # Copy the initial durations file to the group's directory
     if (TEMP_RUN_DIR / DURATIONS_FILE).exists():
-        shutil.copy(TEMP_RUN_DIR / DURATIONS_FILE, durations_path)
+        shutil.copy(TEMP_RUN_DIR / DURATIONS_FILE, group_dir / DURATIONS_FILE)
 
-    has_algo = any(
-        arg == "--splitting-algorithm" or arg.startswith("--splitting-algorithm=")
-        for arg in pytest_args
-    )
-    algo_args = [] if has_algo else ["--splitting-algorithm", "least_duration"]
-
+    # Use absolute tests path so collection works even when cwd is isolated temp dir.
     # `sys.executable` rather than `uv run`, which would pin the groups to `.venv/`
     # and bypass the store virtualenv when the wrapper is run in the Nix devshell.
     command = [
@@ -76,13 +64,8 @@ def run_pytest_group(
         str(total_groups),
         "--group",
         str(group_index),
-        *algo_args,
-        "--durations-path",
-        str(durations_path),
         "--store-durations",
         "--clean-durations",
-        "-o",
-        f"cache_dir={pytest_cache_dir}",
         *pytest_args,
     ]
 
@@ -90,6 +73,8 @@ def run_pytest_group(
     logger.debug(f"Command: {' '.join(command)}")
 
     start_time = time.monotonic()
+    # Run the subprocess from the group's temporary directory
+    # Ensure package imports (e.g., FABulous) resolve when running outside repo root.
     env = os.environ.copy()
     existing_pythonpath = env.get("PYTHONPATH", "")
     # Prepend repo root if not already present.
@@ -99,10 +84,9 @@ def run_pytest_group(
             if existing_pythonpath
             else str(REPO_ROOT)
         )
-    env.setdefault("FABULOUS_TEST_CACHE_DIR", str(cache_dir))
 
     process = subprocess.run(
-        command, capture_output=True, text=True, cwd=REPO_ROOT, env=env
+        command, capture_output=True, text=True, cwd=group_dir, env=env
     )
     duration = time.monotonic() - start_time
 
@@ -125,31 +109,29 @@ def run_pytest_group(
     return group_index, process.returncode, process.stdout, process.stderr
 
 
-def _collect_partial_durations(group_indices: list[int]) -> dict[str, float]:
-    """Read and merge per-group duration files in deterministic key order."""
+def merge_and_update_durations(num_groups: int) -> None:
+    """Merge per-group duration files and update fallback if test count increased."""
+    logger.info("Merging test durations…")
+
     merged: dict[str, float] = {}
-    for i in group_indices:
+    for i in range(1, num_groups + 1):
         partial = TEMP_RUN_DIR / f"group_{i}" / DURATIONS_FILE
         if not partial.is_file():
             continue
         try:
             with partial.open() as f:
                 data = json.load(f)
-            if isinstance(data, dict):
+            if isinstance(data, dict):  # defensive
                 merged.update(data)
         except (OSError, json.JSONDecodeError) as e:
             logger.warning(f"Could not parse {partial}: {e}")
-    return dict(sorted(merged.items()))
-
-
-def merge_and_update_durations(num_groups: int) -> None:
-    """Merge per-group duration files and update fallback if test count increased."""
-    logger.info("Merging test durations…")
-    merged = _collect_partial_durations(list(range(1, num_groups + 1)))
 
     if not merged:
         logger.warning("No new durations found; fallback not updated.")
         return
+
+    # Normalise ordering (stable output for diffs)
+    merged = dict(sorted(merged.items()))
 
     existing_count = 0
     if DURATIONS_FALLBACK_FILE.is_file():
@@ -201,9 +183,8 @@ def main() -> None:
     # to this wrapper will be forwarded to pytest (so users can just write
     # `scripts/run_tests.py -p 8 -k foo --runslow -vv` without an explicit `--`).
     args, forwarded = parser.parse_known_args()
-    if forwarded and forwarded[0] == "--":
-        forwarded = forwarded[1:]
 
+    # --- 1. Determine number of processes ---
     if args.parallel.lower() == "auto":
         num_processes = os.cpu_count() or 4
     elif args.parallel.isdecimal() and int(args.parallel) >= 1:
@@ -217,11 +198,10 @@ def main() -> None:
 
     logger.info(f"Starting parallel pytest run with {num_processes} processes.")
 
+    # --- 2. Prepare environment ---
     if TEMP_RUN_DIR.exists():
         shutil.rmtree(TEMP_RUN_DIR)
     TEMP_RUN_DIR.mkdir(parents=True)
-    shared_cache_dir = (TEMP_RUN_DIR / "cache").resolve()
-    shared_cache_dir.mkdir(parents=True, exist_ok=True)
 
     if DURATIONS_FALLBACK_FILE.exists():
         logger.info(f"Using '{DURATIONS_FALLBACK_FILE}' for test splitting.")
@@ -232,18 +212,13 @@ def main() -> None:
             "Tests will be split evenly by default."
         )
 
+    # --- 3. Run tests in parallel ---
     failed_groups = []
-    pytest_args = forwarded
+    pytest_args = forwarded  # alias for clarity
 
     with ProcessPoolExecutor(max_workers=num_processes) as executor:
         futures = [
-            executor.submit(
-                run_pytest_group,
-                i,
-                num_processes,
-                pytest_args,
-                cache_dir=shared_cache_dir,
-            )
+            executor.submit(run_pytest_group, i, num_processes, pytest_args)
             for i in range(1, num_processes + 1)
         ]
 
@@ -254,12 +229,14 @@ def main() -> None:
                     {"index": group_index, "stdout": stdout, "stderr": stderr}
                 )
 
+    # --- 4. Report results ---
     logger.info("=" * 50)
     logger.info("Run Summary")
     logger.info("=" * 50)
 
     if not failed_groups:
         logger.success("✅ All test groups passed!")
+        # --- 5. Merge durations only on success ---
         merge_and_update_durations(num_processes)
         final_exit_code = 0
     else:
@@ -275,6 +252,7 @@ def main() -> None:
             logger.info("-" * 20)
         final_exit_code = 1
 
+    # --- 6. Cleanup ---
     if TEMP_RUN_DIR.exists():
         shutil.rmtree(TEMP_RUN_DIR)
     logger.info(f"Cleaned up temporary directory: {TEMP_RUN_DIR}")

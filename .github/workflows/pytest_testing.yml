@@ -123,9 +123,6 @@ jobs:
             tests/reference_test/FABulous-demo-projects
 
       - name: Run pytest
-        env:
-          FABULOUS_TEST_CACHE_DIR: ${{ runner.temp }}/fabulous-test-cache
-          FABULOUS_SKIP_REF_DOWNLOAD: "1"
         run: |
           echo "Running pytest in '${{ matrix.environment }}' environment"
           rm -f .coverage* || true

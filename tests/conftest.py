@@ -1,10 +1,8 @@
 """Global pytest configuration and fixtures for all FABulous tests."""
 
-import hashlib
 import os
 import shutil
 import subprocess
-import weakref
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Protocol
@@ -13,6 +11,7 @@ import pytest
 from _pytest.logging import LogCaptureFixture
 from cocotb_tools.runner import get_runner
 from loguru import logger
+from pytest_mock import MockerFixture
 
 import fabulous.fabulous
 import fabulous.fabulous_settings
@@ -37,10 +36,6 @@ from fabulous.plugins.manager import PluginManager
 from fabulous.tools.ghdl import GhdlTool
 from fabulous.tools.tool import Tool
 from fabulous.tools.yosys import YosysTool
-
-_REAL_SUBPROCESS_RUN = subprocess.run
-_REAL_TOOL_RUN = Tool.run.__func__
-PASSTHROUGH_SUBPROCESS_RUNS: weakref.WeakSet[Callable[..., object]] = weakref.WeakSet()
 
 VERILOG_SOURCE_PATH = (
     Path(__file__).parent.parent
@@ -388,128 +383,66 @@ def make_fabric_from_grid(grid: list[list[Tile | None]]) -> Fabric:
 
 
 @pytest.fixture(scope="session")
-def _yosys_json_cache() -> dict[str, bytes]:
-    """Session cache mapping BEL Verilog hashes to Yosys JSON bytes."""
+def _yosys_json_cache() -> dict[tuple[str, bytes], bytes]:
+    """Yosys JSON by Yosys executable and Verilog source."""
     return {}
 
 
 @pytest.fixture(scope="session")
-def _ghdl_verilog_cache() -> dict[str, str]:
-    """Session cache mapping BEL VHDL hashes to GHDL-synthesised Verilog text."""
+def _ghdl_verilog_cache() -> dict[tuple[str, str, str, bytes, bytes], str]:
+    """GHDL Verilog by executable, standard, entity, VHDL source and models pack."""
     return {}
-
-
-def _shared_cache_dir(namespace: str) -> Path | None:
-    """Return a cross-process cache directory when `FABULOUS_TEST_CACHE_DIR` is set."""
-    root = os.environ.get("FABULOUS_TEST_CACHE_DIR")
-    if not root:
-        return None
-    cache_dir = Path(root) / namespace
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    return cache_dir
-
-
-def _atomic_write_bytes(dest: Path, data: bytes) -> None:
-    """Write `data` atomically so concurrent workers never read partial bytes."""
-    tmp = dest.with_name(f".{dest.name}.{os.getpid()}.tmp")
-    tmp.write_bytes(data)
-    tmp.replace(dest)
 
 
 @pytest.fixture(autouse=True)
 def cache_bel_synthesis(
-    _yosys_json_cache: dict[str, bytes],
-    _ghdl_verilog_cache: dict[str, str],
+    _yosys_json_cache: dict[tuple[str, bytes], bytes],
+    _ghdl_verilog_cache: dict[tuple[str, str, str, bytes, bytes], str],
     monkeypatch: pytest.MonkeyPatch,
+    mocker: MockerFixture,
 ) -> None:
-    """Memoise Yosys and GHDL BEL synthesis by source content across the test suite.
+    """Synthesise each distinct BEL source once per test session.
 
-    Each unique BEL source is synthesised by the real tool once per process (or
-    once per runner when `FABULOUS_TEST_CACHE_DIR` is set). Any test that mocks
-    `subprocess.run` or `Tool.run`, or passes empty/missing files, bypasses the
-    cache and hits the real method untouched.
+    Tests that mock `subprocess.run` or a tool's `run` bypass the cache. The `src`
+    attributes in a cached JSON name the first file with that content.
     """
-    real_convert = YosysTool.convert_to_json.__func__
-    real_synth = GhdlTool.synthesize_to_verilog.__func__
-    yosys_disk_dir = _shared_cache_dir("yosys_bel_json")
-    ghdl_disk_dir = _shared_cache_dir("ghdl_bel_verilog")
+    convert_to_json = YosysTool.convert_to_json
+    synthesize_to_verilog = GhdlTool.synthesize_to_verilog
 
-    def _is_tool_mocked(cls: type[YosysTool] | type[GhdlTool]) -> bool:
-        subprocess_mocked = (
-            subprocess.run is not _REAL_SUBPROCESS_RUN
-            and subprocess.run not in PASSTHROUGH_SUBPROCESS_RUNS
-        )
-        return (
-            subprocess_mocked
-            or getattr(cls.run, "__func__", None) is not _REAL_TOOL_RUN
+    def is_mocked(tool: type[Tool]) -> bool:
+        return isinstance(subprocess.run, mocker.Mock) or isinstance(
+            tool.run, mocker.Mock
         )
 
     def cached_convert_to_json(
         cls: type[YosysTool], verilog_input: Path, json_output: Path
     ) -> None:
-        if (
-            _is_tool_mocked(cls)
-            or not verilog_input.is_file()
-            or verilog_input.stat().st_size == 0
-        ):
-            real_convert(cls, verilog_input, json_output)
+        if is_mocked(cls):
+            convert_to_json(verilog_input, json_output)
             return
-
-        digest = hashlib.sha256(
-            f"{cls.executable()}\0".encode() + verilog_input.read_bytes()
-        ).hexdigest()
-
-        cached = _yosys_json_cache.get(digest)
-        if cached is None and yosys_disk_dir is not None:
-            disk_file = yosys_disk_dir / f"{digest}.json"
-            if disk_file.is_file():
-                cached = disk_file.read_bytes()
-                _yosys_json_cache[digest] = cached
-
-        if cached is not None:
-            json_output.write_bytes(cached)
-            return
-
-        real_convert(cls, verilog_input, json_output)
-        if json_output.is_file():
-            data = json_output.read_bytes()
-            _yosys_json_cache[digest] = data
-            if yosys_disk_dir is not None:
-                _atomic_write_bytes(yosys_disk_dir / f"{digest}.json", data)
+        key = (str(cls.executable()), verilog_input.read_bytes())
+        if key not in _yosys_json_cache:
+            convert_to_json(verilog_input, json_output)
+            _yosys_json_cache[key] = json_output.read_bytes()
+        json_output.write_bytes(_yosys_json_cache[key])
 
     def cached_synthesize_to_verilog(
         cls: type[GhdlTool], vhdl_file: Path, models_pack: Path, std: str = "08"
     ) -> str:
-        if (
-            _is_tool_mocked(cls)
-            or not vhdl_file.is_file()
-            or not models_pack.is_file()
-            or vhdl_file.stat().st_size == 0
-        ):
-            return real_synth(cls, vhdl_file, models_pack, std)
-
-        digest = hashlib.sha256(
-            f"{cls.executable()}\0{std}\0{vhdl_file.stem}\0".encode()
-            + vhdl_file.read_bytes()
-            + b"\0"
-            + models_pack.read_bytes()
-        ).hexdigest()
-
-        cached = _ghdl_verilog_cache.get(digest)
-        if cached is None and ghdl_disk_dir is not None:
-            disk_file = ghdl_disk_dir / f"{digest}.v"
-            if disk_file.is_file():
-                cached = disk_file.read_text(encoding="utf-8")
-                _ghdl_verilog_cache[digest] = cached
-
-        if cached is not None:
-            return cached
-
-        verilog: str = real_synth(cls, vhdl_file, models_pack, std)
-        _ghdl_verilog_cache[digest] = verilog
-        if ghdl_disk_dir is not None:
-            _atomic_write_bytes(ghdl_disk_dir / f"{digest}.v", verilog.encode("utf-8"))
-        return verilog
+        if is_mocked(cls):
+            return synthesize_to_verilog(vhdl_file, models_pack, std)
+        key = (
+            str(cls.executable()),
+            std,
+            vhdl_file.stem,
+            vhdl_file.read_bytes(),
+            models_pack.read_bytes(),
+        )
+        if key not in _ghdl_verilog_cache:
+            _ghdl_verilog_cache[key] = synthesize_to_verilog(
+                vhdl_file, models_pack, std
+            )
+        return _ghdl_verilog_cache[key]
 
     monkeypatch.setattr(
         YosysTool, "convert_to_json", classmethod(cached_convert_to_json)

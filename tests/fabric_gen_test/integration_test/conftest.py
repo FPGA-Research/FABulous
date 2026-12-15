@@ -21,11 +21,7 @@ import fabulous.fabric_files as _fab_template_pkg
 import fabulous.fabulous_settings
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
-from tests.conftest import (
-    PASSTHROUGH_SUBPROCESS_RUNS,
-    make_default_project,
-    run_cmd,
-)
+from tests.conftest import make_default_project, run_cmd
 
 
 @pytest.fixture(autouse=True)
@@ -58,7 +54,6 @@ def _disable_pdk_download(
             unset_key(env_file, "FAB_PDK_ROOT")
         return result
 
-    PASSTHROUGH_SUBPROCESS_RUNS.add(scrubbing_run)
     monkeypatch.setattr(subprocess, "run", scrubbing_run)
 
 
@@ -381,18 +376,16 @@ async def upload_bitstream(
 
 async def setup_fabric(
     dut: FabricConfigDUT,
-    settle_ns: int = 10,
     *,
-    bitstream_path: Path | None = None,
-    pcf_path: Path | None = None,
+    bitstream: Path,
+    pcf: Path,
+    settle_ns: int = 10,
 ) -> PCF:
     """Bring up the fabric DUT and return a parsed PCF.
 
-    Reads the PCF / bitstream / row-count paths the pytest fixture handed
-    over via `cocotb.plusargs` (`FAB_PCF`, `FAB_BIT`,
-    `FAB_NUM_DATA_ROWS`), zeros the configuration, streams the bitstream
-    in, and waits `settle_ns` between each phase so combinational paths
-    propagate.
+    Zeros the configuration, streams `bitstream` in, and waits `settle_ns`
+    between each phase so combinational paths propagate. The row count comes
+    from the `FAB_NUM_DATA_ROWS` plusarg.
 
     Returns the :class:`PCF` so tests can drive/sample by user-design
     signal name without repeating the boilerplate.
@@ -401,12 +394,12 @@ async def setup_fabric(
     ----------
     dut : FabricConfigDUT
         cocotb top-level handle.
+    bitstream : Path
+        Bitstream to load.
+    pcf : Path
+        Pin constraints of the design in `bitstream`.
     settle_ns : int
         Per-phase settling delay in ns. Default ``10``.
-    bitstream_path : Path | None
-        Explicit bitstream path; defaults to the ``FAB_BIT`` plusarg.
-    pcf_path : Path | None
-        Explicit PCF path; defaults to the ``FAB_PCF`` plusarg.
 
     Returns
     -------
@@ -414,20 +407,16 @@ async def setup_fabric(
         A parsed PCF object for driving/sampling signals by user-design
         signal name.
     """
-    resolved_pcf = pcf_path if pcf_path is not None else _plusarg_path("FAB_PCF")
-    resolved_bit = (
-        bitstream_path if bitstream_path is not None else _plusarg_path("FAB_BIT")
-    )
-    pcf = PCF(cast("HierarchyObject", dut), resolved_pcf)
+    signals = PCF(cast("HierarchyObject", dut), pcf)
     await zero_bitstream(dut)
     await Timer(settle_ns, unit="ns")
     await upload_bitstream(
         dut,
-        resolved_bit,
+        bitstream,
         num_data_rows=int(cocotb.plusargs["FAB_NUM_DATA_ROWS"]),
     )
     await Timer(settle_ns, unit="ns")
-    return pcf
+    return signals
 
 
 def _collect_fabric_sources(project_dir: Path, suffix: str) -> list[Path]:
@@ -586,6 +575,8 @@ def compile_user_design(
 
     Raises
     ------
+    RuntimeError
+        If ``compile_design`` fails.
     FileNotFoundError
         If ``compile_design`` does not produce the expected bitstream.
     """
@@ -595,6 +586,8 @@ def compile_user_design(
         f'--synth-extra-args "-carry {carry}" '
         f'--nextpnr-extra-args "-o pcf={pcf}"',
     )
+    if cli.exit_code != 0:
+        raise RuntimeError(f"compile_design failed for {user_design}")
     bitstream = user_design.with_suffix(".bin")
     if not bitstream.exists():
         raise FileNotFoundError(f"compile_design did not produce {bitstream}")

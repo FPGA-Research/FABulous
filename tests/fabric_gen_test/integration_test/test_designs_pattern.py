@@ -2,7 +2,6 @@
 
 # cspell:words cocotb noqa
 
-import json
 import random
 import re
 import shutil
@@ -26,6 +25,7 @@ from tests.fabric_gen_test.integration_test.conftest import (
     FabricClockedDUT,
     FabricConfigDUT,
     _collect_fabric_sources,
+    _plusarg_path,
     compile_user_design,
     set_multiplexer_style,
     setup_fabric,
@@ -54,26 +54,22 @@ _DESIGN_CASES: list[tuple[str, str, Literal["none", "ha"]]] = [
 ]
 
 
-async def _setup_case(dut: FabricConfigDUT, case_name: str) -> PCF:
-    """Load the bitstream and PCF for `case_name` from `FAB_MANIFEST` or plusargs."""
-    manifest_arg = cocotb.plusargs.get("FAB_MANIFEST")
-    if isinstance(manifest_arg, str):
-        manifest: dict[str, dict[str, str]] = json.loads(
-            Path(manifest_arg).read_text(encoding="utf-8")
-        )
-        entry = manifest[case_name]
-        return await setup_fabric(
-            dut,
-            bitstream_path=Path(entry["bit"]),
-            pcf_path=Path(entry["pcf"]),
-        )
-    return await setup_fabric(dut)
+async def _setup_case(dut: FabricConfigDUT, testcase: str) -> PCF:
+    """Load the design that `test_design_pattern` compiled for `testcase`."""
+    designs = _plusarg_path("FAB_DESIGNS")
+    return await setup_fabric(
+        dut,
+        bitstream=designs / f"{testcase}.bin",
+        pcf=designs / f"{testcase}.pcf",
+    )
 
 
 @cocotb.test
 async def cocotb_test_demo_bitstream_smoke(dut: FabricConfigDUT) -> None:
     """Replay the demo bitstream and assert fabric IO ports stay defined."""
-    await setup_fabric(dut)
+    await setup_fabric(
+        dut, bitstream=_plusarg_path("FAB_BIT"), pcf=_plusarg_path("FAB_PCF")
+    )
     await Timer(10, unit="ns")
 
     defined_outs = 0
@@ -184,10 +180,10 @@ async def cocotb_test_all_zeros(dut: FabricConfigDUT) -> None:
     assert observed == 0, f"all_zeros mismatch: expected 0 got {observed:#x}"
 
 
-async def _run_counter_check(dut: FabricClockedDUT, case_name: str) -> None:
+async def _run_counter_check(dut: FabricClockedDUT, testcase: str) -> None:
     """Reset, enable and count cycles, assert ``d == cycles - 1``."""
     dut.UserCLK.value = 0
-    pcf = await _setup_case(dut, case_name)
+    pcf = await _setup_case(dut, testcase)
     pcf.set("rst", Logic(1), index=0)
     pcf.set("ena", Logic(1), index=0)
 
@@ -266,31 +262,21 @@ def test_design_pattern(
     run_cmd(cli, "load_fabric")
     run_cmd(cli, "run_FABulous_fabric")
 
-    bitstreams_dir = tmp_path / "bitstreams"
-    bitstreams_dir.mkdir()
-    manifest: dict[str, dict[str, str]] = {}
-    testcases: list[str] = []
-
+    designs = tmp_path / "designs"
+    designs.mkdir()
     for design_name, testcase, carry in _DESIGN_CASES:
         user_design, pcf = stage_user_design(project_dir, design_name, lang=hdl_lang)
         bitstream = compile_user_design(cli, user_design, design_name, pcf, carry=carry)
-        saved_bit = bitstreams_dir / f"{testcase}.bin"
-        saved_pcf = bitstreams_dir / f"{testcase}.pcf"
-        shutil.copy2(bitstream, saved_bit)
-        shutil.copy2(pcf, saved_pcf)
-        manifest[testcase] = {"bit": str(saved_bit), "pcf": str(saved_pcf)}
-        testcases.append(testcase)
-
-    manifest_path = tmp_path / "design_manifest.json"
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        shutil.copy(bitstream, designs / f"{testcase}.bin")
+        shutil.copy(pcf, designs / f"{testcase}.pcf")
 
     cocotb_runner(
         sources=_collect_fabric_sources(project_dir, suffix=_FABRIC_SUFFIX[lang]),
         hdl_top_level="eFPGA",
         test_module_path=_THIS_FILE,
         plusargs=[
-            f"+FAB_MANIFEST={manifest_path}",
+            f"+FAB_DESIGNS={designs}",
             f"+FAB_NUM_DATA_ROWS={cli.fabulous_api.fabric.number_of_rows - 2}",
         ],
-        testcase=testcases,
+        testcase=[testcase for _, testcase, _ in _DESIGN_CASES],
     )

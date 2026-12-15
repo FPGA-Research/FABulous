@@ -16,8 +16,6 @@ permissions:
   contents: read
 
 jobs:
-  # Generating the base project only copies templates, so check out both refs in
-  # one job and run prepare_FABulous_container once.
   run_simulation:
     name: Run simulation with PR branch against base project (${{ matrix.name }})
     # ghdl/setup-ghdl reads its OS matrix from the GHDL release inventory.json; v6.0.0 has no Ubuntu 26.04 build.
