@@ -55,7 +55,7 @@ def test_run_verilog_simulation_makefile(tmp_path: Path) -> None:
     result = run(["FABulous", "-c", str(project_dir)])
     assert result.returncode == 0
 
-    result = run(["task"], cwd=project_dir / "Test")
+    result = run(["task", "WAVEFORM_TYPE=none"], cwd=project_dir / "Test")
     assert result.returncode == 0
 
 
@@ -66,5 +66,8 @@ def test_run_vhdl_simulation_makefile(tmp_path: Path) -> None:
     result = run(["FABulous", "-c", str(project_dir), "-w", "vhdl"])
     assert result.returncode == 0
 
-    result = run(["task"], cwd=project_dir / "Test")
+    result = run(
+        ["task", "WAVEFORM_TYPE=none", "NVC_ELAB_FLAGS=-O0"],
+        cwd=project_dir / "Test",
+    )
     assert result.returncode == 0

@@ -374,14 +374,18 @@ async def upload_bitstream(
         await Timer(delay_ns, unit="ns")
 
 
-async def setup_fabric(dut: FabricConfigDUT, settle_ns: int = 10) -> PCF:
+async def setup_fabric(
+    dut: FabricConfigDUT,
+    *,
+    bitstream: Path,
+    pcf: Path,
+    settle_ns: int = 10,
+) -> PCF:
     """Bring up the fabric DUT and return a parsed PCF.
 
-    Reads the PCF / bitstream / row-count paths the pytest fixture handed
-    over via `cocotb.plusargs` (`FAB_PCF`, `FAB_BIT`,
-    `FAB_NUM_DATA_ROWS`), zeros the configuration, streams the bitstream
-    in, and waits `settle_ns` between each phase so combinational paths
-    propagate.
+    Zeros the configuration, streams `bitstream` in, and waits `settle_ns`
+    between each phase so combinational paths propagate. The row count comes
+    from the `FAB_NUM_DATA_ROWS` plusarg.
 
     Returns the :class:`PCF` so tests can drive/sample by user-design
     signal name without repeating the boilerplate.
@@ -390,6 +394,10 @@ async def setup_fabric(dut: FabricConfigDUT, settle_ns: int = 10) -> PCF:
     ----------
     dut : FabricConfigDUT
         cocotb top-level handle.
+    bitstream : Path
+        Bitstream to load.
+    pcf : Path
+        Pin constraints of the design in `bitstream`.
     settle_ns : int
         Per-phase settling delay in ns. Default ``10``.
 
@@ -399,16 +407,16 @@ async def setup_fabric(dut: FabricConfigDUT, settle_ns: int = 10) -> PCF:
         A parsed PCF object for driving/sampling signals by user-design
         signal name.
     """
-    pcf = PCF(cast("HierarchyObject", dut), _plusarg_path("FAB_PCF"))
+    signals = PCF(cast("HierarchyObject", dut), pcf)
     await zero_bitstream(dut)
     await Timer(settle_ns, unit="ns")
     await upload_bitstream(
         dut,
-        _plusarg_path("FAB_BIT"),
+        bitstream,
         num_data_rows=int(cocotb.plusargs["FAB_NUM_DATA_ROWS"]),
     )
     await Timer(settle_ns, unit="ns")
-    return pcf
+    return signals
 
 
 def _collect_fabric_sources(project_dir: Path, suffix: str) -> list[Path]:
@@ -567,6 +575,8 @@ def compile_user_design(
 
     Raises
     ------
+    RuntimeError
+        If ``compile_design`` fails.
     FileNotFoundError
         If ``compile_design`` does not produce the expected bitstream.
     """
@@ -576,6 +586,8 @@ def compile_user_design(
         f'--synth-extra-args "-carry {carry}" '
         f'--nextpnr-extra-args "-o pcf={pcf}"',
     )
+    if cli.exit_code != 0:
+        raise RuntimeError(f"compile_design failed for {user_design}")
     bitstream = user_design.with_suffix(".bin")
     if not bitstream.exists():
         raise FileNotFoundError(f"compile_design did not produce {bitstream}")

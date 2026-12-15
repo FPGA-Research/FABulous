@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import subprocess
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Protocol
@@ -10,6 +11,7 @@ import pytest
 from _pytest.logging import LogCaptureFixture
 from cocotb_tools.runner import get_runner
 from loguru import logger
+from pytest_mock import MockerFixture
 
 import fabulous.fabulous
 import fabulous.fabulous_settings
@@ -31,6 +33,9 @@ from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
 from fabulous.fabulous_repl.helper import create_project, setup_logger
 from fabulous.fabulous_settings import init_context, reset_context
 from fabulous.plugins.manager import PluginManager
+from fabulous.tools.ghdl import GhdlTool
+from fabulous.tools.tool import Tool
+from fabulous.tools.yosys import YosysTool
 
 VERILOG_SOURCE_PATH = (
     Path(__file__).parent.parent
@@ -131,7 +136,7 @@ def cocotb_runner(tmp_path: Path, request: pytest.FixtureRequest) -> CocotbRunne
         build_dir = tmp_path / "cocotb_build"
 
         if sim == "verilator":
-            build_args = ["-Wno-fatal", "--timing"]
+            build_args = ["-Wno-fatal", "--timing", "-CFLAGS", "-O0"]
             if enable_coverage:
                 build_args.append("--coverage")
             runner.build(
@@ -359,6 +364,76 @@ def make_fabric_from_grid(grid: list[list[Tile | None]], *, fabric_dir: Path) ->
         number_of_rows=len(grid),
         number_of_columns=len(grid[0]) if grid else 0,
         tile_dic=tile_dic,
+    )
+
+
+@pytest.fixture(scope="session")
+def _yosys_json_cache() -> dict[tuple[str, bytes], bytes]:
+    """Yosys JSON by Yosys executable and Verilog source."""
+    return {}
+
+
+@pytest.fixture(scope="session")
+def _ghdl_verilog_cache() -> dict[tuple[str, str, str, bytes, bytes], str]:
+    """GHDL Verilog by executable, standard, entity, VHDL source and models pack."""
+    return {}
+
+
+@pytest.fixture(autouse=True)
+def cache_bel_synthesis(
+    _yosys_json_cache: dict[tuple[str, bytes], bytes],
+    _ghdl_verilog_cache: dict[tuple[str, str, str, bytes, bytes], str],
+    monkeypatch: pytest.MonkeyPatch,
+    mocker: MockerFixture,
+) -> None:
+    """Synthesise each distinct BEL source once per test session.
+
+    Tests that mock `subprocess.run` or a tool's `run` bypass the cache. The `src`
+    attributes in a cached JSON name the first file with that content.
+    """
+    convert_to_json = YosysTool.convert_to_json
+    synthesize_to_verilog = GhdlTool.synthesize_to_verilog
+
+    def is_mocked(tool: type[Tool]) -> bool:
+        return isinstance(subprocess.run, mocker.Mock) or isinstance(
+            tool.run, mocker.Mock
+        )
+
+    def cached_convert_to_json(
+        cls: type[YosysTool], verilog_input: Path, json_output: Path
+    ) -> None:
+        if is_mocked(cls):
+            convert_to_json(verilog_input, json_output)
+            return
+        key = (str(cls.executable()), verilog_input.read_bytes())
+        if key not in _yosys_json_cache:
+            convert_to_json(verilog_input, json_output)
+            _yosys_json_cache[key] = json_output.read_bytes()
+        json_output.write_bytes(_yosys_json_cache[key])
+
+    def cached_synthesize_to_verilog(
+        cls: type[GhdlTool], vhdl_file: Path, models_pack: Path, std: str = "08"
+    ) -> str:
+        if is_mocked(cls):
+            return synthesize_to_verilog(vhdl_file, models_pack, std)
+        key = (
+            str(cls.executable()),
+            std,
+            vhdl_file.stem,
+            vhdl_file.read_bytes(),
+            models_pack.read_bytes(),
+        )
+        if key not in _ghdl_verilog_cache:
+            _ghdl_verilog_cache[key] = synthesize_to_verilog(
+                vhdl_file, models_pack, std
+            )
+        return _ghdl_verilog_cache[key]
+
+    monkeypatch.setattr(
+        YosysTool, "convert_to_json", classmethod(cached_convert_to_json)
+    )
+    monkeypatch.setattr(
+        GhdlTool, "synthesize_to_verilog", classmethod(cached_synthesize_to_verilog)
     )
 
 
