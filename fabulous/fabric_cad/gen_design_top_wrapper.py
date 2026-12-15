@@ -241,7 +241,7 @@ def generate_user_design_top_wrapper(
     top_wrapper.append("endmodule //top_wrapper\n")
 
     # write file
-    _ = output.write_text("\n".join(top_wrapper))
+    _ = output.write_text("\n".join(top_wrapper), encoding="utf-8", newline="\n")
 
     logger.info(
         f"Generated user design top wrapper {output} with {len(top_wrapper)} lines"

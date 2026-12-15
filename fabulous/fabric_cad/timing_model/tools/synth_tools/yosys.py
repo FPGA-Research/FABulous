@@ -206,7 +206,7 @@ class YosysTool(SynthTool):
         # with OpenSTA SDF back-annotation
         netl: str = result_file.read_text()
         netl = netl.replace("[0:0]", " ")
-        result_file.write_text(netl)
+        result_file.write_text(netl, encoding="utf-8", newline="\n")
 
         self.netlist_path = result_file
 

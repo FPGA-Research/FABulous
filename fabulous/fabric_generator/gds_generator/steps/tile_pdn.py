@@ -79,5 +79,7 @@ class FABulousTilePDN(OpenROAD.GeneratePDN):
                     break
                 count = int((tile_core_width - net_offset) // pitch) + 1
                 stripes.append(f"{net} {net_offset + tile_index * tile_width} {count}")
-        (Path(self.step_dir) / "pdn_stripes.txt").write_text("\n".join(stripes) + "\n")
+        (Path(self.step_dir) / "pdn_stripes.txt").write_text(
+            "\n".join(stripes) + "\n", encoding="utf-8", newline="\n"
+        )
         return super().run(state_in, **kwargs)

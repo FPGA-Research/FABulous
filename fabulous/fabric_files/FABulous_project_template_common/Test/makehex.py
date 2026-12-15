@@ -21,7 +21,7 @@ with Path(binfile).open("rb") as f:
 if len(bindata) > nbytes:
     raise ValueError(f"{binfile} has {len(bindata)} bytes, more than {nbytes}")
 
-with Path(outfile).open("w") as f:
+with Path(outfile).open("w", encoding="utf-8", newline="\n") as f:
     for i in range(nbytes):
         if i < len(bindata):
             print(f"{bindata[i]:02x}", file=f)

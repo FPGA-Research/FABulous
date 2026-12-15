@@ -340,7 +340,7 @@ def generate_io_pin_order_config(
                 **(existing_config or {}),
             }:
                 raise ValueError(unstampable)
-            outfile.write_text(stamped)
+            outfile.write_text(stamped, encoding="utf-8", newline="\n")
             logger.info(
                 f"Added `{GENERATED_HASH_KEY}` to {outfile}; its content is kept "
                 "as a user edit of the current fabric"
@@ -361,4 +361,8 @@ def generate_io_pin_order_config(
             logger.info(f"Keeping user-edited {outfile}")
             return
 
-    outfile.write_text(yaml.dump({GENERATED_HASH_KEY: fresh_hash}) + body)
+    outfile.write_text(
+        yaml.dump({GENERATED_HASH_KEY: fresh_hash}) + body,
+        encoding="utf-8",
+        newline="\n",
+    )

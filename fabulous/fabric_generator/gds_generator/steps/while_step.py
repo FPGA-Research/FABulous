@@ -180,7 +180,9 @@ class WhileStep(Step):
             self.config.meta, step=type(self).get_implementation_id()
         )
         (Path(self.step_dir) / "config.json").write_text(
-            Config(self.config, meta=step_meta).dumps()
+            Config(self.config, meta=step_meta).dumps(),
+            encoding="utf-8",
+            newline="\n",
         )
 
         for key in current_state:

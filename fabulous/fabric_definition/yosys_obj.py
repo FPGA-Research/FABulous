@@ -280,7 +280,7 @@ class YosysJson:
                 )
             verilog = GhdlTool.synthesize_to_verilog(self.src_path, models_pack)
             yosys_src = self.src_path.with_suffix(".v")
-            yosys_src.write_text(verilog)
+            yosys_src.write_text(verilog, encoding="utf-8", newline="\n")
         else:
             yosys_src = self.src_path
         YosysTool.convert_to_json(yosys_src, json_file)
