@@ -431,3 +431,17 @@ def test_fabric_tile_generate_entry_is_rejected(project: Path) -> None:
 
     with pytest.raises(InvalidFabricDefinition, match="generate_custom_tile_config"):
         parse_fabric_csv(str(fabric_csv))
+
+
+def test_port_row_without_option_column(project: Path) -> None:
+    """A port row with only the 6 required columns parses as having no option."""
+    init_context(project)
+    csv = project / "Tile" / "LUT4AB" / "LUT4AB.csv"
+    text = csv.read_text()
+    row = "JUMP,J_EN_BEG,0,0,J_EN_END,1,,,,,,,,,,,,,"
+    assert row in text
+    csv.write_text(text.replace(row, "JUMP,J_EN_BEG,0,0,J_EN_END,1"))
+
+    (tile,), _ = parse_tiles_csv(csv)
+
+    assert "J_EN_BEG" in {p.name for p in tile.ports_info}

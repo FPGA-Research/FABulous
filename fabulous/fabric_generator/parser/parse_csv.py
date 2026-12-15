@@ -366,15 +366,17 @@ def parse_tiles_csv(
                 continue
             if temp[0] in Direction:
                 port, common_wire_pair = parse_port_line(item)
-                if "CARRY" in temp[6]:
+                # The 7th column (CARRY/SHARED_ option) is optional.
+                option = temp[6] if len(temp) > 6 else ""
+                if "CARRY" in option:
                     # For prefix after carry
-                    carry_prefix = re.search(r'CARRY="([^"]+)"', temp[6])
+                    carry_prefix = re.search(r'CARRY="([^"]+)"', option)
                     if not carry_prefix:
-                        if "=" in temp[6] and '"' not in temp[6]:
+                        if "=" in option and '"' not in option:
                             # Crude check if its defined as string string notation
                             logger.error(
                                 "CARRY port prefix has to be a string for ",
-                                f"{temp[6]}.",
+                                f"{option}.",
                             )
                             raise ValueError
                         logger.info(
@@ -394,12 +396,12 @@ def parse_tiles_csv(
                             "There is already a carrychain "
                             f"with the prefix {carry_prefix}"
                         )
-                if "SHARED_" in temp[6]:
+                if "SHARED_" in option:
                     if "JUMP" not in temp[0]:
                         raise InvalidTileDefinition(
                             "LOCAL SHARED_ Ports can only be used with JUMP ports."
                         )
-                    local_shared = temp[6].split("_")[1]
+                    local_shared = option.split("_")[1]
                     if local_shared == "":
                         raise InvalidTileDefinition("SHARED_ cannot be empty.")
                     if local_shared not in ["RESET", "ENABLE"]:
