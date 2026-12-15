@@ -3,7 +3,7 @@
 
 # You can set these variables from the command line, and also
 # from the environment for the first two.
-SPHINXOPTS    ?= -q -n
+SPHINXOPTS    ?= -q -n -j auto
 SPHINXBUILD   ?= uv run --directory . --locked --quiet sphinx-build
 SOURCEDIR     = source
 BUILDDIR      = build
