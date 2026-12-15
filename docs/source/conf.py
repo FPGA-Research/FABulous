@@ -215,7 +215,6 @@ ogp_site_url = "https://fabulous.readthedocs.io/en/latest/"
 ogp_site_name = "FABulous: Open-Source Embedded FPGA Framework"
 ogp_description_length = 200
 ogp_image = "_static/figs/FABulouslogo_wide_2.png"
-# Only render per-page matplotlib social-card PNGs on Read the Docs.
 ogp_social_cards = {
     "enable": os.environ.get("READTHEDOCS") == "True",
     "image": "_static/figs/FABulouslogo_wide_2.png",
