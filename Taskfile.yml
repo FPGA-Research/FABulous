@@ -29,6 +29,7 @@ tasks:
     vars:
       FABULOUS: '{{.FABULOUS | default "uv run FABulous"}}'
       SIMULATOR: '{{.SIMULATOR | default "iverilog"}}'
+      WAVEFORM_TYPE: '{{.WAVEFORM_TYPE | default "fst"}}'
       LANGUAGE_FLAG:
         sh: 'case "{{.SIMULATOR}}" in nvc|ghdl|xvhdl) echo "-w vhdl" ;; esac'
     preconditions:
@@ -41,7 +42,7 @@ tasks:
       - rm -rf demo-smoke-test
       - '{{.FABULOUS}} c demo-smoke-test {{.LANGUAGE_FLAG}}'
       - '{{.FABULOUS}} -p demo-smoke-test run "run_fab"'
-      - task --dir ./demo-smoke-test/Test fab-sim SIMULATOR={{.SIMULATOR}}
+      - task --dir ./demo-smoke-test/Test fab-sim SIMULATOR={{.SIMULATOR}} WAVEFORM_TYPE={{.WAVEFORM_TYPE}}
 
   ci:
     desc: Run code checks, tests, and the docs build

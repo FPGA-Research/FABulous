@@ -119,7 +119,7 @@ The available variables are:
 |---|---|---|
 | `DESIGN` | `sequential_16bit_en` | Name of the user design (without extension) |
 | `TOP_WRAPPER` | `top_wrapper` | Top-level wrapper module name |
-| `WAVEFORM_TYPE` | `fst` | Waveform output format (`fst` or `vcd`) |
+| `WAVEFORM_TYPE` | `fst` | Waveform output format (`fst`, `vcd`, or `none` to write no waveform) |
 | `BUILD_DIR` | `build` | Build output directory |
 | `FAB_PROJ_ROOT` | `..` | Path to the project root |
 | `SIMULATOR` | `iverilog` (Verilog), `auto` (VHDL) | Simulator backend. Verilog: `iverilog` or `xvlog`. VHDL: `nvc`, `ghdl`, `xvhdl`, or `auto`, where `auto` uses NVC if available and GHDL otherwise |
