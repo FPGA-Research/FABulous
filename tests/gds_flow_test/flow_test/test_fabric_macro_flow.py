@@ -588,7 +588,7 @@ class TestFlowSubstitutionsAndAttributes:
 
     def test_io_placement_substitution(self) -> None:
         """Test IO placement substitution."""
-        from fabulous.fabric_generator.gds_generator.steps.fabric_IO_placement import (
+        from fabulous.fabric_generator.gds_generator.steps.fabric_io_placement import (
             FABulousFabricIOPlacement,
         )
 

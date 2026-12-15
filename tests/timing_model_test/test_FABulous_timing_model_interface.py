@@ -3,7 +3,7 @@
 import pytest
 from pytest_mock import MockerFixture
 
-from fabulous.fabric_cad.timing_model.FABulous_timing_model_interface import (
+from fabulous.fabric_cad.timing_model.fabulous_timing_model_interface import (
     FABulousTimingModelInterface,
 )
 from fabulous.fabric_cad.timing_model.models import (

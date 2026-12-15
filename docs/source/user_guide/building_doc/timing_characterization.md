@@ -68,7 +68,7 @@ The place and route tool (nextpnr) uses `.FABulous/pips.txt` and
 paths are provided. An existing output file is backed up beside itself as
 `<name>.backup.txt` before it is replaced. The command always characterizes the
 nextpnr model; other place-and-route backends are reached through
-`FABulous_API.timing_model_interface(tool=...)`.
+`FABulousAPI.timing_model_interface(tool=...)`.
 :::
 
 ### Examples
@@ -244,14 +244,14 @@ from fabulous.fabric_cad.timing_model.models import (
     TimingModelTarget,
 )
 from fabulous.fabric_definition.define import HDLType, PnRTool
-from fabulous.fabulous_api import FABulous_API
+from fabulous.fabulous_api import FABulousAPI
 from fabulous.fabulous_repl.helper import write_pnr_model
 from fabulous.plugins.manager import PluginManager
 
 # The manager runs discovery and builds the code generator the API uses.
 manager = PluginManager.create()
 writer = manager.make_writer(HDLType.VERILOG)
-fab_api = FABulous_API(writer, plugin_manager=manager)
+fab_api = FABulousAPI(writer, plugin_manager=manager)
 fab_api.load_fabric(Path('fabric.csv'))
 
 # load or construct a TimingModelConfig (validate with Pydantic)

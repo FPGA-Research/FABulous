@@ -81,7 +81,7 @@ class TestFABulousTileSchema:
         any mole99-style `config.yaml` before `run()` can supply a real
         value.
         """
-        from fabulous.fabric_generator.gds_generator.steps.tile_IO_placement import (
+        from fabulous.fabric_generator.gds_generator.steps.tile_io_placement import (
             FABulousTileIOPlacement,
         )
 
@@ -521,7 +521,7 @@ class TestFABulousTileEndToEnd:
 
         Only PDK-touching helpers are stubbed; the generators, parser, and
         pin-YAML producer all execute. This is the test that would have
-        caught the `FABulous_API.fabric` AttributeError surfaced by the
+        caught the `FABulousAPI.fabric` AttributeError surfaced by the
         librelane CLI smoke run.
         """
         # Stub PDK readers; plugin computes a fake DIE_AREA from these.

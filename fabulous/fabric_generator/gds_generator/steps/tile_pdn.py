@@ -11,7 +11,7 @@ from importlib import resources
 from pathlib import Path
 
 from librelane.state.state import State
-from librelane.steps import openroad as OpenROAD
+from librelane.steps import OpenROAD
 from librelane.steps.step import MetricsUpdate, Step, StepException, ViewsUpdate
 
 from fabulous.fabric_generator.gds_generator.helper import get_supply_nets

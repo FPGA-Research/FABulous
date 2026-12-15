@@ -6,7 +6,7 @@ import networkx as nx
 import pytest
 
 from fabulous.fabric_cad.gen_npnr_model import bel_lines
-from fabulous.fabric_cad.timing_model.FABulous_timing_model import (
+from fabulous.fabric_cad.timing_model.fabulous_timing_model import (
     FABulousTileTimingModel,
 )
 from fabulous.fabric_cad.timing_model.hdlnx.hdlnx_timing_model import HdlnxTimingModel

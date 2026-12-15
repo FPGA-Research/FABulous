@@ -14,7 +14,7 @@ from fabulous.fabric_definition.define import (
     PinSortMode,
     Side,
 )
-from fabulous.fabric_definition.gen_io import Gen_IO
+from fabulous.fabric_definition.gen_io import GenIO
 from fabulous.fabric_definition.port import TilePort
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
 from fabulous.fabric_definition.wire import Wire
@@ -67,7 +67,7 @@ class Tile:
     config_mem : ConfigMem
         The tile's configuration memory. It holds no bits until a mapping is
         read or generated, and never does on a FLIPFLOP_CHAIN fabric.
-    gen_ios : list[Gen_IO]
+    gen_ios : list[GenIO]
         List of general I/O components
     user_clk : bool
         True if the tile uses a clk signal
@@ -87,7 +87,7 @@ class Tile:
         The switch matrix of the tile
     config_mem : ConfigMem
         The tile's configuration memory
-    gen_ios : list[Gen_IO]
+    gen_ios : list[GenIO]
         The list of GEN_IOs of the tile
     with_user_clk : bool
         Whether the tile has a user_clk port. Default is False.
@@ -106,7 +106,7 @@ class Tile:
     bels: list[Bel]
     switch_matrix: SwitchMatrix
     config_mem: ConfigMem
-    gen_ios: list[Gen_IO]
+    gen_ios: list[GenIO]
     with_user_clk: bool = False
     wire_list: list[Wire] = field(default_factory=list)
     tile_dir: Path = Path()
@@ -121,7 +121,7 @@ class Tile:
         tile_dir: Path,
         switch_matrix: SwitchMatrix,
         config_mem: ConfigMem,
-        gen_ios: list[Gen_IO],
+        gen_ios: list[GenIO],
         user_clk: bool,
         pin_order_config: dict[Side, PinOrderConfig] | None = None,
     ) -> None:

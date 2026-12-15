@@ -27,7 +27,7 @@ from fabulous.fabric_generator.gds_generator.helper import (
     round_up_decimal,
 )
 from fabulous.fabric_generator.gds_generator.registry import register_flow
-from fabulous.fabric_generator.gds_generator.steps.fabric_IO_placement import (
+from fabulous.fabric_generator.gds_generator.steps.fabric_io_placement import (
     FABulousFabricIOPlacement,
 )
 from fabulous.fabric_generator.gds_generator.steps.odb_connect_pdn import (

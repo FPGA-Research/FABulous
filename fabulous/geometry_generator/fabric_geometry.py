@@ -1,6 +1,6 @@
 """Classes for generating and managing the geometry of FPGA fabrics."""
 
-from csv import writer as csvWriter
+import csv
 from pathlib import Path
 
 from loguru import logger
@@ -373,7 +373,7 @@ class FabricGeometry:
         )
 
         with file_name.open("w", newline="", encoding="utf-8") as file:
-            writer = csvWriter(file)
+            writer = csv.writer(file)
 
             writer.writerows(
                 [

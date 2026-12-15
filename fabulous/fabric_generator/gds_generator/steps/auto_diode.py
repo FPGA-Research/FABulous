@@ -6,8 +6,7 @@ from pathlib import Path
 from librelane.config.variable import Variable
 from librelane.logging.logger import info
 from librelane.state.state import State
-from librelane.steps import odb as Odb
-from librelane.steps import openroad as OpenROAD
+from librelane.steps import Odb, OpenROAD
 from librelane.steps.step import MetricsUpdate, ViewsUpdate
 
 from fabulous.fabric_generator.gds_generator.registry import register_step

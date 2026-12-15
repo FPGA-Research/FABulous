@@ -22,8 +22,8 @@ from fabulous.fabric_generator.gds_generator.gen_io_pin_config_yaml import (
     GENERATED_HASH_KEY,
 )
 from fabulous.fabric_generator.gds_generator.script.odb_protocol import (
+    OdbBTermLike,
     OdbReaderLike,
-    odbBTermLike,
 )
 
 
@@ -166,20 +166,20 @@ def filter_pin_tracks_by_stride_and_distance(
 
 
 def equally_spaced_sequence(
-    side_pin_placement: list[int | odbBTermLike], possible_locations: list[float]
-) -> list[tuple[float, odbBTermLike]]:
+    side_pin_placement: list[int | OdbBTermLike], possible_locations: list[float]
+) -> list[tuple[float, OdbBTermLike]]:
     """Equally space pins along possible locations on a side.
 
     Parameters
     ----------
-    side_pin_placement: list[int | odbBTermLike]
+    side_pin_placement: list[int | OdbBTermLike]
         The actual pin placement list for the side, including virtual pins as integers.
     possible_locations: list[float]
         The possible locations on the side to place pins.
 
     Returns
     -------
-    list[tuple[float, odbBTermLike]]
+    list[tuple[float, OdbBTermLike]]
         list of (pin_location, pin) tuples for actual pins placed.
     """
     virtual_pin_count = 0
@@ -196,7 +196,7 @@ def equally_spaced_sequence(
 
     total_pin_count = actual_pin_count + virtual_pin_count
 
-    result: list[tuple[float, odbBTermLike]] = []
+    result: list[tuple[float, OdbBTermLike]] = []
     tracks_count = len(possible_locations)
 
     if total_pin_count > tracks_count:
@@ -255,7 +255,7 @@ _standalone_numbers = re.compile(r"\b\d+\b")
 _trash = re.compile(r"^[^\w\d]+$")
 
 
-def sorter(bterm: odbBTermLike, order: PinSortMode) -> list[list[str | int]]:
+def sorter(bterm: OdbBTermLike, order: PinSortMode) -> list[list[str | int]]:
     """Return sorting keys for a boundary term using the requested strategy."""
     text: str = bterm.getName()
     keys = []
@@ -291,7 +291,7 @@ class SegmentInfo:
     min_distance: float | None
     max_distance: float | None
     reverse_result: bool
-    pin_entries: list[odbBTermLike | int]  # odbTerm or int virtual pins
+    pin_entries: list[OdbBTermLike | int]
     tile_index: int | None = None  # Enumerated index within this side
     tile_x: int | None = None  # Actual X coordinate of the tile
     tile_y: int | None = None  # Actual Y coordinate of the tile
@@ -317,7 +317,7 @@ class SegmentInfo:
                 f"on side {side.value}"
             ) from e
 
-        entries: list[odbBTermLike | int] = []
+        entries: list[OdbBTermLike | int] = []
         for pattern in segment.pins:
             if isinstance(pattern, int):
                 entries.append(pattern)

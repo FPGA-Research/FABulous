@@ -7,15 +7,15 @@ import pytest
 from pytest_mock import MockerFixture
 
 from fabulous.fabric_definition.define import IO, MultiplexerStyle
-from fabulous.fabric_definition.gen_io import Gen_IO
+from fabulous.fabric_definition.gen_io import GenIO
 from fabulous.fabric_generator.gen_fabric import fabric_automation
 
 GEN_IOS = [
-    Gen_IO("P", 1, IO.OUTPUT, config_bit=1, clocked_mux=True),
-    Gen_IO("R", 2, IO.OUTPUT, config_bit=2, clocked_mux=True),
-    Gen_IO("A", 1, IO.INPUT),
-    Gen_IO("N", 1, IO.OUTPUT, config_bit=1, clocked_mux=True, inverted=True),
-    Gen_IO("M", 1, IO.INPUT, config_bit=1, clocked_mux=True, inverted=True),
+    GenIO("P", 1, IO.OUTPUT, config_bit=1, clocked_mux=True),
+    GenIO("R", 2, IO.OUTPUT, config_bit=2, clocked_mux=True),
+    GenIO("A", 1, IO.INPUT),
+    GenIO("N", 1, IO.OUTPUT, config_bit=1, clocked_mux=True, inverted=True),
+    GenIO("M", 1, IO.INPUT, config_bit=1, clocked_mux=True, inverted=True),
 ]
 
 # Patterns for the selector of each multiplexer, giving (sink, config bit).

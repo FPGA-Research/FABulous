@@ -124,7 +124,7 @@ where `help hello` shows its docstring, and in Tcl scripts.
 ### Step 3: react when a fabric is loaded
 
 The `fabulous_after_fabric_loaded` hook runs every time a fabric is loaded. It
-receives the `FABulous_API` instance, whose `fabric` attribute holds the loaded
+receives the `FABulousAPI` instance, whose `fabric` attribute holds the loaded
 fabric. Add it to the same file:
 
 ```python

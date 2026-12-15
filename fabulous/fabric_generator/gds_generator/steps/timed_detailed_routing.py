@@ -17,7 +17,7 @@ from typing import Any
 from librelane.config.variable import Variable
 from librelane.logging.logger import warn
 from librelane.state.state import State
-from librelane.steps import openroad as OpenROAD
+from librelane.steps import OpenROAD
 from librelane.steps.step import MetricsUpdate, StepError, ViewsUpdate
 
 from fabulous.fabric_generator.gds_generator.registry import register_step

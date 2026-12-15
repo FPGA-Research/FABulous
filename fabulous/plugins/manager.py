@@ -29,7 +29,7 @@ from fabulous.custom_exception import PluginError
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_generator.code_generator.code_generator import CodeGenerator
-from fabulous.fabulous_api import FABulous_API
+from fabulous.fabulous_api import FABulousAPI
 from fabulous.fabulous_settings import (
     PluginSettings,
     get_context,
@@ -545,7 +545,7 @@ class PluginManager:
                 command_sets.append(result)
         return command_sets
 
-    def notify_fabric_loaded(self, api: FABulous_API) -> None:
+    def notify_fabric_loaded(self, api: FABulousAPI) -> None:
         """Fire the post-load lifecycle hook for a freshly loaded fabric.
 
         Unlike `fabulous_startup`, which `notify_startup` fires once per
@@ -553,7 +553,7 @@ class PluginManager:
 
         Parameters
         ----------
-        api : FABulous_API
+        api : FABulousAPI
             The API whose fabric was just loaded.
         """
         self._call_hook_or_skip(
