@@ -1,0 +1,32 @@
+name: Restore test durations
+description: Upload one `.test_durations` file as the `test-durations-before` artifact,
+  so every shard and every retry of a run splits the tests the same way
+
+runs:
+  using: "composite"
+  steps:
+    - name: Restore the durations of the last nightly run
+      id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: /tmp/.test_durations_cached
+        key: tests-durations-${{ github.sha }}
+        restore-keys: tests-durations-
+
+    - name: Use the cached durations
+      if: steps.cache.outputs.cache-matched-key != ''
+      shell: bash
+      run: cp /tmp/.test_durations_cached .test_durations
+
+    - name: Use the committed durations
+      if: steps.cache.outputs.cache-matched-key == ''
+      shell: bash
+      run: cp .test_durations_fallback .test_durations
+
+    - name: Upload test durations
+      uses: actions/upload-artifact@v7
+      with:
+        name: test-durations-before
+        path: .test_durations
+        if-no-files-found: error
+        include-hidden-files: true
