@@ -531,7 +531,7 @@ def cocotb_runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable:
         hdl_top_level: str,
         test_module_path: Path,
         plusargs: list[str] | None = None,
-        testcase: str | None = None,
+        testcase: str | list[str] | None = None,
     ) -> None:
         lang = set([i.suffix for i in sources])
 

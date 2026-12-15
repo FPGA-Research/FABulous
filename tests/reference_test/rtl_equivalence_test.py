@@ -12,7 +12,12 @@ import pytest
 
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabulous_settings import get_context
-from tests.equivalence import EquivalenceFailure, parse_project, prove_modules
+from tests.equivalence import (
+    Design,
+    EquivalenceFailure,
+    parse_project,
+    prove_modules,
+)
 from tests.reference_test.helpers import generate_project
 from tests.reference_test.reference_projects_test import (
     ReferenceProject,
@@ -34,14 +39,14 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 
 
 def check_rtl_equivalence(
-    reference: Path,
+    gold: Design,
     regenerated: Path,
     models_pack: Path,
     language: HDLType,
     top: str,
     work_dir: Path,
 ) -> list[EquivalenceFailure]:
-    """Check the fabric RTL of `regenerated` against `reference` module by module.
+    """Check the fabric RTL of `regenerated` against `gold` module by module.
 
     Each side is elaborated with only its own models pack. The module sets, the
     ports of `(* blackbox *)` stubs and the per-module instance maps are compared
@@ -49,18 +54,18 @@ def check_rtl_equivalence(
 
     Parameters
     ----------
-    reference : Path
-        Reference project directory.
+    gold : Design
+        The parsed reference project.
     regenerated : Path
         Project directory holding the freshly generated RTL.
     models_pack : Path
-        Models pack path relative to each project directory.
+        Models pack path relative to the `regenerated` directory.
     language : HDLType
-        HDL of both projects. GHDL synthesises VHDL to Verilog first.
+        HDL of both sides. GHDL synthesises VHDL to Verilog first.
     top : str
         Fabric top module, `<fabric>_top`.
     work_dir : Path
-        Directory for yosys scripts, logs and the parsed designs.
+        Existing directory for yosys scripts, logs and the parsed design.
 
     Returns
     -------
@@ -72,17 +77,13 @@ def check_rtl_equivalence(
     ValueError
         If the reference project contains no project modules to check.
     """
-    work_dir.mkdir(parents=True, exist_ok=True)
-    gold, gate = (
-        parse_project(
-            project=project,
-            models_pack=project / models_pack,
-            language=language,
-            top=top,
-            work_dir=work_dir,
-            tag=tag,
-        )
-        for project, tag in ((reference, "gold"), (regenerated, "gate"))
+    gate = parse_project(
+        project=regenerated,
+        models_pack=regenerated / models_pack,
+        language=language,
+        top=top,
+        work_dir=work_dir,
+        tag="gate",
     )
 
     failures = [
@@ -107,7 +108,7 @@ def check_rtl_equivalence(
         proved.append(module)
 
     if not proved:
-        raise ValueError(f"No project modules found to check under {reference}.")
+        raise ValueError(f"The reference of {regenerated} has no project modules.")
     return failures + prove_modules(gold, gate, proved, work_dir)
 
 
@@ -131,13 +132,24 @@ def test_rtl_equivalence(
 
     models_pack = get_context().models_pack
     assert models_pack is not None, f"No models pack configured for {ref_project.name}"
+    models_pack = models_pack.relative_to(regenerated)
+    top = f"{cli.fabulous_api.fabric.name}_top"
+    work_dir = tmp_path / "equivalence"
+    work_dir.mkdir()
     failures = check_rtl_equivalence(
-        reference=ref_project.path,
+        gold=parse_project(
+            project=ref_project.path,
+            models_pack=ref_project.path / models_pack,
+            language=ref_project.language,
+            top=top,
+            work_dir=work_dir,
+            tag="gold",
+        ),
         regenerated=regenerated,
-        models_pack=models_pack.relative_to(regenerated),
+        models_pack=models_pack,
         language=ref_project.language,
-        top=f"{cli.fabulous_api.fabric.name}_top",
-        work_dir=tmp_path / "equivalence",
+        top=top,
+        work_dir=work_dir,
     )
     if failures:
         report = "\n".join(

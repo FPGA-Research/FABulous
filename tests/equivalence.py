@@ -160,6 +160,14 @@ def vhdl_pack_prefixes(models_pack: Path, library: Path) -> tuple[str, ...]:
     return tuple(f"{entity}_B" for entity in entities)
 
 
+def read_modules(netlist: Path, source_root: Path) -> dict[str, Any]:
+    """Load the modules of a yosys JSON `netlist`, with paths relative to `source_root`.
+
+    Yosys puts the source path in `src` attributes and in the names of unnamed cells.
+    """
+    return json.loads(netlist.read_text().replace(f"{source_root}/", ""))["modules"]
+
+
 def parse_project(
     project: Path,
     models_pack: Path,
@@ -207,10 +215,11 @@ def parse_project(
         rtlil=rtlil,
         netlist=netlist,
     )
-    modules: dict[str, Any] = json.loads(netlist.read_text())["modules"]
+    source_root = source_dir if language == HDLType.VHDL else project
+    modules = read_modules(netlist, source_root)
     match language:
         case HDLType.VERILOG | HDLType.SYSTEM_VERILOG:
-            pack_src = f"{models_pack}:"
+            pack_src = f"{models_pack.relative_to(project)}:"
             project_modules = {
                 name
                 for name, module in modules.items()
@@ -233,7 +242,7 @@ def parse_project(
                 rtlil=rtlil,
                 netlist=netlist,
             )
-            modules = json.loads(netlist.read_text())["modules"]
+            modules = read_modules(netlist, source_root)
             project_modules = {
                 name for name in modules if not name.startswith(pack_prefixes)
             }
@@ -269,10 +278,33 @@ def _check_module(
     return None
 
 
+def _is_unchanged(module: str, gold: Design, unchanged: set[str]) -> bool:
+    """Return whether `module` and all pack modules flattened into it are unchanged.
+
+    A proof cuts at project-module instances, so those children do not count.
+    """
+    pack_children = {
+        cell["type"]
+        for cell in gold.modules[module]["cells"].values()
+        if cell["type"] in gold.modules and cell["type"] not in gold.project_modules
+    }
+    return module in unchanged and all(
+        _is_unchanged(child, gold, unchanged) for child in pack_children
+    )
+
+
 def prove_modules(
     gold: Design, gate: Design, modules: list[str], work_dir: Path
 ) -> list[EquivalenceFailure]:
-    """Compare the instance maps of `modules` and prove each module equivalent."""
+    """Compare the instance maps of `modules` and prove each changed module equivalent.
+
+    A module whose netlist is the same on both sides needs no proof.
+    """
+    unchanged = {
+        name
+        for name in gold.modules.keys() & gate.modules.keys()
+        if gold.modules[name] == gate.modules[name]
+    }
     failures: list[EquivalenceFailure] = []
     jobs: list[tuple[str, list[str]]] = []
     for module in modules:
@@ -298,6 +330,8 @@ def prove_modules(
                     detail=", ".join(differing),
                 )
             )
+        elif _is_unchanged(module, gold, unchanged):
+            continue
         jobs.append(
             (module, sorted({kind for kind, _ in gold_project_instances.values()}))
         )

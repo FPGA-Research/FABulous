@@ -4,6 +4,7 @@
 
 import random
 import re
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
@@ -20,9 +21,11 @@ from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
 from fabulous.fabulous_settings import init_context
 from tests.conftest import run_cmd, use_core_only_plugins
 from tests.fabric_gen_test.integration_test.conftest import (
+    PCF,
     FabricClockedDUT,
     FabricConfigDUT,
     _collect_fabric_sources,
+    _plusarg_path,
     compile_user_design,
     set_multiplexer_style,
     setup_fabric,
@@ -39,11 +42,34 @@ _FABRIC_OUTPUT_RE = re.compile(
 
 _THIS_FILE = Path(__file__).resolve()
 
+_DESIGN_CASES: list[tuple[str, str, Literal["none", "ha"]]] = [
+    ("passthrough", "cocotb_test_passthrough", "none"),
+    ("addition", "cocotb_test_addition", "none"),
+    ("multiplication", "cocotb_test_multiplication", "none"),
+    ("all_ones", "cocotb_test_all_ones", "none"),
+    ("all_zeros", "cocotb_test_all_zeros", "none"),
+    ("counter", "cocotb_test_counter", "none"),
+    ("counter", "cocotb_test_counter_carry_ha", "ha"),
+    ("sys_reset", "cocotb_test_sys_reset", "none"),
+]
+
+
+async def _setup_case(dut: FabricConfigDUT, testcase: str) -> PCF:
+    """Load the design that `test_design_pattern` compiled for `testcase`."""
+    designs = _plusarg_path("FAB_DESIGNS")
+    return await setup_fabric(
+        dut,
+        bitstream=designs / f"{testcase}.bin",
+        pcf=designs / f"{testcase}.pcf",
+    )
+
 
 @cocotb.test
 async def cocotb_test_demo_bitstream_smoke(dut: FabricConfigDUT) -> None:
     """Replay the demo bitstream and assert fabric IO ports stay defined."""
-    await setup_fabric(dut)
+    await setup_fabric(
+        dut, bitstream=_plusarg_path("FAB_BIT"), pcf=_plusarg_path("FAB_PCF")
+    )
     await Timer(10, unit="ns")
 
     defined_outs = 0
@@ -68,7 +94,7 @@ async def cocotb_test_demo_bitstream_smoke(dut: FabricConfigDUT) -> None:
 @cocotb.test
 async def cocotb_test_passthrough(dut: FabricConfigDUT) -> None:
     """Drive random ``a`` values and assert ``b == a``."""
-    pcf = await setup_fabric(dut)
+    pcf = await _setup_case(dut, "cocotb_test_passthrough")
 
     width = len(pcf.signals["a"])
 
@@ -95,7 +121,7 @@ async def cocotb_test_passthrough(dut: FabricConfigDUT) -> None:
 @cocotb.test
 async def cocotb_test_addition(dut: FabricConfigDUT) -> None:
     """Drive random ``a, b`` and assert ``c == a + b``."""
-    pcf = await setup_fabric(dut)
+    pcf = await _setup_case(dut, "cocotb_test_addition")
 
     a_width = len(pcf.signals["a"])
     b_width = len(pcf.signals["b"])
@@ -115,7 +141,7 @@ async def cocotb_test_addition(dut: FabricConfigDUT) -> None:
 @cocotb.test
 async def cocotb_test_multiplication(dut: FabricConfigDUT) -> None:
     """Drive random ``mult_a, mult_b`` and assert ``product == mult_a * mult_b``."""
-    pcf = await setup_fabric(dut)
+    pcf = await _setup_case(dut, "cocotb_test_multiplication")
 
     a_width = len(pcf.signals["mult_a"])
     b_width = len(pcf.signals["mult_b"])
@@ -135,7 +161,7 @@ async def cocotb_test_multiplication(dut: FabricConfigDUT) -> None:
 @cocotb.test
 async def cocotb_test_all_ones(dut: FabricConfigDUT) -> None:
     """Assert ``all`` reads back as all-ones after bitstream upload."""
-    pcf = await setup_fabric(dut)
+    pcf = await _setup_case(dut, "cocotb_test_all_ones")
 
     width = len(pcf.signals["all"])
     expected = (1 << width) - 1
@@ -148,17 +174,16 @@ async def cocotb_test_all_ones(dut: FabricConfigDUT) -> None:
 @cocotb.test
 async def cocotb_test_all_zeros(dut: FabricConfigDUT) -> None:
     """Assert ``all`` reads back as all-zeros after bitstream upload."""
-    pcf = await setup_fabric(dut)
+    pcf = await _setup_case(dut, "cocotb_test_all_zeros")
 
     observed = pcf.get("all").to_unsigned()
     assert observed == 0, f"all_zeros mismatch: expected 0 got {observed:#x}"
 
 
-@cocotb.test
-async def cocotb_test_counter(dut: FabricClockedDUT) -> None:
+async def _run_counter_check(dut: FabricClockedDUT, testcase: str) -> None:
     """Reset, enable and count cycles, assert ``d == cycles - 1``."""
     dut.UserCLK.value = 0
-    pcf = await setup_fabric(dut)
+    pcf = await _setup_case(dut, testcase)
     pcf.set("rst", Logic(1), index=0)
     pcf.set("ena", Logic(1), index=0)
 
@@ -180,10 +205,22 @@ async def cocotb_test_counter(dut: FabricClockedDUT) -> None:
 
 
 @cocotb.test
+async def cocotb_test_counter(dut: FabricClockedDUT) -> None:
+    """Reset, enable and count cycles, assert ``d == cycles - 1``."""
+    await _run_counter_check(dut, "cocotb_test_counter")
+
+
+@cocotb.test
+async def cocotb_test_counter_carry_ha(dut: FabricClockedDUT) -> None:
+    """Counter mapped onto the LC carry chain (`-carry ha`)."""
+    await _run_counter_check(dut, "cocotb_test_counter_carry_ha")
+
+
+@cocotb.test
 async def cocotb_test_sys_reset(dut: FabricClockedDUT) -> None:
     """Toggle rst, verify b latches the magic constant 0x7 then tracks a."""
     dut.UserCLK.value = 0
-    pcf = await setup_fabric(dut)
+    pcf = await _setup_case(dut, "cocotb_test_sys_reset")
 
     pcf.set("rst", Logic(1), index=0)
     pcf.set("a", LogicArray.from_unsigned(0x3, len(pcf.signals["a"])))
@@ -201,40 +238,18 @@ async def cocotb_test_sys_reset(dut: FabricClockedDUT) -> None:
     assert observed == 0x5, f"sys_reset follow mismatch: expected 0x5 got {observed:#x}"
 
 
-@pytest.mark.parametrize(
-    ("design_name", "testcase", "carry"),
-    [
-        pytest.param(
-            "passthrough", "cocotb_test_passthrough", "none", id="passthrough"
-        ),
-        pytest.param("addition", "cocotb_test_addition", "none", id="addition"),
-        pytest.param(
-            "multiplication",
-            "cocotb_test_multiplication",
-            "none",
-            id="multiplication",
-        ),
-        pytest.param("all_ones", "cocotb_test_all_ones", "none", id="all_ones"),
-        pytest.param("all_zeros", "cocotb_test_all_zeros", "none", id="all_zeros"),
-        pytest.param("counter", "cocotb_test_counter", "none", id="counter"),
-        pytest.param("counter", "cocotb_test_counter", "ha", id="counter_carry_ha"),
-        pytest.param("sys_reset", "cocotb_test_sys_reset", "none", id="sys_reset"),
-    ],
-)
 @pytest.mark.parametrize("lang", ["verilog", "vhdl"])
 @pytest.mark.parametrize("mux_style", ["custom", "generic"])
 @pytest.mark.slow
 def test_design_pattern(
-    design_name: str,
     lang: str,
     mux_style: str,
-    testcase: str,
-    carry: Literal["none", "ha"],
     project_factory: Callable[..., Path],
     cocotb_runner: Callable[..., None],
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
-    """Compile `design_name` for `lang` + `mux_style` and dispatch its cocotb test."""
+    """Build the `lang` + `mux_style` fabric once and simulate all user designs."""
     hdl_lang = HDLType(lang)
     project_dir = project_factory(lang=hdl_lang)
     set_multiplexer_style(project_dir, mux_style)
@@ -245,19 +260,23 @@ def test_design_pattern(
     cli = FABulousREPL(lang, force=False, interactive=False, verbose=False, debug=True)
     cli.debug = True
     run_cmd(cli, "load_fabric")
-
-    user_design, pcf = stage_user_design(project_dir, design_name, lang=hdl_lang)
     run_cmd(cli, "run_FABulous_fabric")
-    bitstream = compile_user_design(cli, user_design, design_name, pcf, carry=carry)
+
+    designs = tmp_path / "designs"
+    designs.mkdir()
+    for design_name, testcase, carry in _DESIGN_CASES:
+        user_design, pcf = stage_user_design(project_dir, design_name, lang=hdl_lang)
+        bitstream = compile_user_design(cli, user_design, design_name, pcf, carry=carry)
+        shutil.copy(bitstream, designs / f"{testcase}.bin")
+        shutil.copy(pcf, designs / f"{testcase}.pcf")
 
     cocotb_runner(
         sources=_collect_fabric_sources(project_dir, suffix=_FABRIC_SUFFIX[lang]),
         hdl_top_level="eFPGA",
         test_module_path=_THIS_FILE,
         plusargs=[
-            f"+FAB_BIT={bitstream}",
-            f"+FAB_PCF={pcf}",
+            f"+FAB_DESIGNS={designs}",
             f"+FAB_NUM_DATA_ROWS={cli.fabulous_api.fabric.number_of_rows - 2}",
         ],
-        testcase=testcase,
+        testcase=[testcase for _, testcase, _ in _DESIGN_CASES],
     )
