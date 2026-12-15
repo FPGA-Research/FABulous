@@ -7,6 +7,7 @@ tile from its child tiles: SJUMP port expansion, `Tile.get_sjump_ports`,
 """
 
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -48,21 +49,42 @@ class TestPortSJumpExpansion:
     width formula used for NULL-terminated wires would otherwise zero them out.
     """
 
-    def test_expand_by_name_uses_wire_count(self) -> None:
-        port = sjump_port("A", IO.OUTPUT, wire_count=4)
-        assert port.expand_port_info_by_name() == ["A0", "A1", "A2", "A3"]
-
-    def test_expand_by_name_indexed(self) -> None:
-        port = sjump_port("A", IO.OUTPUT, wire_count=3)
-        assert port.expand_port_info_by_name(indexed=True) == ["A[0]", "A[1]", "A[2]"]
-
-    def test_expand_input_port_uses_wire_count(self) -> None:
-        port = sjump_port("Q", IO.INPUT, wire_count=10)
-        assert port.expand_port_info_by_name() == [f"Q{i}" for i in range(10)]
-
-    def test_expand_by_name_top_uses_wire_count(self) -> None:
-        port = sjump_port("A", IO.OUTPUT, wire_count=4)
-        assert port.expand_port_info_by_name_top() == ["A0", "A1", "A2", "A3"]
+    @pytest.mark.parametrize(
+        ("port", "expand", "expected"),
+        [
+            pytest.param(
+                sjump_port("A", IO.OUTPUT, wire_count=4),
+                TilePort.expand_port_info_by_name,
+                ["A0", "A1", "A2", "A3"],
+                id="by-name",
+            ),
+            pytest.param(
+                sjump_port("A", IO.OUTPUT, wire_count=3),
+                partial(TilePort.expand_port_info_by_name, indexed=True),
+                ["A[0]", "A[1]", "A[2]"],
+                id="by-name-indexed",
+            ),
+            pytest.param(
+                sjump_port("Q", IO.INPUT, wire_count=10),
+                TilePort.expand_port_info_by_name,
+                [f"Q{i}" for i in range(10)],
+                id="input-port",
+            ),
+            pytest.param(
+                sjump_port("A", IO.OUTPUT, wire_count=4),
+                TilePort.expand_port_info_by_name_top,
+                ["A0", "A1", "A2", "A3"],
+                id="by-name-top",
+            ),
+        ],
+    )
+    def test_expansion_uses_wire_count(
+        self,
+        port: TilePort,
+        expand: Callable[[TilePort], list[str]],
+        expected: list[str],
+    ) -> None:
+        assert expand(port) == expected
 
 
 class TestTileGetSJumpPorts:
