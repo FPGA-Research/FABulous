@@ -1,5 +1,6 @@
 """Tile class definition for FPGA fabric representation."""
 
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -18,6 +19,33 @@ from fabulous.fabric_definition.gen_io import GenIO
 from fabulous.fabric_definition.port import TilePort
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
 from fabulous.fabric_definition.wire import Wire
+
+
+def _min_die_area(
+    tiles: Sequence["Tile"],
+    x_pitch: Decimal,
+    y_pitch: Decimal,
+    x_pin_thickness_mult: Decimal,
+    y_pin_thickness_mult: Decimal,
+    edge_offset: int,
+    frame_strobe_width: int = 0,
+    frame_data_width: int = 0,
+) -> tuple[Decimal, Decimal]:
+    """Compute minimum `(width, height)` from pin counts across `tiles`."""
+    x_io = max(
+        (t.get_port_count(s) for t in tiles for s in (Side.NORTH, Side.SOUTH)),
+        default=0,
+    )
+    y_io = max(
+        (t.get_port_count(s) for t in tiles for s in (Side.WEST, Side.EAST)),
+        default=0,
+    )
+    return (
+        (Decimal(x_io + frame_strobe_width) * x_pin_thickness_mult + edge_offset)
+        * x_pitch,
+        (Decimal(y_io + frame_data_width) * y_pin_thickness_mult + edge_offset)
+        * y_pitch,
+    )
 
 
 def tile_directory(name: str, tile_dir: Path, matrix_file: Path) -> Path:
@@ -136,14 +164,11 @@ class Tile:
         self.config_mem = config_mem
 
         if pin_order_config is None:
-            self.pin_order_config = {
-                Side.NORTH: PinOrderConfig(sort_mode=PinSortMode.BUS_MAJOR),
-                Side.EAST: PinOrderConfig(sort_mode=PinSortMode.BUS_MAJOR),
-                Side.SOUTH: PinOrderConfig(sort_mode=PinSortMode.BUS_MAJOR),
-                Side.WEST: PinOrderConfig(sort_mode=PinSortMode.BUS_MAJOR),
+            pin_order_config = {
+                side: PinOrderConfig(sort_mode=PinSortMode.BUS_MAJOR)
+                for side in (Side.NORTH, Side.EAST, Side.SOUTH, Side.WEST)
             }
-        else:
-            self.pin_order_config = pin_order_config
+        self.pin_order_config = pin_order_config
 
     def __eq__(self, __o: object, /) -> bool:
         """Check equality between tiles based on their name.
@@ -158,185 +183,71 @@ class Tile:
         bool
             True if both tiles have the same name, False otherwise.
         """
-        if __o is None or not isinstance(__o, Tile):
-            return False
-        return self.name == __o.name
+        return isinstance(__o, Tile) and self.name == __o.name
+
+    def get_side_ports(self, side: Side) -> list[TilePort]:
+        """Return non-NULL ports on the selected edge of the tile."""
+        return [
+            port
+            for port in self.ports_info
+            if port.side_of_tile == side and not port.name_is_null
+        ]
+
+    def _ports_in_direction(
+        self, direction: Direction, io: IO | None
+    ) -> list[TilePort]:
+        """Return non-NULL ports with the given wire direction and optional IO."""
+        return [
+            port
+            for port in self.ports_info
+            if port.wire_direction == direction
+            and not port.name_is_null
+            and (direction is Direction.SJUMP or port.io_direction == io)
+        ]
 
     def get_west_side_ports(self) -> list[TilePort]:
-        """Get all ports physically located on the west side of the tile.
-
-        Returns
-        -------
-        list[TilePort]
-            List of ports on the west side, excluding NULL ports.
-        """
-        return [
-            p
-            for p in self.ports_info
-            if p.side_of_tile == Side.WEST and not p.name_is_null
-        ]
+        """Return non-NULL ports on the west edge of the tile."""
+        return self.get_side_ports(Side.WEST)
 
     def get_east_side_ports(self) -> list[TilePort]:
-        """Get all ports physically located on the east side of the tile.
-
-        Returns
-        -------
-        list[TilePort]
-            List of ports on the east side, excluding NULL ports.
-        """
-        return [
-            p
-            for p in self.ports_info
-            if p.side_of_tile == Side.EAST and not p.name_is_null
-        ]
+        """Return non-NULL ports on the east edge of the tile."""
+        return self.get_side_ports(Side.EAST)
 
     def get_north_side_ports(self) -> list[TilePort]:
-        """Get all ports physically located on the north side of the tile.
-
-        Returns
-        -------
-        list[TilePort]
-            List of ports on the north side, excluding NULL ports.
-        """
-        return [
-            p
-            for p in self.ports_info
-            if p.side_of_tile == Side.NORTH and not p.name_is_null
-        ]
+        """Return non-NULL ports on the north edge of the tile."""
+        return self.get_side_ports(Side.NORTH)
 
     def get_south_side_ports(self) -> list[TilePort]:
-        """Get all ports physically located on the south side of the tile.
-
-        Returns
-        -------
-        list[TilePort]
-            List of ports on the south side, excluding NULL ports.
-        """
-        return [
-            p
-            for p in self.ports_info
-            if p.side_of_tile == Side.SOUTH and not p.name_is_null
-        ]
+        """Return non-NULL ports on the south edge of the tile."""
+        return self.get_side_ports(Side.SOUTH)
 
     def get_north_ports(self, io: IO) -> list[TilePort]:
-        """Get all ports with north wire direction filtered by I/O type.
-
-        Parameters
-        ----------
-        io : IO
-            The I/O direction to filter by (INPUT or OUTPUT).
-
-        Returns
-        -------
-        list[TilePort]
-            List of north-direction ports with specified I/O type, excluding NULL ports.
-        """
-        return [
-            p
-            for p in self.ports_info
-            if p.wire_direction == Direction.NORTH
-            and not p.name_is_null
-            and p.io_direction == io
-        ]
+        """Return non-NULL northbound ports of the selected I/O direction."""
+        return self._ports_in_direction(Direction.NORTH, io)
 
     def get_south_ports(self, io: IO) -> list[TilePort]:
-        """Get all ports with south wire direction filtered by I/O type.
-
-        Parameters
-        ----------
-        io : IO
-            The I/O direction to filter by (INPUT or OUTPUT).
-
-        Returns
-        -------
-        list[TilePort]
-            List of south-direction ports with specified I/O type, excluding NULL ports.
-        """
-        return [
-            p
-            for p in self.ports_info
-            if p.wire_direction == Direction.SOUTH
-            and not p.name_is_null
-            and p.io_direction == io
-        ]
+        """Return non-NULL southbound ports of the selected I/O direction."""
+        return self._ports_in_direction(Direction.SOUTH, io)
 
     def get_east_ports(self, io: IO) -> list[TilePort]:
-        """Get all ports with east wire direction filtered by I/O type.
-
-        Parameters
-        ----------
-        io : IO
-            The I/O direction to filter by (INPUT or OUTPUT).
-
-        Returns
-        -------
-        list[TilePort]
-            List of east-direction ports with specified I/O type, excluding NULL ports.
-        """
-        return [
-            p
-            for p in self.ports_info
-            if p.wire_direction == Direction.EAST
-            and not p.name_is_null
-            and p.io_direction == io
-        ]
+        """Return non-NULL eastbound ports of the selected I/O direction."""
+        return self._ports_in_direction(Direction.EAST, io)
 
     def get_west_ports(self, io: IO) -> list[TilePort]:
-        """Get all ports with west wire direction filtered by I/O type.
-
-        Parameters
-        ----------
-        io : IO
-            The I/O direction to filter by (INPUT or OUTPUT).
-
-        Returns
-        -------
-        list[TilePort]
-            List of west-direction ports with specified I/O type, excluding NULL ports.
-        """
-        return [
-            p
-            for p in self.ports_info
-            if p.wire_direction == Direction.WEST
-            and not p.name_is_null
-            and p.io_direction == io
-        ]
+        """Return non-NULL westbound ports of the selected I/O direction."""
+        return self._ports_in_direction(Direction.WEST, io)
 
     def get_sjump_ports(self) -> list[TilePort]:
-        """Get all ports with SJUMP wire direction.
+        """Return non-NULL SJUMP ports between this tile and its supertile."""
+        return self._ports_in_direction(Direction.SJUMP, None)
 
-        SJUMP ports are one-way connections between the tile and a supertile
-        BEL: OUTPUT ports exit toward the supertile switch matrix, INPUT ports
-        receive results back. Both directions are returned; callers filter by
-        `in_out` as needed.
-
-        Returns
-        -------
-        list[TilePort]
-            List of SJUMP-direction ports, excluding NULL ports.
-        """
-        return [
-            p
-            for p in self.ports_info
-            if p.wire_direction == Direction.SJUMP and not p.name_is_null
-        ]
-
-    def get_tile_input_names(self) -> list[str]:
-        """Get all input port destination names for the tile.
-
-        Returns
-        -------
-        list[str]
-            List of destination names for input ports, excluding NULL, JUMP,
-            and SJUMP direction ports.
-        """
-        return [
-            p.destination_name
-            for p in self.ports_info
-            if p.destination_name != "NULL"
-            and p.wire_direction not in (Direction.JUMP, Direction.SJUMP)
-            and p.is_input
-        ]
+    def iter_routing_ports(self, io: IO | None = None) -> Iterator[TilePort]:
+        """Yield intertile channel ports in declaration order."""
+        for port in self.ports_info:
+            if port.wire_direction not in (Direction.JUMP, Direction.SJUMP) and (
+                io is None or port.io_direction == io
+            ):
+                yield port
 
     def get_tile_output_names(self) -> list[str]:
         """Get all output port source names for the tile.
@@ -349,10 +260,8 @@ class Tile:
         """
         return [
             p.source_name
-            for p in self.ports_info
+            for p in self.iter_routing_ports(IO.OUTPUT)
             if p.source_name != "NULL"
-            and p.wire_direction not in (Direction.JUMP, Direction.SJUMP)
-            and p.is_output
         ]
 
     @property
@@ -378,12 +287,9 @@ class Tile:
         int
             Total number of global configuration bits for the tile.
         """
-        ret = self.switch_matrix.no_config_bits
-
-        for b in self.bels:
-            ret += b.config_bit
-
-        return ret
+        return self.switch_matrix.no_config_bits + sum(
+            bel.config_bit for bel in self.bels
+        )
 
     def get_port_count(self, side: Side) -> int:
         """Count total number of expanded physical pins on a given side of the tile.
@@ -399,15 +305,12 @@ class Tile:
             Total number of expanded ports on the given side.
         """
         total = 0
-        for p in self.ports_info:
-            if p.side_of_tile != side or p.name_is_null:
-                continue
-            inputs, outputs = p.expand_port_info(ExpandMode.ALL)
-            if p.name == p.source_name:
+        for port in self.get_side_ports(side):
+            inputs, outputs = port.expand_port_info(ExpandMode.ALL)
+            if port.name == port.source_name:
                 total += len(inputs)
-            elif p.name == p.destination_name:
+            elif port.name == port.destination_name:
                 total += len(outputs)
-
         return total
 
     def get_min_die_area(
@@ -457,15 +360,13 @@ class Tile:
         tuple[Decimal, Decimal]
             (min_width, min_height)
         """
-        north_ports = self.get_port_count(Side.NORTH)
-        south_ports = self.get_port_count(Side.SOUTH)
-        west_ports = self.get_port_count(Side.WEST)
-        east_ports = self.get_port_count(Side.EAST)
-
-        x_io_count = Decimal(max(north_ports, south_ports) + frame_strobe_width)
-        min_width_io = (x_io_count * x_pin_thickness_mult + edge_offset) * x_pitch
-
-        y_io_count = Decimal(max(west_ports, east_ports) + frame_data_width)
-        min_height_io = (y_io_count * y_pin_thickness_mult + edge_offset) * y_pitch
-
-        return min_width_io, min_height_io
+        return _min_die_area(
+            (self,),
+            x_pitch,
+            y_pitch,
+            x_pin_thickness_mult,
+            y_pin_thickness_mult,
+            edge_offset,
+            frame_strobe_width,
+            frame_data_width,
+        )
