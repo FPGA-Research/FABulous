@@ -4,8 +4,7 @@ This module defines various enumerations used throughout FABulous for fabric def
 including I/O types, directions, sides, and configuration modes.
 """
 
-from dataclasses import dataclass, field
-from decimal import Decimal
+from dataclasses import asdict, dataclass, field
 from enum import Enum, StrEnum
 from functools import total_ordering
 from typing import NamedTuple, Self
@@ -78,27 +77,25 @@ class Side(StrEnum):
     @property
     def opposite(self) -> "Side":
         """Return the opposite side (e.g. NORTH → SOUTH)."""
-        match self:
-            case Side.NORTH:
-                return Side.SOUTH
-            case Side.SOUTH:
-                return Side.NORTH
-            case Side.EAST:
-                return Side.WEST
-            case Side.WEST:
-                return Side.EAST
-            case Side.ANY:
-                return Side.ANY
+        return _OPPOSITE_SIDE[self]
 
 
-# Grid offset (dx, dy) of the tile whose UserCLKo feeds a tile's UserCLK, keyed by
-# the side the clock enters. y grows downwards, so SOUTH means "the row below".
-USER_CLK_PREDECESSOR: dict[Side, tuple[int, int]] = {
+_OPPOSITE_SIDE: dict[Side, Side] = {
+    Side.NORTH: Side.SOUTH,
+    Side.SOUTH: Side.NORTH,
+    Side.EAST: Side.WEST,
+    Side.WEST: Side.EAST,
+    Side.ANY: Side.ANY,
+}
+
+
+CARDINAL_OFFSETS: dict[Side, tuple[int, int]] = {
     Side.SOUTH: (0, 1),
     Side.NORTH: (0, -1),
     Side.WEST: (-1, 0),
     Side.EAST: (1, 0),
 }
+USER_CLK_PREDECESSOR = CARDINAL_OFFSETS.copy()
 
 
 def grid_at[T](grid: list[list[T | None]], x: int, y: int) -> T | None:
@@ -217,6 +214,11 @@ class ExpandMode(StrEnum):
     AUTO_SWITCH_MATRIX = "AutoSwitchMatrix"
     AUTO_SWITCH_MATRIX_INDEXED = "AutoSwitchMatrixIndexed"
 
+    @property
+    def is_indexed(self) -> bool:
+        """Whether this mode formats indices in `(i)` notation."""
+        return self.endswith("Indexed")
+
 
 @dataclass
 class PinOrderConfig:
@@ -235,14 +237,7 @@ class PinOrderConfig:
 
     def to_dict(self) -> dict:
         """Return a serialisable dictionary representation."""
-        pins = list(self.pins)
-        return {
-            "min_distance": self.min_distance,
-            "max_distance": self.max_distance,
-            "pins": pins,
-            "sort_mode": str(self.sort_mode),
-            "reverse_result": self.reverse_result,
-        }
+        return asdict(self) | {"sort_mode": str(self.sort_mode)}
 
 
 class FeatureType(StrEnum):
@@ -274,32 +269,6 @@ class FeatureValue(NamedTuple):
 
     name: str
     value: int | None
-
-    def value_as_bitstring(self) -> str:
-        """Convert the feature value to a bitstring representation.
-
-        Returns
-        -------
-        str
-            A bitstring representation of the value, or 'x' if value is None.
-
-        Raises
-        ------
-        ValueError
-            If the value is not None or an integer.
-        """
-        if self.value is None:
-            return "x"
-        if isinstance(self.value, int):
-            return f"{self.value:01b}"
-        raise ValueError(f"Invalid value type: {type(self.value)} for {self.name}")
-
-
-class TileSize(NamedTuple):
-    """Named tuple representing the size of a tile."""
-
-    width: Decimal
-    height: Decimal
 
 
 # Constant sources a switch matrix always declares as mux inputs. Names starting

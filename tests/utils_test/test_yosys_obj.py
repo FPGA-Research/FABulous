@@ -4,6 +4,7 @@ This module provides comprehensive tests for the Yosys JSON parser, including pa
 different HDL formats and netlist analysis methods.
 """
 
+import json
 from pathlib import Path
 
 import pytest
@@ -50,40 +51,35 @@ def setup_mocks(
 
 
 @pytest.mark.parametrize(
-    (
-        "suffix",
-        "set_env",
-        "json_text",
-        "vhdl_text",
-        "expected_calls",
-        "expect_substrings",
-    ),
+    ("suffix", "set_env", "json_text", "vhdl_text", "steps", "yosys_reads"),
     [
-        (
-            # One extra call: GHDL is asked for a version, unpinned Yosys is not.
+        pytest.param(
             ".vhdl",
             {"FAB_PROJ_LANG": "VHDL"},
             '{"creator": "Yosys", "modules": {"test": {"attributes": {}, '
             '"ports": {}, "cells": {}, "netnames": {}}}}',
             "entity test is end entity;",
-            3,
-            [(0, "ghdl"), (1, "--synth"), (2, "read_verilog")],
+            ["ghdl --synth", "yosys"],
+            'read_verilog -sv "{dir}/file.v"',
+            id="vhdl",
         ),
-        (
+        pytest.param(
             ".sv",
             {},
             '{"creator": "Yosys", "modules": {}}',
             None,
-            1,
-            [(None, "read_verilog -sv")],
+            ["yosys"],
+            'read_verilog -sv "{dir}/file.sv"',
+            id="sv",
         ),
-        (
+        pytest.param(
             ".v",
             {},
             '{"creator": "Yosys", "modules": {}}',
             None,
-            1,
-            [(None, "read_verilog")],
+            ["yosys"],
+            'read_verilog -sv "{dir}/file.v"',
+            id="v",
         ),
     ],
 )
@@ -95,12 +91,10 @@ def test_yosys_json_initialization_parametric(
     set_env: dict[str, str],
     json_text: str,
     vhdl_text: str | None,
-    expected_calls: int,
-    expect_substrings: list[tuple[int | None, str]],
+    steps: list[str],
+    yosys_reads: str,
 ) -> None:
-    """Parametrized test for YosysJson initialization across HDL types."""
-    # Mock external dependencies
-    # No version is readable out of this stdout, so no version gate fires.
+    """VHDL is elaborated by GHDL before Yosys reads it; Verilog goes straight in."""
     _check_version_once.cache_clear()
     m = mocker.patch(
         "subprocess.run",
@@ -110,238 +104,127 @@ def test_yosys_json_initialization_parametric(
             {"stdout": "mock output", "stderr": "", "returncode": 0},
         )(),
     )
-
-    # Apply environment if provided (e.g., force VHDL mode)
-    for k, v in (set_env or {}).items():
+    for k, v in set_env.items():
         monkeypatch.setenv(k, v)
-
-    # Provide a valid models pack path to satisfy FABulousSettings validation
-    if suffix in {".vhd", ".vhdl"}:
-        mp = tmp_path / "models_pack.vhdl"
-    elif suffix == ".sv":
-        mp = tmp_path / "models_pack.v"  # .v is acceptable for SystemVerilog projects
-    else:
-        mp = tmp_path / "models_pack.v"
+    mp = tmp_path / ("models_pack.vhdl" if suffix == ".vhdl" else "models_pack.v")
     mp.write_text("// dummy models pack\n")
     monkeypatch.setenv("FAB_MODELS_PACK", str(mp))
-
-    # Prepare files
     (tmp_path / "file.json").write_text(json_text)
     src = tmp_path / f"file{suffix}"
-    if vhdl_text is not None:
-        src.write_text(vhdl_text)
-    else:
-        src.touch()
+    src.write_text(vhdl_text or "")
 
-    # Ensure companion json exists for .v as in original test
-    src.with_suffix(".json").touch(exist_ok=True)
+    result = YosysJson(src)
 
-    # Run
-    YosysJson(src)
-
-    # Assertions
-    assert m.call_count == expected_calls
-    if expected_calls == 1:
-        # Check any-call substrings against the single call args
-        for _, needle in expect_substrings:
-            assert needle in str(m.call_args)
-    else:
-        # Check indexed call substrings
-        for idx, needle in expect_substrings:
-            assert idx is not None
-            assert needle in str(m.call_args_list[idx])
+    commands = [" ".join(map(str, c.args[0])) for c in m.call_args_list]
+    synthesis = [
+        "ghdl --synth" if "--synth" in c else "yosys"
+        for c in commands
+        if "--synth" in c or "write_json" in c
+    ]
+    assert synthesis == steps
+    [yosys] = [c for c in commands if "write_json" in c]
+    assert yosys_reads.format(dir=tmp_path) in yosys
+    assert result.creator == "Yosys"
+    assert set(result.modules) == set(json.loads(json_text)["modules"])
 
 
-def test_yosys_json_file_not_exists(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+@pytest.mark.parametrize(
+    ("create", "error", "match"),
+    [
+        pytest.param(False, FileNotFoundError, "does not exist", id="missing"),
+        pytest.param(True, InvalidFileTypeError, "Unsupported HDL file type", id="txt"),
+    ],
+)
+def test_yosys_json_rejects_file(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    create: bool,
+    error: type[Exception],
+    match: str,
 ) -> None:
-    """Test YosysJson with unsupported file type."""
+    """A missing file or a file that is not HDL is rejected."""
     setup_mocks(monkeypatch, {}, tmp_path)
     fake_path = tmp_path / "file.txt"
-    with pytest.raises(FileNotFoundError, match="does not exist"):
+    if create:
+        fake_path.touch()
+    with pytest.raises(error, match=match):
         YosysJson(fake_path)
 
 
-def test_yosys_json_unsupported_file_type(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Test YosysJson with unsupported file type."""
-    setup_mocks(monkeypatch, {}, tmp_path)
-    fake_path = tmp_path / "file.txt"
-    fake_path.touch()
-    with pytest.raises(InvalidFileTypeError, match="Unsupported HDL file type"):
-        YosysJson(fake_path)
-
-
-def test_get_top_module(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Test get_top_module method."""
-    json_data = {
-        "creator": "Yosys 0.33",
-        "modules": {
-            "module1": {
-                "attributes": {"top": 1},
-                "parameter_default_values": {},
-                "ports": {},
-                "cells": {},
-                "memories": {},
-                "netnames": {},
-            }
-        },
-        "models": {},
+def _module(attributes: dict[str, int], cells: dict | None = None) -> dict:
+    """Return a Yosys JSON module with the given attributes and cells."""
+    return {
+        "attributes": attributes,
+        "parameter_default_values": {},
+        "ports": {},
+        "cells": cells or {},
+        "memories": {},
+        "netnames": {},
     }
 
+
+def _load(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, modules: dict) -> YosysJson:
+    """Build a YosysJson for a Verilog file whose JSON holds `modules`."""
+    json_data = {"creator": "Yosys 0.33", "modules": modules, "models": {}}
     setup_mocks(monkeypatch, json_data, tmp_path)
     fake_path = tmp_path / "test_file.v"
     fake_path.touch()
     fake_path.with_suffix(".json").touch()
-    yosys_json = YosysJson(fake_path)
-    module_name, top_module = yosys_json.get_top_module()
+    return YosysJson(fake_path)
 
-    assert "top" in top_module.attributes
-    assert top_module.attributes["top"] == 1
-    assert module_name == "module1"
+
+@pytest.mark.parametrize(
+    ("attributes", "expected"),
+    [
+        pytest.param({"module1": {"top": 1}}, "module1", id="top"),
+        pytest.param(
+            {"blackbox_mod": {"blackbox": 1}}, "blackbox_mod", id="blackbox-fallback"
+        ),
+        pytest.param(
+            {"blackbox_mod": {"blackbox": 1}, "top_mod": {"top": 1}},
+            "top_mod",
+            id="prefers-top-over-blackbox",
+        ),
+    ],
+)
+def test_get_top_module(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    attributes: dict[str, dict[str, int]],
+    expected: str,
+) -> None:
+    """A top module is found, falling back to a blackbox module."""
+    modules = {name: _module(attrs) for name, attrs in attributes.items()}
+    yosys_json = _load(monkeypatch, tmp_path, modules)
+
+    module_name, module = yosys_json.get_top_module()
+
+    assert module_name == expected
+    assert module.attributes == attributes[expected]
 
 
 def test_get_top_module_no_top(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Test get_top_module method."""
-    json_data = {
-        "creator": "Yosys 0.33",
-        "modules": {
-            "module1": {
-                "attributes": {},
-                "parameter_default_values": {},
-                "ports": {},
-                "cells": {},
-                "memories": {},
-                "netnames": {},
-            }
-        },
-        "models": {},
-    }
-
-    setup_mocks(monkeypatch, json_data, tmp_path)
-    fake_path = tmp_path / "test_file.v"
-    fake_path.touch()
-    fake_path.with_suffix(".json").touch()
-    yosys_json = YosysJson(fake_path)
+    """Without a top or blackbox module there is no top module."""
+    yosys_json = _load(monkeypatch, tmp_path, {"module1": _module({})})
     with pytest.raises(ValueError, match="No top module found"):
-        _ = yosys_json.get_top_module()
-
-
-def test_get_top_module_blackbox_fallback(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Test get_top_module falls back to blackbox module when no top module exists."""
-    json_data = {
-        "creator": "Yosys 0.33",
-        "modules": {
-            "blackbox_mod": {
-                "attributes": {"blackbox": 1},
-                "parameter_default_values": {},
-                "ports": {},
-                "cells": {},
-                "memories": {},
-                "netnames": {},
-            }
-        },
-        "models": {},
-    }
-
-    setup_mocks(monkeypatch, json_data, tmp_path)
-    fake_path = tmp_path / "test_file.v"
-    fake_path.touch()
-    fake_path.with_suffix(".json").touch()
-    yosys_json = YosysJson(fake_path)
-    module_name, module = yosys_json.get_top_module()
-
-    assert module_name == "blackbox_mod"
-    assert "blackbox" in module.attributes
-
-
-def test_get_top_module_prefers_top_over_blackbox(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Test get_top_module prefers a top module over a blackbox module."""
-    json_data = {
-        "creator": "Yosys 0.33",
-        "modules": {
-            "blackbox_mod": {
-                "attributes": {"blackbox": 1},
-                "parameter_default_values": {},
-                "ports": {},
-                "cells": {},
-                "memories": {},
-                "netnames": {},
-            },
-            "top_mod": {
-                "attributes": {"top": 1},
-                "parameter_default_values": {},
-                "ports": {},
-                "cells": {},
-                "memories": {},
-                "netnames": {},
-            },
-        },
-        "models": {},
-    }
-
-    setup_mocks(monkeypatch, json_data, tmp_path)
-    fake_path = tmp_path / "test_file.v"
-    fake_path.touch()
-    fake_path.with_suffix(".json").touch()
-    yosys_json = YosysJson(fake_path)
-    module_name, module = yosys_json.get_top_module()
-
-    assert module_name == "top_mod"
-    assert "top" in module.attributes
+        yosys_json.get_top_module()
 
 
 def test_get_net_port_src_sinks(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Test get_net_port_src_sinks method."""
-    json_data = {
-        "creator": "Yosys 0.33",
-        "modules": {
-            "module1": {
-                "attributes": {},
-                "parameter_default_values": {},
-                "ports": {},
-                "cells": {
-                    "A": {
-                        "hide_name": "",
-                        "attributes": {},
-                        "parameters": {},
-                        "type": "DFF",
-                        "port_directions": {"A": "input", "Y": "output"},
-                        "connections": {
-                            "A": [1],
-                            "Y": [2],
-                        },
-                    },
-                    "B": {
-                        "hide_name": "",
-                        "attributes": {},
-                        "parameters": {},
-                        "type": "DFF",
-                        "port_directions": {"A": "input", "Y": "output"},
-                        "connections": {
-                            "A": [2],
-                            "Y": [3],
-                        },
-                    },
-                },
-                "memories": {},
-                "netnames": {},
-            }
-        },
-        "models": {},
+    dff = {
+        "hide_name": "",
+        "attributes": {},
+        "parameters": {},
+        "type": "DFF",
+        "port_directions": {"A": "input", "Y": "output"},
     }
-
-    setup_mocks(monkeypatch, json_data, tmp_path)
-    fake_path = tmp_path / "test_file.v"
-    fake_path.touch()
-    fake_path.with_suffix(".json").touch()
-    yosys_json = YosysJson(fake_path)
+    cells = {
+        "A": {**dff, "connections": {"A": [1], "Y": [2]}},
+        "B": {**dff, "connections": {"A": [2], "Y": [3]}},
+    }
+    yosys_json = _load(monkeypatch, tmp_path, {"module1": _module({}, cells)})
 
     assert yosys_json.get_net_port_src_sinks(2) == (("A", "Y"), [("B", "A")])
