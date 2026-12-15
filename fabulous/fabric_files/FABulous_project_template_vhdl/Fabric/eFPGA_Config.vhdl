@@ -35,7 +35,7 @@ architecture from_verilog of eFPGA_Config is
   component config_UART is
     port (
       CLK         : in    std_logic;
-      resetn      : in    std_logic;
+      reset_n     : in    std_logic;
       Rx          : in    std_logic;
       WriteData   : out   unsigned(31 downto 0);
       ComActive   : out   std_logic;
@@ -47,13 +47,13 @@ architecture from_verilog of eFPGA_Config is
 
   component bitbang is
     port (
-      s_clk  : in    std_logic;
-      s_data : in    std_logic;
-      strobe : out   std_logic;
-      data   : out   std_logic_vector(31 downto 0);
-      active : out   std_logic;
-      clk    : in    std_logic;
-      resetn : in    std_logic
+      s_clk   : in    std_logic;
+      s_data  : in    std_logic;
+      strobe  : out   std_logic;
+      data    : out   std_logic_vector(31 downto 0);
+      active  : out   std_logic;
+      clk     : in    std_logic;
+      reset_n : in    std_logic
     );
   end component bitbang;
 
@@ -95,7 +95,7 @@ begin
   inst_config_uart : component config_UART
     port map (
       CLK         => CLK,
-      resetn      => resetn,
+      reset_n     => resetn,
       Rx          => Rx,
       WriteData   => UART_WriteData,
       ComActive   => UART_ComActive,
@@ -106,13 +106,13 @@ begin
 
   inst_bit_bang : component bitbang
     port map (
-      s_clk  => s_clk,
-      s_data => s_data,
-      strobe => BitBangWriteStrobe,
-      data   => BitBangWriteData,
-      active => BitBangActive,
-      clk    => CLK,
-      resetn => resetn
+      s_clk   => s_clk,
+      s_data  => s_data,
+      strobe  => BitBangWriteStrobe,
+      data    => BitBangWriteData,
+      active  => BitBangActive,
+      clk     => CLK,
+      reset_n => resetn
     );
 
   -- Configuration port priority (highest to lowest): UART > BitBang > Parallel

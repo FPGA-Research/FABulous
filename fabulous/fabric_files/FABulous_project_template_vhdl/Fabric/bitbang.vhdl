@@ -11,13 +11,13 @@ library ieee;
 
 entity bitbang is
   port (
-    active : out   std_logic;
-    clk    : in    std_logic;
-    data   : out   std_logic_vector(31 downto 0);
-    resetn : in    std_logic;
-    s_clk  : in    std_logic;
-    s_data : in    std_logic;
-    strobe : out   std_logic
+    active  : out   std_logic;
+    clk     : in    std_logic;
+    data    : out   std_logic_vector(31 downto 0);
+    reset_n : in    std_logic;
+    s_clk   : in    std_logic;
+    s_data  : in    std_logic;
+    strobe  : out   std_logic
   );
 end entity bitbang;
 
@@ -26,8 +26,6 @@ end entity bitbang;
 --   on_pattern = 64177
 
 architecture from_verilog of bitbang is
-
-  alias reset_n : std_logic is resetn;
 
   signal active_Reg       : std_logic;
   signal data_Reg         : std_logic_vector(31 downto 0);
