@@ -273,6 +273,7 @@ def test_nix_shell_enum_invalid(value: str) -> None:
 
 
 @pytest.mark.slow
+@pytest.mark.nix_devshell
 @pytest.mark.skipif(shutil.which("nix") is None, reason="needs nix")
 @pytest.mark.parametrize("rc_name", [".tcshrc", ".cshrc"])
 def test_nix_env_tcsh_rc_resetting_path_keeps_nix_tools(

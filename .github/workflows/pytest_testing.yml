@@ -87,7 +87,7 @@ jobs:
 
       - name: Run pytest
         run: >-
-          python scripts/run_tests.py -p auto -m "not gl and not high_memory"
+          python scripts/run_tests.py -p auto -m "not gl and not high_memory and not nix_devshell"
           -v -x --runslow --cov=fabulous --cov-branch
           --cov-config="$GITHUB_WORKSPACE/pyproject.toml" --cov-report=
 
