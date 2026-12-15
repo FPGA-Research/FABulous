@@ -9,7 +9,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from fabulous.custom_exception import InvalidFileType
+from fabulous.custom_exception import InvalidFileTypeError
 from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_generator.parser.parse_hdl import parse_bel_file
 
@@ -35,7 +35,7 @@ def generate_user_design_top_wrapper(
 
     Raises
     ------
-    InvalidFileType
+    InvalidFileTypeError
         Output file is not a Verilog file or user design path is not a file
     FileNotFoundError
         User design file is not a file or does not exist
@@ -43,7 +43,7 @@ def generate_user_design_top_wrapper(
     top_wrapper: list[str] = [""]
 
     if output.suffix not in [".v", ".sv"]:
-        raise InvalidFileType(f"{output} is not a Verilog or SystemVerilog file")
+        raise InvalidFileTypeError(f"{output} is not a Verilog or SystemVerilog file")
     if not user_design_path.is_file():
         raise FileNotFoundError(f"{user_design_path} is not a file or does not exist")
 

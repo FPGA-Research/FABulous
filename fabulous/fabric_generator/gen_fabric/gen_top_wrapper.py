@@ -92,7 +92,10 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         basename = basename.removesuffix("_bit")
         # top level IO has A and B parts combined and reverse order
         if len(basename) == 7 and basename[1:] in ("_I_top", "_O_top", "_T_top"):
-            assert basename[0] in "ABCDEFGH"
+            if basename[0] not in "ABCDEFGH":
+                raise ValueError(
+                    f"Top IO port {basename!r} must start with a letter A to H"
+                )
             indices.append(-(ord(basename[0]) - ord("A")))
             basename = basename[2:]
 
@@ -325,7 +328,6 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     port_list.append("FrameStrobe")
     signal.append("FrameSelect")
 
-    assert len(port_list) == len(signal)
     writer.add_instantiation(
         comp_name=fabric.name,
         comp_ins_name=f"{fabric.name}_inst",

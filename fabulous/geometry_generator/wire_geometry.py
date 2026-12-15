@@ -7,7 +7,7 @@ supports CSV serialization for integration with geometry files.
 
 from _csv import Writer
 
-from fabulous.custom_exception import InvalidPortType
+from fabulous.custom_exception import InvalidPortTypeError
 from fabulous.fabric_definition.fabric import Direction
 from fabulous.geometry_generator.geometry_obj import Location
 
@@ -174,7 +174,7 @@ class StairWires:
 
         Raises
         ------
-        InvalidPortType
+        InvalidPortTypeError
             If the direction is invalid for stair wires.
         """
         self.ref_x = ref_x
@@ -194,7 +194,7 @@ class StairWires:
         elif self.direction == Direction.WEST:
             self.generate_west_stair_wires()
         else:
-            raise InvalidPortType(
+            raise InvalidPortTypeError(
                 f"Invalid direction {self.direction} for stair wires!"
             )
 

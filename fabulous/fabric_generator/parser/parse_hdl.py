@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fabulous.custom_exception import (
     FabricParsingError,
-    InvalidBelDefinition,
+    InvalidBelDefinitionError,
 )
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.define import IO, FABulousAttribute
@@ -189,7 +189,7 @@ def parse_bel_file(
     ------
     FabricParsingError
         Fabric cannot be parsed
-    InvalidBelDefinition
+    InvalidBelDefinitionError
         The BEL file contains invalid BEL definitions. Such as wrong attribute type on
         wrong port type. i.e SHARE_EN on output ports
     ValueError
@@ -259,7 +259,7 @@ def parse_bel_file(
 
             if "SHARED_ENABLE" in attributes or "SHARED_RESET" in attributes:
                 if direction is not IO["INPUT"]:
-                    raise InvalidBelDefinition(
+                    raise InvalidBelDefinitionError(
                         "SHARED_ENABLE or SHARED_RESET can only be used with "
                         "INPUT ports."
                     )

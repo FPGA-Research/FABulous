@@ -16,7 +16,7 @@ Key features:
 from collections import defaultdict
 from pathlib import Path
 
-from fabulous.custom_exception import InvalidSupertileDefinition
+from fabulous.custom_exception import InvalidSupertileDefinitionError
 from fabulous.fabric_definition.define import (
     IO,
     USER_CLK_PREDECESSOR,
@@ -646,7 +646,7 @@ def generate_super_tile(
         If the supertile's switch matrix or ConfigMem HDL file is expected
         (per the instantiation conditions) but missing; run matrix / config_mem
         generation first.
-    InvalidSupertileDefinition
+    InvalidSupertileDefinitionError
         If an input on an inner edge has no output of the same channel on the
         neighbouring subtile.
     """
@@ -974,7 +974,7 @@ def generate_super_tile(
                         wire_pairs, p.source_name, p.destination_name
                     )
                     if source not in outputs:
-                        raise InvalidSupertileDefinition(
+                        raise InvalidSupertileDefinitionError(
                             f"Input {p.name} of subtile {tile.name} at X{x}Y{y} in "
                             f"supertile {super_tile.name} expects {source} from "
                             f"subtile {neighbour.name} at X{nx}Y{ny}, which has no "

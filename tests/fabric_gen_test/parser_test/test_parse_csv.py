@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 
 from fabulous.custom_exception import (
-    InvalidFabricDefinition,
-    InvalidFabricParameter,
-    InvalidPortType,
-    InvalidTileDefinition,
+    InvalidFabricDefinitionError,
+    InvalidFabricParameterError,
+    InvalidPortTypeError,
+    InvalidTileDefinitionError,
 )
 from fabulous.fabric_definition.define import IO, ConfigBitMode, Direction, Side
 from fabulous.fabric_definition.tile import Tile
@@ -101,7 +101,7 @@ class TestUnknownPortType:
 
     @pytest.mark.parametrize("kind", ["BEL", "MATRIX", "north", "FOO"])
     def test_raises_invalid_port_type(self, kind: str) -> None:
-        with pytest.raises(InvalidPortType, match="Unknown port type"):
+        with pytest.raises(InvalidPortTypeError, match="Unknown port type"):
             parse_port_line(f"{kind},SRC_BEG,0,0,DST_END,1")
 
 
@@ -118,17 +118,17 @@ class TestPortNameTrailingDigit:
     @pytest.mark.parametrize("kind", ["NORTH", "SOUTH", "EAST", "WEST", "JUMP"])
     def test_source_name_ending_in_digit_raises(self, kind: str) -> None:
         line = f"{kind},X0_Y4_2_X0_Y3,0,0,DST_END,1"
-        with pytest.raises(InvalidPortType, match="digit"):
+        with pytest.raises(InvalidPortTypeError, match="digit"):
             parse_port_line(line)
 
     @pytest.mark.parametrize("kind", ["NORTH", "SOUTH", "EAST", "WEST", "JUMP"])
     def test_destination_name_ending_in_digit_raises(self, kind: str) -> None:
         line = f"{kind},SRC_BEG,0,0,X0_Y4_2_X0_Y3,1"
-        with pytest.raises(InvalidPortType, match="digit"):
+        with pytest.raises(InvalidPortTypeError, match="digit"):
             parse_port_line(line)
 
     def test_single_trailing_digit_raises(self) -> None:
-        with pytest.raises(InvalidPortType, match="digit"):
+        with pytest.raises(InvalidPortTypeError, match="digit"):
             parse_port_line("JUMP,BUS3,0,0,J_END,1")
 
     @pytest.mark.parametrize(
@@ -180,7 +180,7 @@ class TestUserCLKDirection:
 
     def test_invalid_direction_raises(self, project: Path) -> None:
         init_context(project)
-        with pytest.raises(InvalidFabricParameter, match="UP"):
+        with pytest.raises(InvalidFabricParameterError, match="UP"):
             parse_fabric_csv(str(self._set_direction(project, "UP")))
 
 
@@ -278,7 +278,7 @@ def test_invalid_fabric_raises(
     fabric_csv.write_text(text.replace(old, new))
 
     init_context(project)
-    with pytest.raises(InvalidFabricDefinition, match=match):
+    with pytest.raises(InvalidFabricDefinitionError, match=match):
         parse_fabric_csv(fabric_csv)
 
 
@@ -415,7 +415,7 @@ def test_matrix_list_generation_is_explicit(
         csv.read_text().replace("MATRIX,./LUT4AB_switch_matrix.list", matrix, 1)
     )
 
-    with pytest.raises(InvalidTileDefinition, match=match):
+    with pytest.raises(InvalidTileDefinitionError, match=match):
         parse_tiles_csv(csv, generate_matrix_list=generate)
 
 
@@ -429,5 +429,7 @@ def test_fabric_tile_generate_entry_is_rejected(project: Path) -> None:
         )
     )
 
-    with pytest.raises(InvalidFabricDefinition, match="generate_custom_tile_config"):
+    with pytest.raises(
+        InvalidFabricDefinitionError, match="generate_custom_tile_config"
+    ):
         parse_fabric_csv(str(fabric_csv))

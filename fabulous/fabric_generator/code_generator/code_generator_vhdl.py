@@ -146,7 +146,8 @@ class VHDLCodeGenerator(CodeGenerator):
 
         def de_semicolon(x: str) -> str:
             cpos = x.rfind(";")
-            assert cpos != -1, x
+            if cpos == -1:
+                raise ValueError(f"No ';' to remove in {x!r}")
             return x[:cpos] + x[cpos + 1 :]
 
         temp = self._content.pop()

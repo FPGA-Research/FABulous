@@ -887,7 +887,7 @@ def test_abutting_edges_match_regardless_of_csv_row_order(
         )
 
     term, body = tile("N_term", term_rows), tile("Body", rows)
-    fabric = make_fabric_from_grid([[term], [body]])
+    fabric = make_fabric_from_grid([[term], [body]], fabric_dir=tmp_path)
 
     def edge(t: Tile, side: Side) -> list[str]:
         generate_io_pin_order_config(t, tmp_path / f"{t.name}.yaml", fabric=fabric)

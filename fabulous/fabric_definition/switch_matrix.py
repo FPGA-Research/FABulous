@@ -14,7 +14,10 @@ from typing import Self
 
 from loguru import logger
 
-from fabulous.custom_exception import InvalidFileType, InvalidSwitchMatrixDefinition
+from fabulous.custom_exception import (
+    InvalidFileTypeError,
+    InvalidSwitchMatrixDefinitionError,
+)
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.define import Direction, ExpandMode
 from fabulous.fabric_definition.port import TilePort
@@ -156,7 +159,7 @@ class SwitchMatrix:
 
         Raises
         ------
-        InvalidFileType
+        InvalidFileTypeError
             If the file extension is not recognised.
         """
         # Local import keeps fabric_definition free of a module-level dependency
@@ -204,7 +207,7 @@ class SwitchMatrix:
                     hdl_config_bits=cls._extract_config_bits_from_hdl(path),
                 )
             case _:
-                raise InvalidFileType(
+                raise InvalidFileTypeError(
                     f"Unrecognised switch matrix file extension: {path.suffix}"
                 )
         return cls(
@@ -289,19 +292,19 @@ class SwitchMatrix:
 
         Raises
         ------
-        InvalidSwitchMatrixDefinition
+        InvalidSwitchMatrixDefinitionError
             If any mux output or input is not a signal of the tile.
         """
         source_set, dest_set = set(sources), set(dests)
         for mux_out, mux_ins in connections.items():
             if mux_out not in source_set:
-                raise InvalidSwitchMatrixDefinition(
+                raise InvalidSwitchMatrixDefinitionError(
                     f"Switch matrix output {mux_out!r} in {filename} is not a "
                     "signal of the tile"
                 )
             for mux_in in mux_ins:
                 if mux_in not in dest_set:
-                    raise InvalidSwitchMatrixDefinition(
+                    raise InvalidSwitchMatrixDefinitionError(
                         f"Switch matrix input {mux_in!r} (driving {mux_out!r}) in "
                         f"{filename} is not a signal of the tile"
                     )
@@ -327,12 +330,12 @@ class SwitchMatrix:
 
         Raises
         ------
-        InvalidSwitchMatrixDefinition
+        InvalidSwitchMatrixDefinitionError
             If a mux repeats an input, which a `.csv` matrix cannot encode.
         """
         for mux_output, mux_inputs in self.connections.items():
             if len(set(mux_inputs)) != len(mux_inputs):
-                raise InvalidSwitchMatrixDefinition(
+                raise InvalidSwitchMatrixDefinitionError(
                     f"Switch matrix output {mux_output!r} repeats an input, and a "
                     ".csv matrix has one cell per input. Keep the .list file."
                 )
@@ -434,13 +437,13 @@ class SwitchMatrix:
 
         Raises
         ------
-        InvalidSwitchMatrixDefinition
+        InvalidSwitchMatrixDefinitionError
             If the file has no `NumberOfConfigBits: N` header.
         """
         content = path.read_text(encoding="utf-8")
         if m := re.search(r"NumberOfConfigBits:\s*(\d+)", content):
             return int(m.group(1))
-        raise InvalidSwitchMatrixDefinition(
+        raise InvalidSwitchMatrixDefinitionError(
             f"{path} has no `NumberOfConfigBits: N` header. Add one, with 0 if "
             "the matrix has no configuration bits."
         )

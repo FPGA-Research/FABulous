@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Literal, overload
 
 from fabulous.custom_exception import (
-    InvalidListFileDefinition,
-    InvalidSwitchMatrixDefinition,
+    InvalidListFileDefinitionError,
+    InvalidSwitchMatrixDefinitionError,
 )
 from fabulous.fabric_definition.define import SWITCH_MATRIX_CONSTANTS
 
@@ -41,7 +41,7 @@ def parse_matrix(
 
     Raises
     ------
-    InvalidSwitchMatrixDefinition
+    InvalidSwitchMatrixDefinitionError
         A non-integer cell value in a row.
 
     Returns
@@ -62,7 +62,7 @@ def parse_matrix(
         port_name, row = fields[0], fields[1:]
         if not port_name:
             if any(v.strip() for v in row):
-                raise InvalidSwitchMatrixDefinition(
+                raise InvalidSwitchMatrixDefinitionError(
                     f"{path}: a row has connections but no source port name. "
                     "Put the port name in the first column."
                 )
@@ -73,7 +73,7 @@ def parse_matrix(
             if stripped == "":
                 continue
             if k >= len(dest_list):
-                raise InvalidSwitchMatrixDefinition(
+                raise InvalidSwitchMatrixDefinitionError(
                     f"{path}: row {port_name!r} has a non-empty cell {stripped!r} "
                     f"in column {k}, beyond the {len(dest_list)} destination "
                     "columns declared in the header. The row is wider than the "
@@ -82,7 +82,7 @@ def parse_matrix(
             try:
                 value = int(stripped)
             except ValueError as exc:
-                raise InvalidSwitchMatrixDefinition(
+                raise InvalidSwitchMatrixDefinitionError(
                     f"{path}: row {port_name!r} column {k} has non-integer "
                     f"cell value {stripped!r}"
                 ) from exc
@@ -186,7 +186,7 @@ def parse_list(
     ------
     FileNotFoundError
         The file does not exist.
-    InvalidListFileDefinition
+    InvalidListFileDefinitionError
         Invalid format in the list file, or a repeated non-constant pair.
 
     Returns
@@ -209,7 +209,7 @@ def parse_list(
         if not fields:
             continue
         if len(fields) != 2:
-            raise InvalidListFileDefinition(
+            raise InvalidListFileDefinitionError(
                 f"Invalid list formatting in file: {path} at line {line_num}: {fields}"
             )
         source_entry, sink_entry = fields[0], fields[1]
@@ -221,7 +221,7 @@ def parse_list(
         expanded_sources = expand_list_ports(source_entry)
         expanded_sinks = expand_list_ports(sink_entry)
         if len(expanded_sources) != len(expanded_sinks):
-            raise InvalidListFileDefinition(
+            raise InvalidListFileDefinitionError(
                 f"List file {path} does not have the same number of source and "
                 f"sink ports at line {line_num}: {fields}"
             )
@@ -232,7 +232,7 @@ def parse_list(
         if sink in SWITCH_MATRIX_CONSTANTS:
             continue
         if (source, sink) in seen:
-            raise InvalidListFileDefinition(
+            raise InvalidListFileDefinitionError(
                 f"List file {path} repeats the connection {source},{sink}. Remove "
                 "the repeated line or the INCLUDE that repeats it."
             )

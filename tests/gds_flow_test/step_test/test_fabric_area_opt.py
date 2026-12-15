@@ -366,7 +366,7 @@ def _make_tile(name: str) -> Tile:
     )
 
 
-def _make_fabric(grid: list[list[Tile | None]]) -> Fabric:
+def _make_fabric(grid: list[list[Tile | None]], *, fabric_dir: Path) -> Fabric:
     """Build a real Fabric from a row-major grid of Tile/None positions.
 
     `number_of_rows`/`number_of_columns` are derived from the grid shape, and
@@ -380,7 +380,7 @@ def _make_fabric(grid: list[list[Tile | None]]) -> Fabric:
             if tile is not None:
                 tile_dic.setdefault(tile.name, tile)
     return Fabric(
-        fabric_dir=Path("/tmp"),
+        fabric_dir=fabric_dir,
         tile=grid,
         number_of_rows=len(grid),
         number_of_columns=len(grid[0]),
@@ -405,25 +405,25 @@ class TestNLPTileProblemInit:
     the iteration, `tile_dic`, and `get_all_unique_tiles` paths are real.
     """
 
-    def test_missing_tile_raises_runtimeerror(self) -> None:
+    def test_missing_tile_raises_runtimeerror(self, tmp_path: Path) -> None:
         # Tile "C" sits in the fabric grid but appears in no mode's metrics, so
         # the NLP cannot bound its dimensions and must fail fast.
         a = _make_tile("A")
         c = _make_tile("C")
-        fabric = _make_fabric([[a], [c]])
+        fabric = _make_fabric([[a], [c]], fabric_dir=tmp_path)
         tile_metrics = {OptMode.BALANCE: {"A": _metric(100.0, 200.0)}}
 
         with pytest.raises(RuntimeError, match="failed all exploration modes") as exc:
             NLPTileProblem(fabric, tile_metrics)
         assert "C" in str(exc.value)
 
-    def test_happy_path_variable_count_and_bounds(self) -> None:
+    def test_happy_path_variable_count_and_bounds(self, tmp_path: Path) -> None:
         # A in column 0, B in column 1; both span rows {0, 1}. Sharing both rows
         # collapses the rows into a single height group, while the two columns
         # stay distinct: 1 row var + 2 column vars = 3 variables.
         a = _make_tile("A")
         b = _make_tile("B")
-        fabric = _make_fabric([[a, b], [a, b]])
+        fabric = _make_fabric([[a, b], [a, b]], fabric_dir=tmp_path)
         tile_metrics = {
             OptMode.BALANCE: {"A": _metric(100.0, 200.0), "B": _metric(120.0, 200.0)}
         }
@@ -443,13 +443,13 @@ class TestNLPTileProblemInit:
         assert np.all(xl > 0)
         assert np.all(xu >= xl)
 
-    def test_disjoint_rows_get_distinct_row_groups(self) -> None:
+    def test_disjoint_rows_get_distinct_row_groups(self, tmp_path: Path) -> None:
         # A occupies only row 0 and B only row 1 (single shared column). Because
         # no tile type spans both rows, the two rows must land in different
         # height groups.
         a = _make_tile("A")
         b = _make_tile("B")
-        fabric = _make_fabric([[a], [b]])
+        fabric = _make_fabric([[a], [b]], fabric_dir=tmp_path)
         tile_metrics = {
             OptMode.BALANCE: {"A": _metric(100.0, 200.0), "B": _metric(100.0, 250.0)}
         }

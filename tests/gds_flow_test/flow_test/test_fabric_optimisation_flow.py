@@ -507,7 +507,7 @@ class TestFinaliseFabric:
         assert "DSP 50.00 x 60.00" in logged
 
 
-def _fabric_with_real_ports() -> Fabric:
+def _fabric_with_real_ports(*, fabric_dir: Path) -> Fabric:
     """A real one-tile fabric whose tile carries a real `TilePort`.
 
     `TilePort` is the model class librelane's JSON encoder cannot handle, so a
@@ -524,7 +524,7 @@ def _fabric_with_real_ports() -> Fabric:
             )
         ],
     )
-    return make_fabric_from_grid([[tile]])
+    return make_fabric_from_grid([[tile]], fabric_dir=fabric_dir)
 
 
 @pytest.mark.usefixtures("mock_config_load")
@@ -553,7 +553,7 @@ class TestFabricStaysOutOfTheConfig:
         self, mock_pdk_root: dict[str, Any], tmp_path: Path
     ) -> None:
         """The flow exposes the fabric it was given and keeps it out of the config."""
-        fabric: Fabric = _fabric_with_real_ports()
+        fabric: Fabric = _fabric_with_real_ports(fabric_dir=tmp_path)
 
         flow: FABulousFabricOptimisationFlow = self._flow(
             fabric, mock_pdk_root, tmp_path
@@ -567,7 +567,7 @@ class TestFabricStaysOutOfTheConfig:
     ) -> None:
         """`Flow.start` dumps the config to JSON, so every value must serialise."""
         flow: FABulousFabricOptimisationFlow = self._flow(
-            _fabric_with_real_ports(), mock_pdk_root, tmp_path
+            _fabric_with_real_ports(fabric_dir=tmp_path), mock_pdk_root, tmp_path
         )
 
         json.loads(flow.config.dumps())
@@ -588,7 +588,7 @@ class TestFullFabricAutomationConfig:
         api: FABulousAPI = FABulousAPI(
             mocker.MagicMock(), plugin_manager=mocker.MagicMock()
         )
-        api.fabric = _fabric_with_real_ports()
+        api.fabric = _fabric_with_real_ports(fabric_dir=tmp_path)
 
         dumped: list[str] = []
 

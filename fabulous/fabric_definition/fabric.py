@@ -10,7 +10,7 @@ from collections.abc import Generator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from fabulous.custom_exception import InvalidFabricDefinition, InvalidState
+from fabulous.custom_exception import InvalidFabricDefinitionError, InvalidStateError
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.define import (
     DEFAULT_CONFIG_BIT_MODE,
@@ -274,13 +274,13 @@ class Fabric:
                     continue
                 placements = placements_per_cell[(x, y)]
                 if placements == 0:
-                    raise InvalidFabricDefinition(
+                    raise InvalidFabricDefinitionError(
                         f"Tile {tile.name} at X{x}Y{y} belongs to a supertile but "
                         "is not inside a complete placement of it. Place the whole "
                         "supertile tile map around it."
                     )
                 if placements > 1:
-                    raise InvalidFabricDefinition(
+                    raise InvalidFabricDefinitionError(
                         f"Tile {tile.name} at X{x}Y{y} is inside {placements} "
                         "overlapping supertile placements. Place each supertile "
                         "so that no two placements share a cell."
@@ -464,7 +464,7 @@ class Fabric:
             fty = base_fy + ty_local
             master_tile = self.tile[fty][ftx]
             if master_tile is None:
-                raise InvalidState(
+                raise InvalidStateError(
                     f"Supertile {super_tile.name} placed at X{base_fx}Y{base_fy} has "
                     f"its master tile at X{ftx}Y{fty}, but that fabric cell is NULL."
                 )
@@ -477,7 +477,7 @@ class Fabric:
                     fx = base_fx + lx
                     grid_tile = self.tile[fy][fx]
                     if grid_tile is None:
-                        raise InvalidState(
+                        raise InvalidStateError(
                             f"Supertile {super_tile.name} placed at "
                             f"X{base_fx}Y{base_fy} expects {st_tile.name} at "
                             f"X{fx}Y{fy}, but that fabric cell is NULL."
@@ -523,7 +523,7 @@ class Fabric:
         for fx, fy in touched:
             tile = self.tile[fy][fx]
             if tile is None:
-                raise InvalidState(
+                raise InvalidStateError(
                     f"Fabric cell X{fx}Y{fy} got SJUMP wires but is NULL."
                 )
             tile.wire_list = list(dict.fromkeys(tile.wire_list))

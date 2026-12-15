@@ -15,7 +15,7 @@ import pytest
 from packaging.version import Version
 from pytest_mock import MockerFixture, MockType
 
-from fabulous.custom_exception import UnsupportedToolVersion
+from fabulous.custom_exception import UnsupportedToolVersionError
 from fabulous.tools.ghdl import GhdlTool
 from fabulous.tools.opensta import OpenStaTool
 from fabulous.tools.tool import Tool, _check_version_once, _tool_versions
@@ -327,14 +327,14 @@ def test_unsupported_version_rejected(
     expected_message: str,
 ) -> None:
     _reporting(mocker, tool_cls, version_output)
-    with pytest.raises(UnsupportedToolVersion, match=expected_message):
+    with pytest.raises(UnsupportedToolVersionError, match=expected_message):
         tool_cls.check_version()
 
 
 def test_run_checks_version_once(mocker: MockerFixture) -> None:
     """The gate hangs off `run`, so no caller has to ask for it."""
     _reporting(mocker, GhdlTool, "GHDL 5.1.1 (4.1.0.r775.g91725e47f)\n")
-    with pytest.raises(UnsupportedToolVersion, match=">=6.0.0"):
+    with pytest.raises(UnsupportedToolVersionError, match=">=6.0.0"):
         GhdlTool.synthesize_to_verilog(Path("/bel.vhdl"), Path("/models_pack.vhdl"))
 
 

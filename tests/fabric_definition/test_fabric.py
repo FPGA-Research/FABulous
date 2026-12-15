@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from fabulous.custom_exception import InvalidFabricDefinition
+from fabulous.custom_exception import InvalidFabricDefinitionError
 from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.fabric import Fabric, resolve_wire_pair
 from fabulous.fabric_definition.supertile import SuperTile
@@ -188,7 +188,7 @@ def test_resolve_wire_pair(
     assert resolve_wire_pair(pairs, source, destination) == expected
 
 
-def test_fabric_puts_tile_ports_in_channel_order() -> None:
+def test_fabric_puts_tile_ports_in_channel_order(tmp_path: Path) -> None:
     """Constructing a fabric sorts each tile's ports by direction, then channel."""
 
     def tile(name: str, rows: list[str]) -> Tile:
@@ -209,7 +209,7 @@ def test_fabric_puts_tile_ports_in_channel_order() -> None:
         ],
     )
 
-    make_fabric_from_grid([[upper], [middle], [tile("V", [])]])
+    make_fabric_from_grid([[upper], [middle], [tile("V", [])]], fabric_dir=tmp_path)
 
     # S2MID and S2END sort as their sources S2BEG and S2BEGb, not by own name.
     assert [p.name for p in middle.ports_info if not p.name_is_null] == [
@@ -306,7 +306,7 @@ def test_supertile_cells_need_exactly_one_complete_placement(
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
     )
 
-    with pytest.raises(InvalidFabricDefinition, match=match):
+    with pytest.raises(InvalidFabricDefinitionError, match=match):
         make_fabric(
             tile=[[tiles[name] for name in row] for row in grid],
             number_of_rows=len(grid),

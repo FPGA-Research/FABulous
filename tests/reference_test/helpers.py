@@ -377,7 +377,7 @@ def run_shell_commands(
         cwd = project_path / cwd_rel if cwd_rel else project_path
         logger.info(f"Running shell command: {cmd} (cwd={cwd})")
 
-        result = subprocess.run(
+        result = subprocess.run(  # noqa: S602
             cmd,
             shell=True,
             capture_output=True,

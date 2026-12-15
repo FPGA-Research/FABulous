@@ -35,6 +35,7 @@ GHDL_FLAGS = (*GHDL_ANALYSIS_FLAGS, "--latches")
 GENERATED_RTL_DIRS = ("Tile", "Fabric")
 YOSYS_SCRIPT_TEMPLATES = Environment(
     loader=FileSystemLoader(Path(__file__).parent / "templates"),
+    autoescape=False,  # noqa: S701
     undefined=StrictUndefined,
     trim_blocks=True,
     lstrip_blocks=True,

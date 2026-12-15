@@ -10,7 +10,7 @@ from _csv import Writer
 from collections import Counter
 from dataclasses import dataclass, field
 
-from fabulous.custom_exception import InvalidPortType
+from fabulous.custom_exception import InvalidPortTypeError
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.define import Direction, Side
 from fabulous.fabric_definition.tile import Tile
@@ -268,7 +268,7 @@ class TileGeometry:
 
         Raises
         ------
-        InvalidPortType
+        InvalidPortTypeError
             If a port with offset 1 has no tile side defined
         ValueError
             If a side has more direct wires than the neighbour has positions
@@ -412,7 +412,7 @@ class TileGeometry:
                     self.west_middle_y += 1
 
             else:
-                raise InvalidPortType(
+                raise InvalidPortTypeError(
                     f"Port with offset 1 and no tile side! {port_geom}"
                 )
 
@@ -427,7 +427,7 @@ class TileGeometry:
 
         Raises
         ------
-        InvalidPortType
+        InvalidPortTypeError
             If a port has abs(offset) > 1 but no tile side assigned.
         """
         for port_geom in self.sm_geometry.port_geoms:
@@ -443,7 +443,7 @@ class TileGeometry:
             elif port_geom.side_of_tile == Side.WEST:
                 self.indirect_west_side_wire(port_geom)
             else:
-                raise InvalidPortType(
+                raise InvalidPortTypeError(
                     f"Port with abs(offset) > 1 and no tile side! {port_geom}"
                 )
 

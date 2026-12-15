@@ -584,8 +584,8 @@ def test_install_oss_cad_suite(
         def __exit__(self, *_args: object) -> None:
             pass
 
-        def extractall(self, path: str) -> None:  # noqa: ARG002
-            pass
+        def extractall(self, path: str, filter: str) -> None:  # noqa: ARG002, A002
+            assert filter == "data"
 
     def mock_open(*_args: object, **_kwargs: object) -> MockTarFile:
         return MockTarFile()
@@ -1000,42 +1000,25 @@ def test_run_variants(
 
 
 @pytest.mark.parametrize(
-    "argv",
+    "dotenv_flags",
     [
+        pytest.param([("-gde", "global_dotenv_file")], id="short-gde"),
+        pytest.param([("-pde", "project_dotenv_file")], id="short-pde"),
         pytest.param(
-            ["FABulous", "-gde", "/tmp/global.env", "run", "help"], id="short-gde"
-        ),
-        pytest.param(
-            ["FABulous", "-pde", "/tmp/project.env", "run", "help"], id="short-pde"
-        ),
-        pytest.param(
-            [
-                "FABulous",
-                "-gde",
-                "/tmp/global.env",
-                "-pde",
-                "/tmp/project.env",
-                "run",
-                "help",
-            ],
+            [("-gde", "global_dotenv_file"), ("-pde", "project_dotenv_file")],
             id="both-short",
         ),
     ],
 )
 def test_short_dotenv_flags(
-    project_directories: dict[str, Path], argv: list[str]
+    project_directories: dict[str, Path], dotenv_flags: list[tuple[str, str]]
 ) -> None:
     """Test short flag versions of dotenv options (-gde, -pde)"""
     dirs = project_directories
-    # Replace placeholder paths with actual test files
-    for i, arg in enumerate(argv):
-        if arg == "/tmp/global.env":
-            argv[i] = str(dirs["global_dotenv_file"])
-        elif arg == "/tmp/project.env":
-            argv[i] = str(dirs["project_dotenv_file"])
+    dotenv_args = [arg for flag, key in dotenv_flags for arg in (flag, str(dirs[key]))]
 
     result = run(
-        argv,
+        ["FABulous", *dotenv_args, "run", "help"],
         capture_output=True,
         text=True,
         cwd=str(dirs["default_dir"]),
