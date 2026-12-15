@@ -27,6 +27,11 @@ if TYPE_CHECKING:
 NULL_PORT_NAME = "NULL"
 
 
+def _expand_bus(name: str, width: int) -> list[str]:
+    """Expand a bus name across its bit width."""
+    return [name] if width == 1 else [f"{name}[{i}]" for i in range(width)]
+
+
 class Port:
     """Base class for all port types.
 
@@ -327,30 +332,26 @@ class TilePort(Port):
             "wire_count": self.wire_count,
         }
 
-    # Backward compatibility methods from old Port class
+    @property
+    def routing_width(self) -> int:
+        """Count the routing wires across all hops of this channel."""
+        return (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
+
+    @property
+    def _null_terminated(self) -> bool:
+        """Whether either end of this channel is NULL."""
+        return NULL_PORT_NAME in (self.source_name, self.destination_name)
+
+    @property
+    def _auto_switch_matrix_width(self) -> int:
+        """Wire width exposed to the switch matrix in AUTO mode."""
+        if self._null_terminated and self.wire_direction != Direction.SJUMP:
+            return self.routing_width
+        return self.wire_count
+
     def get_port_regex(self, indexed: bool = False, prefix: str = "") -> str:
-        """Expand port information to individual wire names.
-
-        Generates a regex expression for this port, accounting for wire count and
-        offset calculations.
-
-        Parameters
-        ----------
-        indexed : bool
-            If True, wire names use bracket notation (e.g., `port[0]`).
-            If False, wire names use simple concatenation (e.g., `port0`).
-            Defaults to False.
-        prefix : str
-            A prefix to prepend to the port name, by default "".
-
-        Returns
-        -------
-        str
-            A regex expression matching the port's wire names.
-        """
-        total_wires = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
-
-        if total_wires == 1 and not self.name_is_null:
+        """Match the port name or its indexed wires in flattened or bracket notation."""
+        if self.routing_width == 1 and not self.name_is_null:
             return f"{prefix}{self.name}"
         if indexed:
             return rf"{prefix}{self.name}\[\d+\]"
@@ -359,206 +360,77 @@ class TilePort(Port):
     def expand_port_info_by_name(
         self, indexed: bool = False, prefix: str = "", escape: bool = False
     ) -> list[str]:
-        """Expand port information to individual wire names.
-
-        Generates a list of individual wire names for this port, accounting for
-        wire count and offset calculations. For termination ports (NULL), the
-        wire count is multiplied by the Manhattan distance.
-
-        Parameters
-        ----------
-        indexed : bool
-            If True, wire names use bracket notation (e.g., `port[0]`).
-            If False, wire names use simple concatenation (e.g., `port0`).
-            Defaults to False.
-        prefix : str
-            A prefix to prepend to the port name, by default "".
-        escape : bool
-            If True, escape special characters in the port names (e.g., for regex),
-            by default False.
-
-        Returns
-        -------
-        list[str]
-            List of individual wire names for this port.
-        """
-        if (
-            self.source_name == "NULL" or self.destination_name == "NULL"
-        ) and self.wire_direction != Direction.SJUMP:
-            count = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
-        else:
-            count = self.wire_count
-
-        if not indexed:
-            return [
-                f"{prefix}{self.name}{i}" for i in range(count) if not self.name_is_null
-            ]
-
-        if escape:
-            return [
-                rf"{prefix}{self.name}\[{i}\]"
-                for i in range(count)
-                if not self.name_is_null
-            ]
-        return [
-            f"{prefix}{self.name}[{i}]" for i in range(count) if not self.name_is_null
-        ]
+        """Expand the switch-matrix wires, including the full NULL-terminated span."""
+        return self._expand_names(
+            range(self._auto_switch_matrix_width),
+            indexed=indexed,
+            prefix=prefix,
+            escape=escape,
+        )
 
     def expand_port_info_by_name_top(
         self, indexed: bool = False, prefix: str = "", escape: bool = False
     ) -> list[str]:
-        """Expand port information for top-level connections.
-
-        Similar to expand_port_info_by_name but specifically for top-level tile
-        connections. The start index is calculated differently to handle
-        the top slice of wires for routing fabric connections.
-
-        Parameters
-        ----------
-        indexed : bool
-            If True, wire names use bracket notation (e.g., `port[0]`).
-            If False, wire names use simple concatenation (e.g., `port0`).
-            Defaults to False.
-        prefix : str
-            A prefix to prepend to the port name, by default "".
-        escape : bool
-            If True, escape special characters in the port names (e.g., for regex),
-            by default False.
-
-        Returns
-        -------
-        list[str]
-            List of individual wire names for top-level connections.
-        """
+        """Expand the final span of wires for a tile's top-level connection."""
         if self.wire_direction == Direction.SJUMP:
-            start_index = 0
-            total_wires = self.wire_count
-        elif self.source_name == "NULL" or self.destination_name == "NULL":
-            start_index = 0
-            total_wires = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
+            indices = range(self.wire_count)
+        elif self._null_terminated:
+            indices = range(self.routing_width)
         else:
-            start_index = (
-                (abs(self.x_offset) + abs(self.y_offset)) - 1
-            ) * self.wire_count
-            total_wires = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
+            indices = range(self.routing_width - self.wire_count, self.routing_width)
+        return self._expand_names(
+            indices, indexed=indexed, prefix=prefix, escape=escape
+        )
 
+    def _expand_names(
+        self, indices: range, *, indexed: bool, prefix: str, escape: bool
+    ) -> list[str]:
+        """Format wire names for the given index range."""
+        if self.name_is_null:
+            return []
+        name = prefix + self.name
         if not indexed:
-            return [
-                f"{prefix}{self.name}{i}"
-                for i in range(start_index, total_wires)
-                if not self.name_is_null
-            ]
-
+            return [f"{name}{index}" for index in indices]
         if escape:
-            return [
-                rf"{prefix}{self.name}\[{i}\]"
-                for i in range(start_index, total_wires)
-                if not self.name_is_null
-            ]
-        return [
-            f"{prefix}{self.name}[{i}]"
-            for i in range(start_index, total_wires)
-            if not self.name_is_null
-        ]
+            return [rf"{name}\[{index}\]" for index in indices]
+        return [f"{name}[{index}]" for index in indices]
 
     def expand_port_info(
         self, mode: ExpandMode = ExpandMode.SWITCH_MATRIX
     ) -> tuple[list[str], list[str]]:
-        """Expand the port information to the individual bit signal.
+        """Return source and destination wire names for the selected expansion mode."""
+        start = 0
+        match mode:
+            case ExpandMode.SWITCH_MATRIX | ExpandMode.SWITCH_MATRIX_INDEXED:
+                stop = self.wire_count
+            case ExpandMode.AUTO_SWITCH_MATRIX | ExpandMode.AUTO_SWITCH_MATRIX_INDEXED:
+                stop = self._auto_switch_matrix_width
+            case ExpandMode.ALL | ExpandMode.ALL_INDEXED:
+                stop = self.routing_width
+            case ExpandMode.TOP | ExpandMode.TOP_INDEXED:
+                stop = self.routing_width
+                start = stop - self.wire_count
+            case ExpandMode.AUTO_TOP | ExpandMode.AUTO_TOP_INDEXED:
+                stop = self.routing_width
+                if not self._null_terminated:
+                    start = stop - self.wire_count
+            case _:
+                raise ValueError(f"Unknown port expansion mode {mode!r}.")
 
-        An `*_INDEXED` mode puts the wire index in brackets.
-
-        Parameters
-        ----------
-        mode : ExpandMode
-            Mode for expansion. Defaults to `ExpandMode.SWITCH_MATRIX`.
-
-        Returns
-        -------
-        tuple[list[str], list[str]]
-            A tuple of two lists. The first list contains the source names of the ports
-            and the second list contains the destination names of the ports.
-
-        Raises
-        ------
-        ValueError
-            If `mode` is not an `ExpandMode`.
-        """
-        inputs, outputs = [], []
-        this_range = 0
-        open_index = ""
-        close_index = ""
-
-        if mode in (
-            ExpandMode.ALL_INDEXED,
-            ExpandMode.TOP_INDEXED,
-            ExpandMode.AUTO_TOP_INDEXED,
-            ExpandMode.SWITCH_MATRIX_INDEXED,
-            ExpandMode.AUTO_SWITCH_MATRIX_INDEXED,
-        ):
-            open_index = "("
-            close_index = ")"
-
-        # range (wires-1 downto 0) as connected to the switch matrix
-        if mode in (ExpandMode.SWITCH_MATRIX, ExpandMode.SWITCH_MATRIX_INDEXED):
-            this_range = self.wire_count
-        elif mode in (
-            ExpandMode.AUTO_SWITCH_MATRIX,
-            ExpandMode.AUTO_SWITCH_MATRIX_INDEXED,
-        ):
-            if self.wire_direction == Direction.SJUMP:
-                this_range = self.wire_count
-            elif self.source_name == "NULL" or self.destination_name == "NULL":
-                # the following line connects all wires to the switch matrix in the case
-                # one port is NULL (typically termination)
-                this_range = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
-            else:
-                # the following line connects all bottom wires to the switch matrix in
-                # the case begin and end ports are used
-                this_range = self.wire_count
-        # range ((wires*distance)-1 downto 0) as connected to the tile top
-        elif mode in (
-            ExpandMode.ALL,
-            ExpandMode.ALL_INDEXED,
-            ExpandMode.TOP,
-            ExpandMode.TOP_INDEXED,
-            ExpandMode.AUTO_TOP,
-            ExpandMode.AUTO_TOP_INDEXED,
-        ):
-            this_range = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
-        else:
-            raise ValueError(f"Unknown port expansion mode {mode!r}.")
-
-        # the following three lines are needed to get the top line[wires] that
-        # are actually the connection from a switch matrix to the routing fabric
-        start_index = 0
-        if mode in (ExpandMode.TOP, ExpandMode.TOP_INDEXED):
-            start_index = (
-                (abs(self.x_offset) + abs(self.y_offset)) - 1
-            ) * self.wire_count
-
-        elif mode in (ExpandMode.AUTO_TOP, ExpandMode.AUTO_TOP_INDEXED):
-            if self.source_name == "NULL" or self.destination_name == "NULL":
-                # in case one port is NULL, then the all the other port wires get
-                # connected to the switch matrix.
-                start_index = 0
-            else:
-                # "normal" case as for the CLBs
-                start_index = (
-                    (abs(self.x_offset) + abs(self.y_offset)) - 1
-                ) * self.wire_count
-        if start_index == this_range:
-            this_range = 1
-
-        for i in range(start_index, this_range):
-            if self.source_name != "NULL":
-                inputs.append(f"{self.source_name}{open_index}{str(i)}{close_index}")
-
-            if self.destination_name != "NULL":
-                outputs.append(
-                    f"{self.destination_name}{open_index}{str(i)}{close_index}"
-                )
-        return inputs, outputs
+        if start == stop:
+            stop = 1
+        suffixes = [
+            f"({index})" if mode.is_indexed else str(index)
+            for index in range(start, stop)
+        ]
+        return (
+            []
+            if self.source_name == NULL_PORT_NAME
+            else [self.source_name + suffix for suffix in suffixes],
+            []
+            if self.destination_name == NULL_PORT_NAME
+            else [self.destination_name + suffix for suffix in suffixes],
+        )
 
 
 class SlicedPort(Port):
