@@ -5,13 +5,14 @@ including tile layout, configuration parameters, and connectivity information. T
 fabric is the top-level container for all tiles, BELs, and routing resources.
 """
 
+import string
 from collections import Counter
-from collections.abc import Generator
-from dataclasses import dataclass, field
+from collections.abc import Generator, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from fabulous.custom_exception import InvalidFabricDefinition, InvalidState
-from fabulous.fabric_definition.bel import Bel
+from fabulous.fabric_definition.bel import Bel, BelArcs
 from fabulous.fabric_definition.define import (
     DEFAULT_CONFIG_BIT_MODE,
     DEFAULT_DISABLE_USER_CLK,
@@ -40,8 +41,71 @@ from fabulous.fabric_definition.define import (
 )
 from fabulous.fabric_definition.port import NULL_PORT_NAME, TilePort
 from fabulous.fabric_definition.supertile import SuperTile
+from fabulous.fabric_definition.switch_matrix import SwitchPip
 from fabulous.fabric_definition.tile import Tile
-from fabulous.fabric_definition.wire import Wire
+from fabulous.fabric_definition.timing import Ns
+from fabulous.fabric_definition.wire import Wire, WirePip
+
+type Pip = SwitchPip | WirePip
+
+
+@dataclass(frozen=True, slots=True)
+class PlacedBel:
+    """A BEL at its place in the fabric grid.
+
+    Attributes
+    ----------
+    bel : Bel
+        The BEL.
+    x : int
+        X coordinate of its tile; a supertile BEL sits in the master tile.
+    y : int
+        Y coordinate of its tile.
+    z : int
+        Its position among the BELs of that tile: the tile's own BELs first,
+        then those of each supertile placed on it.
+    """
+
+    bel: Bel
+    x: int
+    y: int
+    z: int
+
+    @property
+    def letter(self) -> str:
+        """The Z position as nextpnr and the bitstream name it.
+
+        Returns
+        -------
+        str
+            `A` for Z 0, `B` for Z 1, and so on.
+        """
+        return string.ascii_uppercase[self.z]
+
+
+@dataclass(frozen=True, slots=True)
+class SuperTilePlacement:
+    """One placement of a supertile type in the fabric grid.
+
+    Attributes
+    ----------
+    super_tile : SuperTile
+        The supertile type.
+    master_tile : Tile
+        The grid tile at the supertile's master position, which holds its BELs.
+    x : int
+        X coordinate of the master tile.
+    y : int
+        Y coordinate of the master tile.
+    bels : list[PlacedBel]
+        The supertile's BELs at this placement, in `SuperTile.bels` order.
+    """
+
+    super_tile: SuperTile
+    master_tile: Tile
+    x: int
+    y: int
+    bels: list[PlacedBel]
 
 
 def resolve_wire_pair(
@@ -146,6 +210,10 @@ class Fabric:
         The key is the name of the tile and the value is the tile.
     common_wire_pair : list[tuple[str, str]]
         A list of common wire pairs in the fabric.
+    clock_arrival : Ns | None
+        Clock arrival at every flop, set by the placeholder timing or by
+        characterisation; fabric-wide, so zero skew. None until one of them
+        ran. Not part of equality.
     """
 
     fabric_dir: Path
@@ -175,6 +243,7 @@ class Fabric:
     unused_tile_dic: dict[str, Tile] = field(default_factory=dict)
     unused_super_tile_dic: dict[str, SuperTile] = field(default_factory=dict)
     common_wire_pair: list[tuple[str, str]] = field(default_factory=list)
+    clock_arrival: Ns | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         """Generate and get all the wire pairs in the fabric.
@@ -527,6 +596,195 @@ class Fabric:
                     f"Fabric cell X{fx}Y{fy} got SJUMP wires but is NULL."
                 )
             tile.wire_list = list(dict.fromkeys(tile.wire_list))
+
+    @property
+    def has_timing(self) -> bool:
+        """Whether `set_timing` ran on the fabric.
+
+        Returns
+        -------
+        bool
+            True once the fabric holds placeholder or characterised timing.
+        """
+        return self.clock_arrival is not None
+
+    def get_clock_arrival(self) -> Ns:
+        """Return the clock arrival at every flop of the fabric.
+
+        Returns
+        -------
+        Ns
+            The clock arrival.
+
+        Raises
+        ------
+        ValueError
+            If no timing is set on the fabric.
+        """
+        if self.clock_arrival is None:
+            raise ValueError(f"Fabric {self.name!r} has no clock arrival.")
+        return self.clock_arrival
+
+    def tile_copies(self) -> Iterator[Tile]:
+        """Yield every copy of every tile type.
+
+        The parser deep-copies a tile type into each grid placement and each
+        supertile member cell, so data of a tile type is written to all of them.
+
+        Yields
+        ------
+        Tile
+            Each tile type, then each grid placement, then each supertile member.
+        """
+        yield from self.tile_dic.values()
+        for _, tile in self:
+            if tile is not None:
+                yield tile
+        for super_tile in self.super_tile_dic.values():
+            for row in super_tile.tile_map:
+                yield from (tile for tile in row if tile is not None)
+
+    def pips_by_tile_type(self) -> dict[str, list[Pip]]:
+        """Return the switch pips and the wire pips of every tile type.
+
+        Copies of one tile type differ in their SJUMP wires, so the wire pips of
+        a type are those of all its copies.
+
+        Returns
+        -------
+        dict[str, list[Pip]]
+            By tile type name: its switch pips, then each distinct wire pip.
+        """
+        pips: dict[str, dict[Pip, None]] = {
+            name: dict.fromkeys(tile.switch_matrix.pips())
+            for name, tile in self.tile_dic.items()
+        }
+        for tile in self.tile_copies():
+            pips[tile.name].update(dict.fromkeys(wire.pip for wire in tile.wire_list))
+        return {name: list(type_pips) for name, type_pips in pips.items()}
+
+    def set_timing(
+        self,
+        *,
+        tile_arcs: Mapping[str, Sequence[BelArcs]],
+        tile_pip_delays: Mapping[str, Mapping[Pip, Ns]],
+        super_tile_arcs: Mapping[str, Sequence[BelArcs]],
+        super_tile_pip_delays: Mapping[str, Mapping[SwitchPip, Ns]],
+        clock_arrival: Ns,
+    ) -> None:
+        """Set the timing of every tile and supertile type on all its copies.
+
+        Copies of a type share the arcs and the switch-matrix delays given for
+        it, so an arc names the ports of the BEL of the tile type.
+
+        Parameters
+        ----------
+        tile_arcs : Mapping[str, Sequence[BelArcs]]
+            By tile type name: the arcs of its BELs, in `Tile.bels` order.
+        tile_pip_delays : Mapping[str, Mapping[Pip, Ns]]
+            By tile type name: the delay of every pip of `pips_by_tile_type`.
+        super_tile_arcs : Mapping[str, Sequence[BelArcs]]
+            By supertile type name: the arcs of its BELs, in `SuperTile.bels`
+            order.
+        super_tile_pip_delays : Mapping[str, Mapping[SwitchPip, Ns]]
+            By name of each supertile type with a switch matrix: the delay of
+            every pip of that matrix.
+        clock_arrival : Ns
+            Clock arrival at every flop.
+        """
+        switch_delays = {
+            name: {pip: tile_pip_delays[name][pip] for pip in tile.switch_matrix.pips()}
+            for name, tile in self.tile_dic.items()
+        }
+        for tile in self.tile_copies():
+            tile.switch_matrix = replace(
+                tile.switch_matrix, pip_delays=switch_delays[tile.name]
+            )
+            tile.wire_list = [
+                replace(wire, delay=tile_pip_delays[tile.name][wire.pip])
+                for wire in tile.wire_list
+            ]
+            for bel, arcs in zip(tile.bels, tile_arcs[tile.name], strict=True):
+                bel.arcs = arcs
+        for name, super_tile in self.super_tile_dic.items():
+            if super_tile.switch_matrix is not None:
+                super_tile.switch_matrix = replace(
+                    super_tile.switch_matrix, pip_delays=super_tile_pip_delays[name]
+                )
+            for bel, arcs in zip(super_tile.bels, super_tile_arcs[name], strict=True):
+                bel.arcs = arcs
+        self.clock_arrival = clock_arrival
+
+    def placed_tile_bels(self, x: int, y: int) -> list[PlacedBel]:
+        """Return the BELs of the grid tile at `(x, y)` at their places.
+
+        Parameters
+        ----------
+        x : int
+            Tile X coordinate.
+        y : int
+            Tile Y coordinate.
+
+        Returns
+        -------
+        list[PlacedBel]
+            The tile's own BELs, Z 0 onwards in `Tile.bels` order.
+
+        Raises
+        ------
+        ValueError
+            If the grid holds no tile at `(x, y)`.
+        """
+        tile = self.tile[y][x]
+        if tile is None:
+            raise ValueError(f"The fabric grid holds no tile at X{x}Y{y}.")
+        return [PlacedBel(bel, x, y, z) for z, bel in enumerate(tile.bels)]
+
+    def super_tile_placements(
+        self, super_tile: SuperTile | None = None
+    ) -> list[SuperTilePlacement]:
+        """Return every supertile placement with its BELs at their places.
+
+        A supertile's BELs sit in its master tile after that tile's own BELs and
+        after the BELs of every supertile placed on it earlier, in
+        `iter_super_tile_placements` order. Two supertiles anchored on one master
+        tile therefore never share a Z position.
+
+        Parameters
+        ----------
+        super_tile : SuperTile | None
+            If given, only the placements of this supertile are returned. Their
+            Z positions still count every supertile placed before them.
+
+        Returns
+        -------
+        list[SuperTilePlacement]
+            The placements, in `iter_super_tile_placements` order.
+
+        Raises
+        ------
+        ValueError
+            If the master tile of a placement is not in the fabric grid.
+        """
+        next_z: dict[tuple[int, int], int] = {}
+        placements = []
+        for base_x, base_y, placed in self.iter_super_tile_placements():
+            local_x, local_y = placed.get_master_tile_coords()
+            x, y = base_x + local_x, base_y + local_y
+            master = self.tile[y][x]
+            if master is None:
+                raise ValueError(
+                    f"SuperTile {placed.name} is placed at X{x}Y{y}, "
+                    "but the fabric grid holds no tile there."
+                )
+            first_z = next_z.get((x, y), len(master.bels))
+            bels = [
+                PlacedBel(bel, x, y, first_z + i) for i, bel in enumerate(placed.bels)
+            ]
+            next_z[(x, y)] = first_z + len(bels)
+            if super_tile is None or placed is super_tile:
+                placements.append(SuperTilePlacement(placed, master, x, y, bels))
+        return placements
 
     def iter_super_tile_placements(
         self, super_tile: SuperTile | None = None

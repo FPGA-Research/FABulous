@@ -33,6 +33,14 @@ def make_fabric() -> Callable[..., Fabric]:
             "number_of_columns": 15,
         }
         defaults.update(overrides)
+        # The parser lists every placed tile type in `tile_dic`.
+        if "tile" in defaults and "tile_dic" not in defaults:
+            defaults["tile_dic"] = {
+                tile.name: tile
+                for row in reversed(defaults["tile"])
+                for tile in reversed(row)
+                if tile is not None
+            }
         return Fabric(**defaults)
 
     return _make
