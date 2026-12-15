@@ -384,7 +384,9 @@ class TileAreaOptimisation(WhileStep):
         self._refresh_routing_obstructions()
 
         if p := self.get_current_iteration_dir():
-            (p / "config.json").write_text(self.config.dumps())
+            (p / "config.json").write_text(
+                self.config.dumps(), encoding="utf-8", newline="\n"
+            )
 
         return pre_iteration
 

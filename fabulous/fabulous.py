@@ -545,7 +545,9 @@ def install_nix_cmd() -> None:
                 "extra-experimental-features = nix-command flakes\n"
                 "extra-substituters = https://nix-cache.fossi-foundation.org\n"
                 "extra-trusted-public-keys = nix-cache.fossi-foundation.org:"
-                "3+K59iFwXqKsL7BNu6Guy0v+uTlwsxYQxjspXzqLYQs="
+                "3+K59iFwXqKsL7BNu6Guy0v+uTlwsxYQxjspXzqLYQs=",
+                encoding="utf-8",
+                newline="\n",
             )
             logger.info("Nix binary cache configured successfully")
         else:

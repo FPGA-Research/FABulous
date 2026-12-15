@@ -365,7 +365,7 @@ class SwitchMatrix:
             for j in range(len(mux_inputs_ordered))
         ]
 
-        with path.open("w") as f:
+        with path.open("w", encoding="utf-8", newline="\n") as f:
             f.write(f"{tile_name},{','.join(mux_inputs_ordered)}\n")
             for i, dest in enumerate(mux_outputs):
                 row_nonzero = sum(1 for v in matrix[i] if v != 0)
@@ -393,7 +393,7 @@ class SwitchMatrix:
         path : Path
             Destination `.list` file. Created (or overwritten) by this call.
         """
-        with path.open("w") as f:
+        with path.open("w", encoding="utf-8", newline="\n") as f:
             for mux_output, mux_inputs in self.connections.items():
                 if not mux_inputs:
                     continue

@@ -378,7 +378,7 @@ class FabricGeometry:
         )
 
         with file_name.open("w", newline="", encoding="utf-8") as file:
-            writer = csv.writer(file)
+            writer = csv.writer(file, lineterminator="\n")
 
             writer.writerows(
                 [

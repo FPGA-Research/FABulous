@@ -299,8 +299,8 @@ class ConfigMem:
         `from_csv`.
         """
         self.source.parent.mkdir(parents=True, exist_ok=True)
-        with self.source.open("w", newline="") as f:
-            writer = csv.writer(f)
+        with self.source.open("w", encoding="utf-8", newline="") as f:
+            writer = csv.writer(f, lineterminator="\n")
             writer.writerow(CONFIG_MEM_CSV_FIELDS)
             for frame in self.frames:
                 writer.writerow(

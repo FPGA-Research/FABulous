@@ -303,7 +303,9 @@ def main() -> None:
             flop_clears="\n".join(flop_clears),
             releases="\n".join(releases),
             summary=summary,
-        )
+        ),
+        encoding="utf-8",
+        newline="\n",
     )
     sys.stderr.write(
         f"wrote {args.out}: {len(nets)} net deposits, {len(reset_flops)} flop "

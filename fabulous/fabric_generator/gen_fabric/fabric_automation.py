@@ -240,7 +240,7 @@ def generate_custom_tile_config(
                 matrix = tile_switchmatrix.relative_to(tile_path).as_posix()
                 csv_out.append(f"MATRIX,./{matrix}")
                 csv_out.append("EndTILE")
-                tile_csv.write_text("\n".join(csv_out), encoding="utf-8")
+                tile_csv.write_text("\n".join(csv_out), encoding="utf-8", newline="\n")
                 if not tile_switchmatrix.exists() and switch_matrix:
                     # Imported here because parse_csv imports this module.
                     from fabulous.fabric_generator.parser.parse_csv import (
@@ -480,7 +480,9 @@ def generate_custom_supertile_config(tile_path: Path, bel: Bel) -> Path:
             [f"SI{k}" for k in range(si_w)],
             [f"SO{k}" for k in range(so_w)],
         )
-        (sub_dir / f"{sub_name}_switch_matrix.list").write_text("\n".join(sm_lines))
+        (sub_dir / f"{sub_name}_switch_matrix.list").write_text(
+            "\n".join(sm_lines), encoding="utf-8", newline="\n"
+        )
 
         include = base_csv.relative_to(sub_dir, walk_up=True).as_posix()
         sub_csv = [f"TILE,{sub_name}", f"INCLUDE,{include}"]
@@ -491,7 +493,9 @@ def generate_custom_supertile_config(tile_path: Path, bel: Bel) -> Path:
             sub_csv.append(f"SJUMP,NULL,0,0,SO,{so_w},")
         sub_csv.append(f"MATRIX,./{sub_name}_switch_matrix.list")
         sub_csv.append("EndTILE")
-        (sub_dir / f"{sub_name}.csv").write_text("\n".join(sub_csv))
+        (sub_dir / f"{sub_name}.csv").write_text(
+            "\n".join(sub_csv), encoding="utf-8", newline="\n"
+        )
 
         # Supertile matrix: sink,source. BEL input <- subtile SI (OUTPUT SJUMP);
         # subtile SO (INPUT SJUMP) <- BEL output.
@@ -502,7 +506,9 @@ def generate_custom_supertile_config(tile_path: Path, bel: Bel) -> Path:
         in_cursor += si_w
         out_cursor += so_w
 
-    (tile_path / f"{name}_switch_matrix.list").write_text("\n".join(st_matrix_lines))
+    (tile_path / f"{name}_switch_matrix.list").write_text(
+        "\n".join(st_matrix_lines), encoding="utf-8", newline="\n"
+    )
 
     st_csv = [f"SuperTILE,{name}"]
     st_csv.extend(sub_names)  # one subtile per row -> 1-wide x N-tall stack
@@ -510,7 +516,7 @@ def generate_custom_supertile_config(tile_path: Path, bel: Bel) -> Path:
     st_csv.append(f"MATRIX,./{name}_switch_matrix.list")
     st_csv.append("EndSuperTILE")
     st_csv_path = tile_path / f"{name}.csv"
-    st_csv_path.write_text("\n".join(st_csv))
+    st_csv_path.write_text("\n".join(st_csv), encoding="utf-8", newline="\n")
 
     add_bels_to_prim(get_context().proj_dir / "user_design" / "custom_prims.v", [bel])
 
@@ -764,7 +770,7 @@ def generate_switch_matrix_list(
                     f"{{2}}{bel_enable[0]},[{shared_reset_tile[1].name}0|VCC0]"
                 )
 
-    with out_file.open("w") as f:
+    with out_file.open("w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(str(line) for line in listfile))
 
     prims_file = projdir.joinpath("user_design/custom_prims.v")
@@ -967,9 +973,11 @@ def add_bels_to_prim(
 
     # write to prims file, line by line
     if overwrite:
-        prims_file.write_text(prims + "\n".join(prims_add))
+        prims_file.write_text(
+            prims + "\n".join(prims_add), encoding="utf-8", newline="\n"
+        )
     else:
-        with prims_file.open("a") as f:
+        with prims_file.open("a", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(str(i) for i in prims_add))
 
 

@@ -422,7 +422,9 @@ class FABulousFabricOptimisationFlow(Flow):
             raise FlowException("Flow run directory is not set.")
         out_summary_path: Path = Path(self.run_dir) / "tile_optimisation_summary.json"
         out_summary_path.write_text(
-            json.dumps(result_summary, indent=4, default=custom_serializer)
+            json.dumps(result_summary, indent=4, default=custom_serializer),
+            encoding="utf-8",
+            newline="\n",
         )
         self.config = self.config.copy(TILE_OPT_INFO=str(out_summary_path))
 

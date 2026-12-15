@@ -325,9 +325,9 @@ class FabricGenCommandSet(ReplCommandSet):
             f"output file: {repl.project_dir}/{META_DATA_DIR}/bitStreamSpec.csv"
         )
         with Path(f"{repl.project_dir}/{META_DATA_DIR}/bitStreamSpec.csv").open(
-            "w", encoding="utf-8", newline="\n"
+            "w", encoding="utf-8", newline=""
         ) as f:
-            w = csv.writer(f)
+            w = csv.writer(f, lineterminator="\n")
             for key1 in spec_object["TileSpecs"]:
                 w.writerow([key1])
                 for key2, val in spec_object["TileSpecs"][key1].items():

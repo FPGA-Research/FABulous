@@ -157,7 +157,11 @@ class TimingCommandSet(ReplCommandSet):
                     / "timing_model_config_template.json"
                 )
             )
-            template_outfile.write_text(cfg_template.model_dump_json(indent=4))
+            template_outfile.write_text(
+                cfg_template.model_dump_json(indent=4),
+                encoding="utf-8",
+                newline="\n",
+            )
             logger.info(f"Timing model config template generated at {template_outfile}")
             return
 
@@ -199,12 +203,16 @@ class TimingCommandSet(ReplCommandSet):
         for output_path, artifact_name in artifact_name_by_output.items():
             match artifacts[artifact_name]:
                 case str() as text:
-                    output_path.write_text(text, encoding="utf-8")
+                    output_path.write_text(text, encoding="utf-8", newline="\n")
                 case bytes() as data:
                     output_path.write_bytes(data)
 
         resolved_path: Path = (
             get_context().proj_dir / ".FABulous" / "timing_model_config_resolved.json"
         )
-        resolved_path.write_text(tm_config_resolved.model_dump_json(indent=4))
+        resolved_path.write_text(
+            tm_config_resolved.model_dump_json(indent=4),
+            encoding="utf-8",
+            newline="\n",
+        )
         logger.info(f"Timing model config resolved at {resolved_path}")

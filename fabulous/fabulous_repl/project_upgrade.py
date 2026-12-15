@@ -302,7 +302,7 @@ def upgrade_to_yosys_library(project_dir: Path) -> None:
     for path, text in upgrades.items():
         backup = path.with_name(f"{path.name}.bak")
         shutil.copy2(path, backup)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8", newline="\n")
         logger.info(
             f"Added the Yosys library to the synthesis invocation of {path}; "
             f"the original is kept as {backup}"

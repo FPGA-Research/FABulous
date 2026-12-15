@@ -214,7 +214,7 @@ def create_project(project_dir: Path, lang: HDLType = HDLType.VERILOG) -> None:
     for file_path in project_dir.rglob("*.csv"):
         content = file_path.read_text()
         new_content = re.sub(r"\{HDL_SUFFIX\}", new_suffix, content)
-        file_path.write_text(new_content)
+        file_path.write_text(new_content, encoding="utf-8", newline="\n")
 
     env_file = project_dir / ".FABulous" / ".env"
     set_key(env_file, "FAB_PROJ_LANG", str(lang))
@@ -348,7 +348,11 @@ def clone_tile_directory(
         if f.is_file() and f.suffix in _TEXT_CLONE_EXTENSIONS:
             text = f.read_text(encoding="utf-8")
             if src_name in text:
-                f.write_text(text.replace(src_name, dst_name), encoding="utf-8")
+                f.write_text(
+                    text.replace(src_name, dst_name),
+                    encoding="utf-8",
+                    newline="\n",
+                )
 
     # Rename deepest items first so parent paths remain valid when children move
     for item in sorted(dst_dir.rglob("*"), key=lambda p: len(p.parts), reverse=True):
@@ -462,7 +466,7 @@ def unregister_tile_in_fabric_csv(csv_path: Path, tile_dir: Path) -> bool:
 
     lines = csv_path.read_text(encoding="utf-8").splitlines(keepends=True)
     kept = [ln for ln in lines if not is_stale(ln.strip())]
-    csv_path.write_text("".join(kept), encoding="utf-8")
+    csv_path.write_text("".join(kept), encoding="utf-8", newline="\n")
     return any(entry_path(ln.strip()) == tile_csv for ln in lines)
 
 
@@ -520,7 +524,7 @@ def register_tile_in_fabric_csv(csv_path: Path, dst_dir: Path) -> None:
         if line.strip().startswith("ParametersEnd"):
             result.extend(new_entries)
         result.append(line)
-    csv_path.write_text("".join(result), encoding="utf-8")
+    csv_path.write_text("".join(result), encoding="utf-8", newline="\n")
 
 
 def write_pnr_model(artifacts: dict[str, str | bytes], out_dir: Path) -> None:
@@ -562,7 +566,7 @@ def write_pnr_model(artifacts: dict[str, str | bytes], out_dir: Path) -> None:
         if isinstance(content, bytes):
             path.write_bytes(content)
         else:
-            path.write_text(content, encoding="utf-8")
+            path.write_text(content, encoding="utf-8", newline="\n")
 
 
 def make_hex(binfile: Path, outfile: Path) -> None:
@@ -589,7 +593,7 @@ def make_hex(binfile: Path, outfile: Path) -> None:
             f"{MAX_BITBYTES} bytes the hex file can hold."
         )
 
-    with Path(outfile).open("w") as f:
+    with Path(outfile).open("w", encoding="utf-8", newline="\n") as f:
         for i in range(MAX_BITBYTES):
             if i < len(bindata):
                 print(f"{bindata[i]:02x}", file=f)
@@ -1099,7 +1103,7 @@ def start_fabulator(settings: "GlobalSettings") -> None:
     try:
         # The child keeps its own handle, so closing ours here is fine. A new
         # session keeps Ctrl-C and a closing terminal from killing the GUI.
-        with log_file.open("w") as log:
+        with log_file.open("w", encoding="utf-8", newline="\n") as log:
             subprocess.Popen(
                 startup_cmd,
                 stdout=log,
