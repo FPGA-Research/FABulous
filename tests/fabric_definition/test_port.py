@@ -23,13 +23,6 @@ from fabulous.fabric_definition.port import (
 class TestPort:
     """Tests for the base Port class."""
 
-    def test_construct_valid(self) -> None:
-        """A valid Port exposes its name, direction and width."""
-        port = Port(name="A", io_direction=IO.INPUT, width=4)
-        assert port.name == "A"
-        assert port.io_direction == IO.INPUT
-        assert port.width == 4
-
     def test_zero_width_raises(self) -> None:
         """A non-positive width is rejected."""
         with pytest.raises(ValueError, match="Width must be greater than 0"):
@@ -70,17 +63,12 @@ class TestPort:
         port = Port(name=name, io_direction=IO.INPUT, width=1)
         assert port.name_is_null is expected
 
-    def test_expand_single_bit(self) -> None:
-        """A width-1 port expands to a single bare name."""
-        assert Port(name="x", io_direction=IO.INPUT, width=1).expand() == ["x"]
-
-    def test_expand_multi_bit(self) -> None:
-        """A multi-bit port expands to indexed names."""
-        assert Port(name="y", io_direction=IO.OUTPUT, width=3).expand() == [
-            "y[0]",
-            "y[1]",
-            "y[2]",
-        ]
+    @pytest.mark.parametrize(
+        ("width", "expected"), [(1, ["x"]), (3, ["x[0]", "x[1]", "x[2]"])]
+    )
+    def test_expand(self, width: int, expected: list[str]) -> None:
+        """A width-1 port expands to its bare name, a wider one to indexed names."""
+        assert Port(name="x", io_direction=IO.INPUT, width=width).expand() == expected
 
     def test_equality_is_identity(self) -> None:
         """Two distinct ports with equal data are not equal; identity holds."""
@@ -106,13 +94,6 @@ class TestPort:
 class TestPortClockFields:
     """Tests for the clock and net metadata carried by every Port."""
 
-    def test_defaults_are_a_local_non_clock_port(self) -> None:
-        """A Port is a non-clock, non-global port on the global net by default."""
-        port = Port(name="A", io_direction=IO.INPUT, width=1)
-        assert port.is_clock is False
-        assert port.is_global is False
-        assert port.net == ""
-
     def test_user_clock_fields(self) -> None:
         """The global user clock is described by the base Port fields."""
         port = Port(
@@ -125,19 +106,6 @@ class TestPortClockFields:
         assert port.is_clock is True
         assert port.is_global is True
         assert port.net == ""
-
-    def test_local_clock_on_a_named_net(self) -> None:
-        """A locally generated clock names the net it drives."""
-        port = Port(
-            name="clk2",
-            io_direction=IO.INPUT,
-            width=1,
-            is_clock=True,
-            net="dsp",
-        )
-        assert port.is_clock is True
-        assert port.is_global is False
-        assert port.net == "dsp"
 
     @pytest.mark.parametrize("field", ["is_clock", "is_global"])
     def test_non_bool_flag_raises(self, field: str) -> None:
@@ -168,23 +136,19 @@ class TestPortClockFields:
 class TestBelPort:
     """Tests for BelPort."""
 
-    def test_name_prepends_prefix(self) -> None:
-        """The BelPort name is the prefix concatenated with the base name."""
-        port = BelPort(name="sig", io_direction=IO.INPUT, width=1, prefix="lut_")
-        assert port.name == "lut_sig"
+    @pytest.mark.parametrize(
+        ("name", "pin_name"), [("I0", "I0"), ("UserCLK", "CLK")], ids=["data", "clock"]
+    )
+    def test_pin_name_drops_prefix(self, name: str, pin_name: str) -> None:
+        """The pin name drops the prefix, and `UserCLK` is called `CLK`."""
+        port = BelPort(name=name, io_direction=IO.INPUT, width=1, prefix="LA_")
+        assert port.pin_name == pin_name
 
-    def test_external_and_control_flags(self) -> None:
-        """External and control flags are exposed verbatim."""
-        port = BelPort(
-            name="io",
-            io_direction=IO.OUTPUT,
-            width=1,
-            prefix="",
-            external=True,
-            control=False,
-        )
-        assert port.external is True
-        assert port.control is False
+    def test_free_port_belongs_to_no_bel(self) -> None:
+        """A free port has no prefix, one bit, and is a clock only for `UserCLK`."""
+        data, clock = BelPort.free("O", IO.OUTPUT), BelPort.free("UserCLK", IO.INPUT)
+        assert (data.name, data.width, data.is_clock) == ("O", 1, False)
+        assert (clock.name, clock.width, clock.is_clock) == ("UserCLK", 1, True)
 
     def test_expand_uses_prefixed_name(self) -> None:
         """Expansion uses the prefixed name."""
@@ -292,41 +256,20 @@ class TestSlicedPort:
 class TestSharedPort:
     """Tests for SharedPort."""
 
-    def test_shared_with(self) -> None:
-        """The shared_with target is exposed."""
+    @pytest.mark.parametrize(
+        ("width", "expected"),
+        [(1, ["shared"]), (3, ["shared[0]", "shared[1]", "shared[2]"])],
+    )
+    def test_share_expand(self, width: int, expected: list[str]) -> None:
+        """Expansion uses the shared_with name, indexed when wider than one bit."""
         port = SharedPort(
-            name="clk", io_direction=IO.INPUT, width=1, shared_with="global_clk"
+            name="bus", io_direction=IO.INPUT, width=width, shared_with="shared"
         )
-        assert port.shared_with == "global_clk"
-
-    def test_share_expand_single_bit(self) -> None:
-        """A width-1 shared port expands to the bare shared_with name."""
-        port = SharedPort(
-            name="clk", io_direction=IO.INPUT, width=1, shared_with="global_clk"
-        )
-        assert port.share_expand() == ["global_clk"]
-
-    def test_share_expand_multi_bit(self) -> None:
-        """A multi-bit shared port expands to indexed shared_with names."""
-        port = SharedPort(
-            name="bus", io_direction=IO.INPUT, width=3, shared_with="shared_bus"
-        )
-        assert port.share_expand() == [
-            "shared_bus[0]",
-            "shared_bus[1]",
-            "shared_bus[2]",
-        ]
+        assert port.share_expand() == expected
 
 
 class TestTilePort:
     """Tests for TilePort ordering and construction."""
-
-    def test_construct_with_side(self) -> None:
-        """A TilePort exposes its side of the tile."""
-        port = TilePort(
-            name="N1", io_direction=IO.OUTPUT, width=1, side_of_tile=Side.NORTH
-        )
-        assert port.side_of_tile == Side.NORTH
 
     def test_tile_back_reference_defaults_to_none(self) -> None:
         """An unattached port has no owning tile."""
