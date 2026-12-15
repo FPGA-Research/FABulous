@@ -54,6 +54,9 @@ A consumer loads `my-project/.FABulous/chipdb-fabulous.bin` with the ID table in
 
 The exporter supports single-clock fabrics with CSV or list switch matrices.
 It uses a fixed PIP delay and omits characterized timing.
+The user clock and constant drivers are extra BELs in the tile at `X0Y0`.
+Each BEL type gets one timing variant per combination of the features in its
+timing conditions, such as `FABULOUS_LC_FF`.
 Set `FAB_HIMBAECHEL__BACKEND` to register a different backend name.
 
 ## `bel.txt` (legacy, unused)

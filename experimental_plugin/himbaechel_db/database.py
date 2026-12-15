@@ -32,7 +32,14 @@ if TYPE_CHECKING:
     from ._nextpnr.himbaechel.himbaechel_dbgen.bba import BBAWriter
     from ._nextpnr.himbaechel.himbaechel_dbgen.chip import BelData, TileType
 
-__all__ = ["PIP_CLASS", "ClockEdge", "FabulousChip", "PinType", "TimingValue"]
+__all__ = [
+    "PIP_CLASS",
+    "CellTiming",
+    "ClockEdge",
+    "FabulousChip",
+    "PinType",
+    "TimingValue",
+]
 
 PIP_CLASS = "switch_matrix"
 _UARCH = "FABulous"

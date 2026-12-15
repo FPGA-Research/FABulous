@@ -1,7 +1,7 @@
 """Map a FABulous fabric to the Himbächel routing graph."""
 
 from collections import defaultdict
-from itertools import product
+from dataclasses import dataclass
 from string import ascii_uppercase
 from typing import TYPE_CHECKING
 
@@ -9,22 +9,19 @@ import networkx as nx
 
 from fabulous.custom_exception import PluginError
 from fabulous.fabric_cad.gen_npnr_model import (
-    CARRY_CICO_DELAY,
-    CARRY_I_DELAY,
     DUMMY_PIP_DELAY,
-    FF_CLK_TO_Q,
-    FF_HOLD,
-    FF_SETUP,
-    IO_CLK_TO_OUT,
-    IO_HOLD,
-    IO_SETUP,
-    LUT_DELAY,
     PIP_DELAY_SCALE,
     npnr_bel_type,
+    placeholder_bel_timing,
 )
-from fabulous.fabric_definition.define import IO, Direction
+from fabulous.fabric_definition.define import (
+    IO,
+    SWITCH_MATRIX_CONSTANTS,
+    Direction,
+)
 
-from .database import PIP_CLASS, ClockEdge, FabulousChip, PinType, TimingValue
+from .database import PIP_CLASS, FabulousChip, PinType
+from .timing import add_cell_timing
 
 if TYPE_CHECKING:
     from fabulous.fabric_cad.timing_model.fabulous_timing_model_interface import (
@@ -33,10 +30,16 @@ if TYPE_CHECKING:
     from fabulous.fabric_cad.timing_model.models import TimingModelTarget
     from fabulous.fabric_definition.bel import Bel
     from fabulous.fabric_definition.fabric import Fabric
+    from fabulous.fabric_definition.port import TilePort
     from fabulous.fabric_definition.supertile import SuperTile
+    from fabulous.fabric_definition.switch_matrix import SwitchMatrix
     from fabulous.fabric_definition.tile import Tile
 
-_CONSTANTS = {"GND": "0", "GND0": "0", "VCC": "1", "VCC0": "1", "VDD": "1", "VDD0": "1"}
+    from ._nextpnr.himbaechel.himbaechel_dbgen.chip import TileType
+
+_CONSTANTS = {
+    wire: "0" if wire.startswith("GND") else "1" for wire in SWITCH_MATRIX_CONSTANTS
+}
 _PIN_TYPES = {
     IO.INPUT: PinType.INPUT,
     IO.OUTPUT: PinType.OUTPUT,
@@ -44,33 +47,60 @@ _PIN_TYPES = {
 }
 _USER_CLOCK_WIRE = "$UserCLK"
 _GLOBAL_TILE = (0, 0)
-_GLOBAL_TILE_TYPE = "GLOBAL"
 _CONSTANT_DRIVERS = (("GND_DRV", "GND"), ("VCC_DRV", "VCC"))
-_LOGIC_CELL = "FABULOUS_LC"
-_LUT_INPUTS = ("I0", "I1", "I2", "I3")
-_CLOCK_PIN = "CLK"
+
+
+@dataclass(frozen=True)
+class _Location:
+    """The contents of one grid location, with any supertile logic merged in."""
+
+    bels: "list[Bel]"
+    matrices: "list[SwitchMatrix]"
+    ports: "list[TilePort]"
+
+
+def _merge_location(tile: "Tile | None", supertile: "SuperTile | None") -> _Location:
+    """Merge a tile with the supertile whose master tile it is."""
+    location = _Location(bels=[], matrices=[], ports=[])
+    if tile is not None:
+        location.bels.extend(tile.bels)
+        location.matrices.append(tile.switch_matrix)
+        location.ports.extend(tile.ports_info)
+    if supertile is not None:
+        location.bels.extend(supertile.bels)
+        if supertile.switch_matrix is not None:
+            location.matrices.append(supertile.switch_matrix)
+    return location
+
+
+def _add_global_bels(
+    chip: FabulousChip, tile_type: "TileType", *, first_z: int, use_user_clock: bool
+) -> None:
+    """Add the BELs that drive the user clock and the constant nets."""
+    drivers = [(bel, bel, wire, wire) for bel, wire in _CONSTANT_DRIVERS]
+    if use_user_clock:
+        drivers.insert(0, ("CLK", "Global_Clock", "CLK", _USER_CLOCK_WIRE))
+    for z, (name, bel_type, pin, wire) in enumerate(drivers, start=first_z):
+        if not tile_type.has_wire(wire):
+            tile_type.create_wire(wire, const_value=_CONSTANTS.get(wire, ""))
+        driver = chip.add_bel(tile_type, name, bel_type, z=z)
+        chip.add_pin(tile_type, driver, pin=pin, wire=wire, direction=PinType.OUTPUT)
 
 
 def _create_tile_type(
     chip: FabulousChip,
     *,
     name: str,
-    tile: "Tile | None",
-    supertile: "SuperTile | None",
+    location: _Location,
     fixed_wires: tuple[str, ...],
     use_user_clock: bool,
+    has_global_bels: bool,
 ) -> list[tuple[str, str]]:
     """Create a tile type and return its external `(wire, BEL)` pads."""
     tile_type = chip.create_tile_type(name)
-    bels = [] if tile is None else list(tile.bels)
-    matrices = [] if tile is None else [tile.switch_matrix]
-    if supertile is not None:
-        bels.extend(supertile.bels)
-        if supertile.switch_matrix is not None:
-            matrices.append(supertile.switch_matrix)
 
     pips: dict[tuple[str, str], None] = {}
-    for matrix in matrices:
+    for matrix in location.matrices:
         if matrix.hdl_config_bits is not None:
             raise PluginError(
                 f"Himbächel needs a CSV or list switch matrix: {matrix.matrix_file}"
@@ -87,7 +117,7 @@ def _create_tile_type(
         tile_type.create_pip(source, sink, timing_class=PIP_CLASS)
 
     pads: list[tuple[str, str]] = []
-    for z, bel in enumerate(bels):
+    for z, bel in enumerate(location.bels):
         bel_name = ascii_uppercase[z] if z < len(ascii_uppercase) else f"BEL{z}"
         db_bel = chip.add_bel(tile_type, bel_name, npnr_bel_type(bel), z=z)
         bel_ports = (
@@ -128,85 +158,22 @@ def _create_tile_type(
                 direction=PinType.INPUT,
             )
 
-    tile_ports = [] if tile is None else tile.ports_info
+    if has_global_bels:
+        _add_global_bels(
+            chip,
+            tile_type,
+            first_z=len(location.bels),
+            use_user_clock=use_user_clock,
+        )
+
     port_counts = tuple(
-        sum(port.wire_direction == side for port in tile_ports)
+        sum(port.wire_direction == side for port in location.ports)
         for side in (Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)
     )
-    chip.set_tile_metadata(tile_type, bel_count=len(bels), port_counts=port_counts)
-    return pads
-
-
-def _create_global_tile_type(chip: FabulousChip, *, use_user_clock: bool) -> None:
-    """Create the tile type of the global clock and constant driver BELs."""
-    tile_type = chip.create_tile_type(_GLOBAL_TILE_TYPE)
-    if use_user_clock:
-        clock = chip.add_bel(tile_type, "CLK", "Global_Clock", z=0)
-        chip.add_pin(
-            tile_type,
-            clock,
-            pin="CLK",
-            wire=_USER_CLOCK_WIRE,
-            direction=PinType.OUTPUT,
-        )
-    for z, (bel_type, wire) in enumerate(_CONSTANT_DRIVERS, start=1):
-        tile_type.create_wire(wire, const_value=_CONSTANTS[wire])
-        driver = chip.add_bel(tile_type, bel_type, bel_type, z=z)
-        chip.add_pin(tile_type, driver, pin=wire, wire=wire, direction=PinType.OUTPUT)
-    chip.set_tile_metadata(tile_type, bel_count=0, port_counts=(0, 0, 0, 0))
-
-
-def _ps(ns: float) -> TimingValue:
-    """Convert a delay in ns to a dbgen timing value in ps."""
-    return TimingValue(round(ns * 1000))
-
-
-def timing_variant(cell_type: str, features: dict[str, bool]) -> str:
-    """Name a cell timing variant by its type and enabled features, sorted."""
-    return cell_type + "".join(
-        f"_{name}" for name in sorted(features) if features[name]
+    chip.set_tile_metadata(
+        tile_type, bel_count=len(location.bels), port_counts=port_counts
     )
-
-
-def _add_logic_cell_timing(chip: FabulousChip) -> None:
-    """Add the `FABULOUS_LC` arcs for every `FF` and `I0MUX` combination."""
-    for ff, i0mux in product((False, True), repeat=2):
-        cell = chip.add_cell_timing(
-            timing_variant(_LOGIC_CELL, {"FF": ff, "I0MUX": i0mux})
-        )
-        cell.add_comb_arc("Ci", "Co", _ps(CARRY_CICO_DELAY))
-        cell.add_comb_arc("I1", "Co", _ps(CARRY_I_DELAY))
-        cell.add_comb_arc("I2", "Co", _ps(CARRY_I_DELAY))
-        data_inputs = (*_LUT_INPUTS, "Ci") if i0mux else _LUT_INPUTS
-        for pin in data_inputs:
-            if ff:
-                cell.add_setup_hold(
-                    _CLOCK_PIN, pin, ClockEdge.RISING, _ps(FF_SETUP), _ps(FF_HOLD)
-                )
-            else:
-                cell.add_comb_arc(pin, "O", _ps(LUT_DELAY))
-        if ff:
-            cell.add_clock_out(_CLOCK_PIN, "O", ClockEdge.RISING, _ps(FF_CLK_TO_Q))
-
-
-def _add_io_timing(chip: FabulousChip, cell_type: str, bel: "Bel") -> None:
-    """Add the registered arcs of an `InPass4` or `OutPass4` cell type."""
-    pins = [
-        wire.removeprefix(bel.prefix)
-        for port in bel.input_ports + bel.output_ports
-        for wire in port.expand()
-    ]
-    data_pins = [pin for pin in pins if pin[0] in "IO" and pin[1:].isdigit()]
-    if cell_type.startswith("OutPass4_frame_config"):
-        cell = chip.add_cell_timing(cell_type)
-        for pin in data_pins:
-            cell.add_setup_hold(
-                _CLOCK_PIN, pin, ClockEdge.RISING, _ps(IO_SETUP), _ps(IO_HOLD)
-            )
-    elif cell_type.startswith("InPass4_frame_config"):
-        cell = chip.add_cell_timing(cell_type)
-        for pin in data_pins:
-            cell.add_clock_out(_CLOCK_PIN, pin, ClockEdge.RISING, _ps(IO_CLK_TO_OUT))
+    return pads
 
 
 def generate_chipdb(
@@ -251,52 +218,37 @@ def generate_chipdb(
                 fixed_wires[x, y].add(wire.source)
                 fixed_wires[dx, dy].add(wire.destination)
 
-    global_x, global_y = _GLOBAL_TILE
-    if (
-        fabric.tile[global_y][global_x] is not None
-        or _GLOBAL_TILE in supertiles
-        or fixed_wires[_GLOBAL_TILE]
-    ):
-        raise PluginError(
-            f"Tile X{global_x}Y{global_y} must be NULL to hold the global clock "
-            "and constant drivers."
-        )
-
     use_user_clock = not fabric.disable_user_clk
     real_bel_count = 0
     cell_bels: dict[str, Bel] = {}
     tile_types: dict[
-        tuple[str | None, str | None, tuple[str, ...]],
+        tuple[str | None, str | None, tuple[str, ...], bool],
         tuple[str, list[tuple[str, str]]],
     ] = {}
     for y, row in enumerate(fabric.tile):
         for x, tile in enumerate(row):
-            if (x, y) == _GLOBAL_TILE:
-                continue
             supertile = supertiles.get((x, y))
+            location = _merge_location(tile, supertile)
+            has_global_bels = (x, y) == _GLOBAL_TILE
             tile_name = None if tile is None else tile.name
             supertile_name = None if supertile is None else supertile.name
             wires = tuple(sorted(fixed_wires[x, y]))
-            key = tile_name, supertile_name, wires
+            key = tile_name, supertile_name, wires, has_global_bels
             if key not in tile_types:
                 name = f"{tile_name or 'NULL'}_{len(tile_types)}"
                 pads = _create_tile_type(
                     chip,
                     name=name,
-                    tile=tile,
-                    supertile=supertile,
+                    location=location,
                     fixed_wires=wires,
                     use_user_clock=use_user_clock,
+                    has_global_bels=has_global_bels,
                 )
                 tile_types[key] = name, pads
             name, pads = tile_types[key]
             chip.set_tile_type(x, y, name)
-            location_bels = [
-                *([] if tile is None else tile.bels),
-                *([] if supertile is None else supertile.bels),
-            ]
-            real_bel_count += len(location_bels)
-            for bel in location_bels:
+            real_bel_count += len(location.bels)
+            for bel in location.bels:
                 cell_bels.setdefault(npnr_bel_type(bel), bel)
             for wire, bel_name in pads:
                 chip.add_pad(tile_loc=f"X{x}Y{y}", wire=wire, bel=bel_name)
@@ -304,12 +256,7 @@ def generate_chipdb(
     if real_bel_count == 0:
         raise PluginError("The Himbächel chip database requires at least one BEL.")
     for cell_type, bel in cell_bels.items():
-        if cell_type == _LOGIC_CELL:
-            _add_logic_cell_timing(chip)
-        else:
-            _add_io_timing(chip, cell_type, bel)
-    _create_global_tile_type(chip, use_user_clock=use_user_clock)
-    chip.set_tile_type(global_x, global_y, _GLOBAL_TILE_TYPE)
+        add_cell_timing(chip, cell_type, placeholder_bel_timing(bel))
     for component in nx.connected_components(fixed_graph):
         if len(component) > 1:
             chip.add_fixed_node(component)
