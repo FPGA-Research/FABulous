@@ -1,116 +1,75 @@
--- This VHDL was converted from Verilog using the
--- Icarus Verilog VHDL Code Generator 13.0 (devel) (s20221226-518-g94d9d1951)
-
 library ieee;
   use ieee.std_logic_1164.all;
   use ieee.numeric_std.all;
 
--- Generated from Verilog module config_UART (config_UART.v:1)
---   ComRate = 217
---   DelayAfterStartBit = 1
---   EvalCommand = 5
---   GetBit0 = 2
---   GetBit1 = 3
---   GetBit2 = 4
---   GetBit3 = 5
---   GetBit4 = 6
---   GetBit5 = 7
---   GetBit6 = 8
---   GetBit7 = 9
---   GetCommand = 4
---   GetData = 6
---   GetID_00 = 1
---   GetID_AA = 2
---   GetID_FF = 3
---   GetStopBit = 10
---   HighNibble = 1
---   Idle = 0
---   LowNibble = 0
---   Mode = 0
---   TestFileChecksum = 326400
---   TimeToSendValue = 16776
---   WaitForStartBit = 0
---   Word0 = 0
---   Word1 = 1
---   Word2 = 2
---   Word3 = 3
-
 entity config_UART is
   generic (
-    ComRate : integer := 217;
-    Mode    : integer := 0
+    -- The default mode is "auto", which switches between "hex" and "binary" mode,
+    -- but takes a bit more logic.
+    -- Mode "bin" is the faster binary mode, but might not work on all machines/boards.
+    -- Mode "auto" uses the MSB in the command byte (the 8th byte in the comload header)
+    -- to set the mode.
+    -- [0:auto|1:hex|2:bin]
+    Mode : integer := 0;
+    -- ComRate = f_CLK / Baudrate (e.g., 25 MHz/115200 Baud = 217)
+    ComRate : integer := 217
   );
   port (
     CLK         : in    std_logic;
-    ComActive   : out   std_logic;
-    Command     : out   unsigned(7 downto 0);
-    ReceiveLED  : out   std_logic;
+    resetn      : in    std_logic;
     Rx          : in    std_logic;
     WriteData   : out   unsigned(31 downto 0);
+    ComActive   : out   std_logic;
     WriteStrobe : out   std_logic;
-    resetn      : in    std_logic
+    Command     : out   unsigned(7 downto 0);
+    ReceiveLED  : out   std_logic
   );
 end entity config_UART;
 
--- Generated from Verilog module config_UART (config_UART.v:1)
---   ComRate = 217
---   DelayAfterStartBit = 1
---   EvalCommand = 5
---   GetBit0 = 2
---   GetBit1 = 3
---   GetBit2 = 4
---   GetBit3 = 5
---   GetBit4 = 6
---   GetBit5 = 7
---   GetBit6 = 8
---   GetBit7 = 9
---   GetCommand = 4
---   GetData = 6
---   GetID_00 = 1
---   GetID_AA = 2
---   GetID_FF = 3
---   GetStopBit = 10
---   HighNibble = 1
---   Idle = 0
---   LowNibble = 0
---   Mode = 0
---   TestFileChecksum = 326400
---   TimeToSendValue = 16776
---   WaitForStartBit = 0
---   Word0 = 0
---   Word1 = 1
---   Word2 = 2
---   Word3 = 3
-
 architecture from_verilog of config_UART is
 
-  function ASCII2HEX (
-    ASCII : unsigned(7 downto 0)
-  )
-  return unsigned;
+  constant WAIT_FOR_START_BIT    : unsigned(3 downto 0) := "0000";
+  constant DELAY_AFTER_START_BIT : unsigned(3 downto 0) := "0001";
+  constant GET_BIT_0             : unsigned(3 downto 0) := "0010";
+  constant GET_BIT_1             : unsigned(3 downto 0) := "0011";
+  constant GET_BIT_2             : unsigned(3 downto 0) := "0100";
+  constant GET_BIT_3             : unsigned(3 downto 0) := "0101";
+  constant GET_BIT_4             : unsigned(3 downto 0) := "0110";
+  constant GET_BIT_5             : unsigned(3 downto 0) := "0111";
+  constant GET_BIT_6             : unsigned(3 downto 0) := "1000";
+  constant GET_BIT_7             : unsigned(3 downto 0) := "1001";
+  constant GET_STOP_BIT          : unsigned(3 downto 0) := "1010";
 
+  constant IDLE         : unsigned(2 downto 0) := "000";
+  constant GET_ID_00    : unsigned(2 downto 0) := "001";
+  constant GET_ID_AA    : unsigned(2 downto 0) := "010";
+  constant GET_ID_FF    : unsigned(2 downto 0) := "011";
+  constant GET_COMMAND  : unsigned(2 downto 0) := "100";
+  constant EVAL_COMMAND : unsigned(2 downto 0) := "101";
+  constant GET_DATA     : unsigned(2 downto 0) := "110";
+
+  signal com_count         : unsigned(11 downto 0);
+  signal com_tick          : std_logic;
+  signal com_state         : unsigned(3 downto 0);
+  signal received_word     : unsigned(7 downto 0);
+  signal rx_local          : std_logic;
+  signal id_reg            : unsigned(23 downto 0);
+  signal command_reg       : unsigned(7 downto 0);
+  signal data_reg          : unsigned(7 downto 0);
   signal ReceiveLED_Reg    : std_logic;
   signal WriteData_Reg     : unsigned(31 downto 0);
   signal WriteStrobe_Reg   : std_logic;
   signal ByteWriteStrobe   : std_logic;             -- Declared at config_UART.v:98
   signal CRCReg            : unsigned(19 downto 0); -- Declared at config_UART.v:104
-  signal ComCount          : unsigned(11 downto 0); -- Declared at config_UART.v:63
-  signal ComState          : unsigned(3 downto 0);  -- Declared at config_UART.v:68
-  signal ComTick           : std_logic;             -- Declared at config_UART.v:64
-  signal Command_Reg       : unsigned(7 downto 0);  -- Declared at config_UART.v:78
-  signal Data_Reg          : unsigned(7 downto 0);  -- Declared at config_UART.v:79
   signal GetWordState      : unsigned(1 downto 0);  -- Declared at config_UART.v:94
   signal HexData           : unsigned(7 downto 0);  -- Declared at config_UART.v:60
   signal HexValue          : unsigned(4 downto 0);  -- Declared at config_UART.v:59
   signal HexWriteStrobe    : std_logic;             -- Declared at config_UART.v:61
   signal HighReg           : unsigned(3 downto 0);  -- Declared at config_UART.v:58
-  signal ID_Reg            : unsigned(23 downto 0); -- Declared at config_UART.v:74
   signal LocalWriteStrobe  : std_logic;             -- Declared at config_UART.v:96
   signal PresentState      : unsigned(2 downto 0);  -- Declared at config_UART.v:89
   signal ReceiveState      : std_logic;             -- Declared at config_UART.v:57
   signal ReceivedByte      : unsigned(7 downto 0);  -- Declared at config_UART.v:81
-  signal ReceivedWord      : unsigned(7 downto 0);  -- Declared at config_UART.v:69
-  signal RxLocal           : std_logic;             -- Declared at config_UART.v:70
   signal Start_Reg         : unsigned(31 downto 0); -- Declared at config_UART.v:75
   signal TimeToSend        : std_logic;             -- Declared at config_UART.v:83
   signal TimeToSendCounter : unsigned(14 downto 0); -- Declared at config_UART.v:84
@@ -130,114 +89,114 @@ architecture from_verilog of config_UART is
   signal b_counter         : unsigned(19 downto 0); -- Declared at config_UART.v:104
   signal blink             : unsigned(22 downto 0); -- Declared at config_UART.v:106
 
-  -- Generated from function ASCII2HEX at config_UART.v:23
+  alias reset_n      : std_logic is resetn;
+  alias ComTick      : std_logic is com_tick;
+  alias ComState     : unsigned(3 downto 0) is com_state;
+  alias ReceivedWord : unsigned(7 downto 0) is received_word;
+  alias RxLocal      : std_logic is rx_local;
 
   function ASCII2HEX (
     ASCII : unsigned(7 downto 0)
   )
   return unsigned is
-
-    variable ASCII2HEX_Result : unsigned(4 downto 0);
-
   begin
 
     case ASCII is
 
-      when X"30" =>
+      when x"30" =>
 
-        ASCII2HEX_Result := "00000";
+        return "00000"; -- 0
 
-      when X"31" =>
+      when x"31" =>
 
-        ASCII2HEX_Result := "00001";
+        return "00001";
 
-      when X"32" =>
+      when x"32" =>
 
-        ASCII2HEX_Result := "00010";
+        return "00010";
 
-      when X"33" =>
+      when x"33" =>
 
-        ASCII2HEX_Result := "00011";
+        return "00011";
 
-      when X"34" =>
+      when x"34" =>
 
-        ASCII2HEX_Result := "00100";
+        return "00100";
 
-      when X"35" =>
+      when x"35" =>
 
-        ASCII2HEX_Result := "00101";
+        return "00101";
 
-      when X"36" =>
+      when x"36" =>
 
-        ASCII2HEX_Result := "00110";
+        return "00110";
 
-      when X"37" =>
+      when x"37" =>
 
-        ASCII2HEX_Result := "00111";
+        return "00111";
 
-      when X"38" =>
+      when x"38" =>
 
-        ASCII2HEX_Result := "01000";
+        return "01000";
 
-      when X"39" =>
+      when x"39" =>
 
-        ASCII2HEX_Result := "01001";
+        return "01001";
 
-      when X"41" =>
+      when x"41" =>
 
-        ASCII2HEX_Result := "01010";
+        return "01010"; -- A
 
-      when X"61" =>
+      when x"61" =>
 
-        ASCII2HEX_Result := "01010";
+        return "01010"; -- a
 
-      when X"42" =>
+      when x"42" =>
 
-        ASCII2HEX_Result := "01011";
+        return "01011"; -- B
 
-      when X"62" =>
+      when x"62" =>
 
-        ASCII2HEX_Result := "01011";
+        return "01011"; -- b
 
-      when X"43" =>
+      when x"43" =>
 
-        ASCII2HEX_Result := "01100";
+        return "01100"; -- C
 
-      when X"63" =>
+      when x"63" =>
 
-        ASCII2HEX_Result := "01100";
+        return "01100"; -- c
 
-      when X"44" =>
+      when x"44" =>
 
-        ASCII2HEX_Result := "01101";
+        return "01101"; -- D
 
-      when X"64" =>
+      when x"64" =>
 
-        ASCII2HEX_Result := "01101";
+        return "01101"; -- d
 
-      when X"45" =>
+      when x"45" =>
 
-        ASCII2HEX_Result := "01110";
+        return "01110"; -- E
 
-      when X"65" =>
+      when x"65" =>
 
-        ASCII2HEX_Result := "01110";
+        return "01110"; -- e
 
-      when X"46" =>
+      when x"46" =>
 
-        ASCII2HEX_Result := "01111";
+        return "01111"; -- F
 
-      when X"66" =>
+      when x"66" =>
 
-        ASCII2HEX_Result := "01111";
+        return "01111"; -- f
 
       when others =>
 
-        ASCII2HEX_Result := "10000";
+        -- The MSB encodes if there was an unknown code -> error
+        return "10000";
 
     end case;
-
-    return ASCII2HEX_Result;
 
   end function ASCII2HEX;
 
@@ -246,12 +205,12 @@ begin
   ReceiveLED   <= ReceiveLED_Reg;
   WriteData    <= WriteData_Reg;
   WriteStrobe  <= WriteStrobe_Reg;
-  Command      <= Command_Reg;
+  Command      <= command_reg;
   tmp_ivl_10   <= tmp_ivl_7 xnor tmp_ivl_8;
   tmp_ivl_13   <= tmp_ivl_4 and tmp_ivl_10;
   tmp_ivl_15   <= tmp_ivl_2 or tmp_ivl_13;
-  tmp_ivl_7    <= Command_Reg(7);
-  ReceivedByte <= Data_Reg when tmp_ivl_15 = '1' else
+  tmp_ivl_7    <= command_reg(7);
+  ReceivedByte <= data_reg when tmp_ivl_15 = '1' else
                   HexData;
   tmp_ivl_18   <= tmp_ivl_21 & PresentState;
   tmp_ivl_24   <= '1' when tmp_ivl_18 = tmp_ivl_22 else
@@ -302,135 +261,155 @@ begin
 
   end process;
 
-  -- Generated from always process in config_UART (config_UART.v:108)
-  p_sync : process (resetn, CLK) is
+  p_sync : process (reset_n, CLK) is
   begin
 
-    if (falling_edge(resetn) or rising_edge(CLK)) then
-      if ((not resetn) = '1') then
-        RxLocal <= '1';
-      else
-        RxLocal <= Rx;
-      end if;
+    if (reset_n = '0') then
+      rx_local <= '1';
+    elsif rising_edge(CLK) then
+      rx_local <= Rx;
     end if;
 
   end process p_sync;
 
-  -- Generated from always process in config_UART (config_UART.v:116)
-  p_com_en : process (resetn, CLK) is
+  p_com_en : process (reset_n, CLK) is
   begin
 
-    if (falling_edge(resetn) or rising_edge(CLK)) then
-      if ((not resetn) = '1') then
-        ComCount <= x"000";
-        ComTick  <= '0';
+    if (reset_n = '0') then
+      com_count <= (others => '0');
+      com_tick  <= '0';
+    elsif rising_edge(CLK) then
+      if (com_state = WAIT_FOR_START_BIT) then
+        com_count <= to_unsigned(ComRate / 2, 12);
+        com_tick  <= '0';
+      elsif (com_count = 0) then
+        com_count <= to_unsigned(ComRate, 12);
+        com_tick  <= '1';
       else
-        if (Resize(ComState, 32) = x"00000000") then
-          ComCount <= x"06C";
-          ComTick  <= '0';
-        else
-          if (Resize(ComCount, 32) = x"00000000") then
-            ComCount <= x"0D9";
-            ComTick  <= '1';
-          else
-            ComCount <= ComCount - x"001";
-            ComTick  <= '0';
-          end if;
-        end if;
+        com_count <= com_count - 1;
+        com_tick  <= '0';
       end if;
     end if;
 
   end process p_com_en;
 
-  -- Generated from always process in config_UART (config_UART.v:135)
-  p_com : process (resetn, CLK) is
+  -- data_reg has no reset value, as in the Verilog.
+  p_com : process (reset_n, CLK) is
   begin
 
-    if (falling_edge(resetn) or rising_edge(CLK)) then
-      if ((not resetn) = '1') then
-        ComState     <= x"0";
-        ReceivedWord <= x"00";
-        ID_Reg       <= x"000000";
-        Start_Reg    <= x"00000000";
-        Command_Reg  <= x"00";
-      else
+    if (reset_n = '0') then
+      com_state     <= WAIT_FOR_START_BIT;
+      received_word <= (others => '0');
+      id_reg        <= (others => '0');
+      command_reg   <= (others => '0');
+    elsif rising_edge(CLK) then
 
-        case ComState is
+      case com_state is
 
-          when X"0" =>
+        when WAIT_FOR_START_BIT =>
 
-            if (RxLocal = '0') then
-              ComState     <= x"1";
-              ReceivedWord <= x"00";
-            end if;
+          if (rx_local = '0') then
+            com_state     <= DELAY_AFTER_START_BIT;
+            received_word <= (others => '0');
+          end if;
 
-          when X"1" =>
+        when DELAY_AFTER_START_BIT =>
 
-            if (ComTick = '1') then
-              ComState <= x"2";
-            end if;
+          if (com_tick = '1') then
+            com_state <= GET_BIT_0;
+          end if;
 
-          when X"2" =>
+        when GET_BIT_0 =>
 
-            if (ComTick = '1') then
-              ComState        <= x"3";
-              ReceivedWord(0) <= RxLocal;
-            end if;
+          if (com_tick = '1') then
+            com_state        <= GET_BIT_1;
+            received_word(0) <= rx_local;
+          end if;
 
-          when X"3" =>
+        when GET_BIT_1 =>
 
-            if (ComTick = '1') then
-              ComState        <= x"4";
-              ReceivedWord(1) <= RxLocal;
-            end if;
+          if (com_tick = '1') then
+            com_state        <= GET_BIT_2;
+            received_word(1) <= rx_local;
+          end if;
 
-          when X"4" =>
+        when GET_BIT_2 =>
 
-            if (ComTick = '1') then
-              ComState        <= x"5";
-              ReceivedWord(2) <= RxLocal;
-            end if;
+          if (com_tick = '1') then
+            com_state        <= GET_BIT_3;
+            received_word(2) <= rx_local;
+          end if;
 
-          when X"5" =>
+        when GET_BIT_3 =>
 
-            if (ComTick = '1') then
-              ComState        <= x"6";
-              ReceivedWord(3) <= RxLocal;
-            end if;
+          if (com_tick = '1') then
+            com_state        <= GET_BIT_4;
+            received_word(3) <= rx_local;
+          end if;
 
-          when X"6" =>
+        when GET_BIT_4 =>
 
-            if (ComTick = '1') then
-              ComState        <= x"7";
-              ReceivedWord(4) <= RxLocal;
-            end if;
+          if (com_tick = '1') then
+            com_state        <= GET_BIT_5;
+            received_word(4) <= rx_local;
+          end if;
 
-          when X"7" =>
+        when GET_BIT_5 =>
 
-            if (ComTick = '1') then
-              ComState        <= "1000";
-              ReceivedWord(5) <= RxLocal;
-            end if;
+          if (com_tick = '1') then
+            com_state        <= GET_BIT_6;
+            received_word(5) <= rx_local;
+          end if;
 
-          when X"8" =>
+        when GET_BIT_6 =>
 
-            if (ComTick = '1') then
-              ComState        <= "1001";
-              ReceivedWord(6) <= RxLocal;
-            end if;
+          if (com_tick = '1') then
+            com_state        <= GET_BIT_7;
+            received_word(6) <= rx_local;
+          end if;
 
-          when X"9" =>
+        when GET_BIT_7 =>
 
-            if (ComTick = '1') then
-              ComState        <= "1010";
-              ReceivedWord(7) <= RxLocal;
-            end if;
+          if (com_tick = '1') then
+            com_state        <= GET_STOP_BIT;
+            received_word(7) <= rx_local;
+          end if;
 
-          when X"a" =>
+        when GET_STOP_BIT =>
 
-            if (ComTick = '1') then
-              ComState <= x"0";
-            end if;
+          if (com_tick = '1') then
+            com_state <= WAIT_FOR_START_BIT;
+          end if;
+
+        when others =>
+
+          com_state <= WAIT_FOR_START_BIT;
+
+      end case;
+
+      if (com_state = GET_STOP_BIT and com_tick = '1') then
+
+        case PresentState is
+
+          when GET_ID_00 =>
+
+            id_reg(23 downto 16) <= received_word;
+
+          when GET_ID_AA =>
+
+            id_reg(15 downto 8) <= received_word;
+
+          when GET_ID_FF =>
+
+            id_reg(7 downto 0) <= received_word;
+
+          when GET_COMMAND =>
+
+            command_reg <= received_word;
+
+          when GET_DATA =>
+
+            data_reg <= received_word;
 
           when others =>
 
@@ -438,37 +417,6 @@ begin
 
         end case;
 
-        if ((Resize(ComState, 32) = x"0000000A") and (ComTick = '1')) then
-
-          case PresentState is
-
-            when "001" =>
-
-              ID_Reg(16 + 7 downto 16) <= ReceivedWord;
-
-            when "010" =>
-
-              ID_Reg(8 + 7 downto 8) <= ReceivedWord;
-
-            when "011" =>
-
-              ID_Reg(0 + 7 downto 0) <= ReceivedWord;
-
-            when "100" =>
-
-              Command_Reg <= ReceivedWord;
-
-            when "110" =>
-
-              Data_Reg <= ReceivedWord;
-
-            when others =>
-
-              null;
-
-          end case;
-
-        end if;
       end if;
     end if;
 
@@ -533,7 +481,7 @@ begin
 
           when "101" =>
 
-            if ((ID_Reg = x"00AAFF") and ((Command_Reg(0 + 6 downto 0) = "0000001") or (Command_Reg(0 + 6 downto 0) = "0000010"))) then
+            if ((id_reg = x"00AAFF") and ((command_reg(0 + 6 downto 0) = "0000001") or (command_reg(0 + 6 downto 0) = "0000010"))) then
               PresentState <= "110";
             else
               PresentState <= "000";
@@ -570,7 +518,7 @@ begin
           CRCReg    <= x"00000";
           b_counter <= x"00000";
         else
-          if (False or (True and (Command_Reg(7) = '1'))) then
+          if (False or (True and (command_reg(7) = '1'))) then
             if (((((Resize(ComState, 32) = x"0000000A") and (ComTick = '1')) and (HexValue(4) = '0')) and (Resize(PresentState, 32) = x"00000006")) and ((unsigned'("0000000000000000000000000000000") & ReceiveState) = x"00000000")) then
               CRCReg    <= CRCReg + Resize((HighReg & HexValue(0 + 3 downto 0)), 20);
               b_counter <= b_counter + x"00001";
@@ -615,7 +563,7 @@ begin
             LocalWriteStrobe <= '0';
           end if;
         end if;
-        if (False or (True and (Command_Reg(7) = '0'))) then
+        if (False or (True and (command_reg(7) = '0'))) then
           ByteWriteStrobe <= LocalWriteStrobe;
         else
           ByteWriteStrobe <= HexWriteStrobe;
