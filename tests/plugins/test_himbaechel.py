@@ -19,6 +19,7 @@ from fabulous import fabulous as entry
 )
 def test_export_himbaechel_chipdb(
     project: Path,
+    pytestconfig: pytest.Config,
     monkeypatch: pytest.MonkeyPatch,
     configured_backend: str | None,
     backend: str,
@@ -33,7 +34,7 @@ def test_export_himbaechel_chipdb(
     fabric = fabric_csv.read_text()
     assert "\nNULL,N_term_single," in fabric
     fabric_csv.write_text(fabric.replace("\nNULL,N_term", f"\n{origin_tile},N_term", 1))
-    plugin = Path(__file__).resolve().parents[2] / "experimental_plugin/himbaechel_db"
+    plugin = pytestconfig.rootpath / "experimental_plugin/himbaechel_db"
     result = CliRunner().invoke(
         entry.app,
         [

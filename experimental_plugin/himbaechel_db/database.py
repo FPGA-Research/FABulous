@@ -3,14 +3,12 @@
 import shutil
 import subprocess
 from dataclasses import dataclass, field
+from importlib.resources import as_file, files
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 from fabulous.custom_exception import PluginError
-
-_HIMBAECHEL_SOURCE = Path(__file__).resolve().parent / "_nextpnr" / "himbaechel"
-_CONSTIDS = Path(__file__).resolve().parent / "constids.inc"
 
 try:
     from ._nextpnr.himbaechel.himbaechel_dbgen.chip import (
@@ -22,8 +20,6 @@ try:
         TimingValue,
     )
 except ModuleNotFoundError as exc:
-    if (_HIMBAECHEL_SOURCE / "himbaechel_dbgen" / "chip.py").is_file():
-        raise
     raise PluginError(
         "Check out nextpnr's himbaechel_dbgen with `uv run task himbaechel-dbgen`."
     ) from exc
@@ -92,7 +88,8 @@ class FabulousChip(Chip):
         self, *, name: str, width: int, height: int, pip_delay_ps: int
     ) -> None:
         super().__init__(_UARCH, name, width, height)
-        self.strs.read_constids(str(_CONSTIDS))
+        with as_file(files(__package__) / "constids.inc") as constids:
+            self.strs.read_constids(str(constids))
         timing = self.set_speed_grades([_SPEED_GRADE])
         timing.set_pip_class(_SPEED_GRADE, PIP_CLASS, TimingValue(pip_delay_ps))
         self.package = self.create_package(_UARCH)
