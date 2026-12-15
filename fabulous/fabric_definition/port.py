@@ -10,7 +10,8 @@ in the FPGA fabric:
 - ConfigPort: A configuration port with features
 """
 
-from typing import TYPE_CHECKING
+from dataclasses import KW_ONLY, dataclass, field
+from typing import TYPE_CHECKING, Self
 
 from fabulous.fabric_definition.define import (
     IO,
@@ -32,10 +33,11 @@ def _expand_bus(name: str, width: int) -> list[str]:
     return [name] if width == 1 else [f"{name}[{i}]" for i in range(width)]
 
 
+@dataclass(frozen=True, eq=False, repr=False)
 class Port:
     """Base class for all port types.
 
-    Parameters
+    Attributes
     ----------
     name : str
         The name of the port.
@@ -60,75 +62,50 @@ class Port:
         is_clock or is_global is not a bool.
     """
 
-    _name: str
-    _io_direction: IO
-    _width: int
-    _is_clock: bool
-    _is_global: bool
-    _net: str
+    name: str
+    io_direction: IO
+    width: int
+    _: KW_ONLY
+    is_clock: bool = False
+    is_global: bool = False
+    net: str = ""
 
-    def __init__(
-        self,
-        name: str,
-        io_direction: IO,
-        width: int,
-        is_clock: bool = False,
-        is_global: bool = False,
-        net: str = "",
-    ) -> None:
-        self._name = name
-        self._io_direction = io_direction
-        self._width = width
-        self._is_clock = is_clock
-        self._is_global = is_global
-        self._net = net
-
+    def __post_init__(self) -> None:
+        """Validate the fields that every port has."""
         if self.width <= 0:
             raise ValueError(f"Width must be greater than 0, got {self.width}")
         if not isinstance(self.io_direction, IO):
             raise TypeError(
                 f"io_direction must be an instance of IO, got {type(self.io_direction)}"
             )
-        if not isinstance(self._name, str):
-            raise TypeError(f"name must be a string, got {type(self._name)}")
-        if not isinstance(self._is_clock, bool):
-            raise TypeError(f"is_clock must be a bool, got {type(self._is_clock)}")
-        if not isinstance(self._is_global, bool):
-            raise TypeError(f"is_global must be a bool, got {type(self._is_global)}")
+        if not isinstance(self.name, str):
+            raise TypeError(f"name must be a string, got {type(self.name)}")
+        if not isinstance(self.is_clock, bool):
+            raise TypeError(f"is_clock must be a bool, got {type(self.is_clock)}")
+        if not isinstance(self.is_global, bool):
+            raise TypeError(f"is_global must be a bool, got {type(self.is_global)}")
 
     def __repr__(self) -> str:
         """Return a string representation of the port."""
-        return f"Port({self.io_direction.value} {self.name}[{self.width - 1}:0])"
-
-    @property
-    def name(self) -> str:
-        """Return the port name."""
-        return self._name
-
-    @property
-    def io_direction(self) -> IO:
-        """Return the I/O direction."""
-        return self._io_direction
-
-    @property
-    def width(self) -> int:
-        """Return the bit width."""
-        return self._width
+        return (
+            f"{type(self).__name__}"
+            f"({self.io_direction.value} {self.name}[{self.width - 1}:0])"
+        )
 
     @property
     def is_input(self) -> bool:
         """Whether the port is an input. An INOUT port is not an input."""
-        return self._io_direction == IO.INPUT
+        return self.io_direction == IO.INPUT
 
     @property
     def is_output(self) -> bool:
         """Whether the port is an output. An INOUT port is not an output."""
-        return self._io_direction == IO.OUTPUT
+        return self.io_direction == IO.OUTPUT
 
     @property
     def is_inout(self) -> bool:
         """Whether the port is bidirectional."""
-        return self._io_direction == IO.INOUT
+        return self.io_direction == IO.INOUT
 
     @property
     def name_is_null(self) -> bool:
@@ -137,22 +114,7 @@ class Port:
         Only the port's own name is considered. A wire's `source_name` and
         `destination_name` are NULL independently of it and of each other.
         """
-        return self._name == NULL_PORT_NAME
-
-    @property
-    def is_clock(self) -> bool:
-        """Whether the port carries a clock."""
-        return self._is_clock
-
-    @property
-    def is_global(self) -> bool:
-        """Whether the port is driven by a fabric-wide signal."""
-        return self._is_global
-
-    @property
-    def net(self) -> str:
-        """The net the port belongs to; "" is the global net."""
-        return self._net
+        return self.name == NULL_PORT_NAME
 
     def expand(self) -> list[str]:
         """Expand the port name into a list of strings based on the width.
@@ -162,14 +124,10 @@ class Port:
         list[str]
             A list of expanded port names.
         """
-        if self.width == 1:
-            return [f"{self.name}"]
-        return [f"{self.name}[{i}]" for i in range(self.width)]
+        return _expand_bus(self.name, self.width)
 
     def __eq__(self, other: object, /) -> bool:
         """Check equality with another object."""
-        if other is None or not isinstance(other, Port):
-            return False
         return self is other
 
     def __hash__(self) -> int:
@@ -188,29 +146,24 @@ class Port:
         }
 
 
+@dataclass(frozen=True, eq=False, repr=False)
 class TilePort(Port):
     """TilePort represents a port on a tile with a side and termination status.
 
     It is an immutable class.
 
-    Parameters
+    Attributes
     ----------
-    name : str
-        The name of the port.
-    io_direction : IO
-        The I/O direction (INPUT, OUTPUT, INOUT).
-    width : int
-        The bit width of the port.
     side_of_tile : Side
         The side of the tile where the port is located.
     term : bool
         Indicates if the port is a termination port. Defaults to False.
-    tile : Tile | None
+    tile : 'Tile | None'
         The tile this port belongs to. Set once at construction and read-only
         thereafter. Defaults to None, leaving the port unattached.
-    wire_direction : Direction | None
+    wire_direction : Direction
         The wire direction (for backward compatibility with legacy Port).
-        Defaults to None, which resolves to Direction.JUMP.
+        Defaults to Direction.JUMP.
     source_name : str
         The source name of the wire connection. Defaults to "".
     x_offset : int
@@ -223,98 +176,21 @@ class TilePort(Port):
         The number of wires. Defaults to 1.
     """
 
-    _side_of_tile: Side
-    _term: bool
-    _tile: "Tile | None"
+    side_of_tile: Side
+    term: bool = False
+    tile: "Tile | None" = None
     # Backward compatibility fields for wire routing
-    _wire_direction: Direction
-    _source_name: str
-    _x_offset: int
-    _y_offset: int
-    _destination_name: str
-    _wire_count: int
-
-    def __init__(
-        self,
-        name: str,
-        io_direction: IO,
-        width: int,
-        side_of_tile: Side,
-        term: bool = False,
-        tile: "Tile | None" = None,
-        # Backward compatibility parameters
-        wire_direction: Direction | None = None,
-        source_name: str = "",
-        x_offset: int = 0,
-        y_offset: int = 0,
-        destination_name: str = "",
-        wire_count: int = 1,
-    ) -> None:
-        super().__init__(name, io_direction, width)
-        self._side_of_tile = side_of_tile
-        self._term = term
-        self._tile = tile
-        # Backward compatibility
-        self._wire_direction = (
-            wire_direction if wire_direction is not None else Direction.JUMP
-        )
-        self._source_name = source_name
-        self._x_offset = x_offset
-        self._y_offset = y_offset
-        self._destination_name = destination_name
-        self._wire_count = wire_count
-
-    @property
-    def side_of_tile(self) -> Side:
-        """The side of the tile where the port is located."""
-        return self._side_of_tile
-
-    @property
-    def term(self) -> bool:
-        """Whether the port is a termination port."""
-        return self._term
-
-    @property
-    def tile(self) -> "Tile | None":
-        """The tile this port belongs to, or None while the port is unattached."""
-        return self._tile
-
-    # Backward compatibility properties
-    @property
-    def wire_direction(self) -> Direction:
-        """Wire direction (backward compatibility)."""
-        return self._wire_direction
-
-    @property
-    def source_name(self) -> str:
-        """Source name (backward compatibility)."""
-        return self._source_name
-
-    @property
-    def x_offset(self) -> int:
-        """X-offset (backward compatibility)."""
-        return self._x_offset
-
-    @property
-    def y_offset(self) -> int:
-        """Y-offset (backward compatibility)."""
-        return self._y_offset
-
-    @property
-    def destination_name(self) -> str:
-        """Destination name (backward compatibility)."""
-        return self._destination_name
-
-    @property
-    def wire_count(self) -> int:
-        """Wire count (backward compatibility)."""
-        return self._wire_count
+    wire_direction: Direction = Direction.JUMP
+    source_name: str = ""
+    x_offset: int = 0
+    y_offset: int = 0
+    destination_name: str = ""
+    wire_count: int = 1
 
     def __repr__(self) -> str:
         """Return a string representation of the TilePort."""
-        name = f"{self.side_of_tile}"
         return (
-            f"TilePort({{{name}}} {self.io_direction.value} "
+            f"TilePort({{{self.side_of_tile}}} {self.io_direction.value} "
             f"{self.name}[{self.width - 1}:0])"
         )
 
@@ -433,6 +309,7 @@ class TilePort(Port):
         )
 
 
+@dataclass(frozen=True, eq=False, repr=False)
 class SlicedPort(Port):
     """A port that represents a slice of another port.
 
@@ -441,7 +318,7 @@ class SlicedPort(Port):
     selects the most significant bit. `expand()` still lists bits least
     significant first, matching `Port.expand()`.
 
-    Parameters
+    Attributes
     ----------
     original_port : Port
         The original port being sliced.
@@ -449,58 +326,39 @@ class SlicedPort(Port):
         The most significant bit index of the slice, inclusive.
     low : int
         The least significant bit index of the slice, inclusive.
-
-    Raises
-    ------
-    ValueError
-        If `low` is negative, if `high` is below `low`, or if `high` falls
-        outside the original port's width.
     """
 
-    _high: int
-    _low: int
-    _original_port: Port
+    original_port: Port
+    high: int
+    low: int
 
-    def __init__(
-        self,
-        original_port: Port,
-        high: int,
-        low: int,
-    ) -> None:
-        if low < 0:
-            raise ValueError(f"Slice low index must not be negative, got {low}")
-        if high < low:
-            raise ValueError(
-                f"Slice must be written high downto low, got high={high} low={low}"
-            )
-        if high >= original_port.width:
-            raise ValueError(
-                f"Slice high index {high} is outside the width of "
-                f"{original_port.name} ({original_port.width} bits)"
-            )
-        super().__init__(
-            original_port.name,
-            original_port.io_direction,
-            high - low + 1,
+    @classmethod
+    def of(cls, original_port: Port, *, high: int, low: int) -> Self:
+        """Return bits `high` down to `low` of `original_port`."""
+        return cls(
+            name=original_port.name,
+            io_direction=original_port.io_direction,
+            width=high - low + 1,
+            original_port=original_port,
+            high=high,
+            low=low,
         )
-        self._original_port = original_port
-        self._high = high
-        self._low = low
 
-    @property
-    def original_port(self) -> Port:
-        """The original port being sliced."""
-        return self._original_port
-
-    @property
-    def high(self) -> int:
-        """The most significant bit index of the slice, inclusive."""
-        return self._high
-
-    @property
-    def low(self) -> int:
-        """The least significant bit index of the slice, inclusive."""
-        return self._low
+    def __post_init__(self) -> None:
+        """Validate the slice bounds against the original port."""
+        if self.low < 0:
+            raise ValueError(f"Slice low index must not be negative, got {self.low}")
+        if self.high < self.low:
+            raise ValueError(
+                f"Slice must be written high downto low, "
+                f"got high={self.high} low={self.low}"
+            )
+        if self.high >= self.original_port.width:
+            raise ValueError(
+                f"Slice high index {self.high} is outside the width of "
+                f"{self.original_port.name} ({self.original_port.width} bits)"
+            )
+        super().__post_init__()
 
     def expand(self) -> list[str]:
         """Expand the slice into indexed wire names, least significant bit first."""
@@ -531,87 +389,58 @@ class SlicedPort(Port):
         }
 
 
+@dataclass(frozen=True, eq=False, repr=False)
 class BelPort(Port):
     """A port on a BEL (Basic Element of Logic).
 
-    Parameters
+    Attributes
     ----------
-    name : str
-        The name of the port.
-    io_direction : IO
-        The I/O direction (INPUT, OUTPUT, INOUT).
-    width : int
-        The bit width of the port.
     prefix : str
-        Prefix added to the port name. Defaults to "".
+        Prefix of the BEL, which `name` starts with. Defaults to "".
     external : bool
         Whether the port is exposed externally. Defaults to False.
     control : bool
         Whether the port is a control signal. Defaults to False.
-    is_clock : bool
-        Whether the port carries a clock. Defaults to False.
-    is_global : bool
-        Whether the port is driven by a fabric-wide signal. Defaults to False.
-    net : str
-        The net the port belongs to. Defaults to "", the global net.
     """
 
-    _prefix: str
-    _external: bool
-    _control: bool
+    prefix: str = ""
+    external: bool = False
+    control: bool = False
 
-    def __init__(
-        self,
-        name: str,
-        io_direction: IO,
-        width: int,
-        prefix: str = "",
-        external: bool = False,
-        control: bool = False,
-        is_clock: bool = False,
-        is_global: bool = False,
-        net: str = "",
-    ) -> None:
-        super().__init__(name, io_direction, width, is_clock, is_global, net)
-        self._prefix = prefix
-        self._external = external
-        self._control = control
+    def __post_init__(self) -> None:
+        """Require the port name to carry the BEL prefix."""
+        super().__post_init__()
+        if not self.name.startswith(self.prefix):
+            raise ValueError(
+                f"BEL port {self.name} does not start with prefix {self.prefix}"
+            )
 
     @property
-    def prefix(self) -> str:
-        """The prefix added to the port name."""
-        return self._prefix
+    def pin_name(self) -> str:
+        """The name a user design connects: the port name without its prefix.
 
-    @property
-    def external(self) -> bool:
-        """Whether the port is exposed externally."""
-        return self._external
+        The `UserCLK` port is called `CLK`.
+        """
+        name = self.name.removeprefix(self.prefix)
+        return "CLK" if name == "UserCLK" else name
 
-    @property
-    def control(self) -> bool:
-        """Whether the port is a control signal."""
-        return self._control
+    @classmethod
+    def free(cls, name: str, io_direction: IO) -> Self:
+        """Return a one-bit port without a prefix that belongs to no BEL.
 
-    def __repr__(self) -> str:
-        """Return a string representation of the BelPort."""
-        return f"BelPort({self.io_direction.value} {self.name}[{self.width - 1}:0])"
-
-    @property
-    def name(self) -> str:
-        """The port name including its prefix."""
-        return f"{self.prefix}{self._name}"
-
-    def expand(self) -> list[str]:
-        """Expand the port name into a list of strings based on the width.
+        Parameters
+        ----------
+        name : str
+            The port name.
+        io_direction : IO
+            The port direction.
 
         Returns
         -------
-        list[str]
-            A list of expanded port names.
+        Self
+            The port; a clock when `name` is `UserCLK`.
         """
-        if self.width == 1:
-            return [f"{self.name}"]
-        return [f"{self.name}[{i}]" for i in range(self.width)]
+        return cls(name, io_direction, 1, is_clock=name == "UserCLK")
 
     def serialize(self) -> dict:
         """Serialize the BEL port to a dictionary."""
@@ -622,48 +451,20 @@ class BelPort(Port):
         }
 
 
+@dataclass(frozen=True, eq=False, repr=False)
 class ConfigPort(Port):
     """A configuration port with features.
 
-    Parameters
+    Attributes
     ----------
-    name : str
-        The name of the port.
-    io_direction : IO
-        The I/O direction (INPUT, OUTPUT, INOUT).
-    width : int
-        The bit width of the port.
-    features : list[FeatureValue] | None
-        List of features associated with this port.
-        Defaults to None, which resolves to an empty list.
+    features : list[FeatureValue]
+        List of features associated with this port. Defaults to an empty list.
     feature_type : FeatureType
         The type of feature encoding. Defaults to FeatureType.ENUMERATE.
     """
 
-    _features: list[FeatureValue]
-    _feature_type: FeatureType
-
-    def __init__(
-        self,
-        name: str,
-        io_direction: IO,
-        width: int,
-        features: list[FeatureValue] | None = None,
-        feature_type: FeatureType = FeatureType.ENUMERATE,
-    ) -> None:
-        super().__init__(name, io_direction, width)
-        self._features = features if features is not None else []
-        self._feature_type = feature_type
-
-    @property
-    def features(self) -> list[FeatureValue]:
-        """The list of features associated with this port."""
-        return self._features
-
-    @property
-    def feature_type(self) -> FeatureType:
-        """The type of feature encoding."""
-        return self._feature_type
+    features: list[FeatureValue] = field(default_factory=list)
+    feature_type: FeatureType = FeatureType.ENUMERATE
 
     def __repr__(self) -> str:
         """Return a string representation of the ConfigPort."""
@@ -680,37 +481,17 @@ class ConfigPort(Port):
         }
 
 
+@dataclass(frozen=True, eq=False, repr=False)
 class SharedPort(Port):
     """A port shared between multiple BELs.
 
-    Parameters
+    Attributes
     ----------
-    name : str
-        The name of the port.
-    io_direction : IO
-        The I/O direction (INPUT, OUTPUT, INOUT).
-    width : int
-        The bit width of the port.
     shared_with : str
         Name of the entity this port is shared with. Defaults to "".
     """
 
-    _shared_with: str
-
-    def __init__(
-        self,
-        name: str,
-        io_direction: IO,
-        width: int,
-        shared_with: str = "",
-    ) -> None:
-        super().__init__(name, io_direction, width)
-        self._shared_with = shared_with
-
-    @property
-    def shared_with(self) -> str:
-        """Name of the entity this port is shared with."""
-        return self._shared_with
+    shared_with: str = ""
 
     def share_expand(self) -> list[str]:
         """Expand the port name into a list of strings based on the width.
@@ -720,19 +501,8 @@ class SharedPort(Port):
         list[str]
             A list of expanded port names using the shared_with name.
         """
-        expand = []
-        if self.width == 1:
-            expand.append(f"{self.shared_with}")
-        else:
-            for i in range(self.width):
-                expand.append(f"{self.shared_with}[{i}]")
-
-        return expand
+        return _expand_bus(self.shared_with, self.width)
 
     def serialize(self) -> dict:
         """Serialize the shared port to a dictionary."""
         return super().serialize() | {"shared_with": self.shared_with}
-
-
-# Type alias for any port type
-GenericPort = Port | TilePort | SlicedPort | BelPort | ConfigPort | SharedPort

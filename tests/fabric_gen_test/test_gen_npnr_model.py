@@ -165,19 +165,19 @@ def test_bel_lines_unknown_type_emits_no_timing_arcs() -> None:
     bel.name = "IO_1_bidirectional_frame_config_pass"
     bel.prefix = "A_"
     bel.input_ports = [
-        BelPort("I", IO.INPUT, 1, prefix="A_"),
-        BelPort("T", IO.INPUT, 1, prefix="A_"),
+        BelPort("A_I", IO.INPUT, 1, prefix="A_"),
+        BelPort("A_T", IO.INPUT, 1, prefix="A_"),
     ]
     bel.output_ports = [
-        BelPort("O", IO.OUTPUT, 1, prefix="A_"),
-        BelPort("Q", IO.OUTPUT, 1, prefix="A_"),
+        BelPort("A_O", IO.OUTPUT, 1, prefix="A_"),
+        BelPort("A_Q", IO.OUTPUT, 1, prefix="A_"),
     ]
     bel.external_input_ports = [
-        BelPort("O_top", IO.INPUT, 1, prefix="A_", external=True)
+        BelPort("A_O_top", IO.INPUT, 1, prefix="A_", external=True)
     ]
     bel.external_output_ports = [
-        BelPort("I_top", IO.OUTPUT, 1, prefix="A_", external=True),
-        BelPort("T_top", IO.OUTPUT, 1, prefix="A_", external=True),
+        BelPort("A_I_top", IO.OUTPUT, 1, prefix="A_", external=True),
+        BelPort("A_T_top", IO.OUTPUT, 1, prefix="A_", external=True),
     ]
     bel.bel_feature_map = {}
     bel.with_user_clk = False
