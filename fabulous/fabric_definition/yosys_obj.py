@@ -271,7 +271,8 @@ class YosysJson:
 
         # VHDL is elaborated to Verilog by GHDL first; Verilog/SystemVerilog is
         # read by Yosys directly.
-        if self.src_path.suffix in {".vhd", ".vhdl"}:
+        is_vhdl = self.src_path.suffix in {".vhd", ".vhdl"}
+        if is_vhdl:
             models_pack = get_context().models_pack
             if models_pack is None:
                 raise ValueError(
@@ -291,7 +292,7 @@ class YosysJson:
         self.models = o.get("models", {})
 
         # Post-process VHDL file for now. Once VHDL is updated, we can remove this.
-        if self.src_path.suffix in [".vhd", ".vhdl"]:
+        if is_vhdl:
             vhdl_content = self.src_path.read_text()
 
             if r := re.search(r"entity\s+(\w+)\s+is", vhdl_content):
@@ -306,47 +307,34 @@ class YosysJson:
                 )
 
             if r := re.search(r"\(\*.*?BelMap(.*?) \*\)", vhdl_content):
-                res = r.group(1).split(",")
-                res = [x.strip() for x in res]
-                res = [x for x in res if x]  # Remove empty strings
-                res = dict(x.split("=", 1) for x in res)
+                entries = [x.strip() for x in r.group(1).split(",")]
+                res = dict(x.split("=", 1) for x in entries if x)
                 # FIXME: This is a workaround for the VHDL parser until GHDL
                 # fixes the issue that all attributes are converted to lowercase.
                 # https://github.com/ghdl/ghdl/issues/3067
-                _update_dict_ignore_case(module.attributes, res)
                 _update_dict_ignore_case(
-                    module.attributes, {"BelMap": True, "FABulous": True}
+                    module.attributes, res | {"BelMap": True, "FABulous": True}
                 )
 
             # because yosys reverses the order of attributes, we need to do the same
             module.attributes = dict(reversed(list(module.attributes.items())))
 
-            ports_entry = []
             port_start = False
-            for i in vhdl_content.splitlines():
-                if re.search(r"^\s*port \(", i, flags=re.IGNORECASE):
+            for line in vhdl_content.splitlines():
+                if re.search(r"^\s*port \(", line, flags=re.IGNORECASE):
                     port_start = True
-                if port_start and re.search(r"^\s*\);\s*", i):
+                if port_start and re.search(r"^\s*\);\s*", line):
                     port_start = False
-                if port_start:
-                    ports_entry.append(i)
-
-            for p in ports_entry:
-                if r := re.search(r"(\w+)\s*:.*? --\s*\(\* (.*?) \*\)", p):
-                    port_name = r.group(1)
-                    attribute_entries = r.group(2).split(",")
-                    module.netnames[port_name].attributes.update(
-                        {x.strip(): 1 for x in attribute_entries}
+                if not port_start:
+                    continue
+                if r := re.search(r"(\w+)\s*:.*? --\s*\(\* (.*?) \*\)", line):
+                    module.netnames[r.group(1)].attributes.update(
+                        {x.strip(): 1 for x in r.group(2).split(",")}
                     )
-                if r := re.search(r"(\w+)\s*:.*? --.*", p):
-                    port_name = r.group(1)
-
-                    if "EXTERNAL" in p:
-                        module.netnames[port_name].attributes["EXTERNAL"] = 1
-                    if "SHARED_PORT" in p:
-                        module.netnames[port_name].attributes["SHARED_PORT"] = 1
-                    if "GLOBAL" in p:
-                        module.netnames[port_name].attributes["GLOBAL"] = 1
+                if r := re.search(r"(\w+)\s*:.*? --.*", line):
+                    for attribute in ("EXTERNAL", "SHARED_PORT", "GLOBAL"):
+                        if attribute in line:
+                            module.netnames[r.group(1)].attributes[attribute] = 1
 
     def get_top_module(self) -> tuple[str, YosysModule]:
         """Find and return the top-level module in the design.
@@ -375,25 +363,6 @@ class YosysJson:
                 logger.info(f"No top module found, using blackbox module '{name}'")
                 return name, module
         raise ValueError("No top module found in Yosys JSON")
-
-    def is_top_module_net(self, net: int) -> bool:
-        """Check if a net ID corresponds to a top-level module port.
-
-        Parameters
-        ----------
-        net : int
-            Net ID to check.
-
-        Returns
-        -------
-        bool
-            True if the net is connected to a top module port, False otherwise.
-        """
-        for module in self.modules.values():
-            for p_detail in module.ports.values():
-                if net in p_detail.bits:
-                    return True
-        return False
 
     def get_net_port_src_sinks(
         self, net: int
@@ -476,5 +445,6 @@ def _update_dict_ignore_case(
             # overwrite existing key (case-insensitive)
             original.pop(lower_original[lower_key])
         original[key] = value
+        lower_original[lower_key] = key
 
     return original
