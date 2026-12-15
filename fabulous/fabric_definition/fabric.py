@@ -303,14 +303,9 @@ class Fabric:
         # Order ports by channel, not CSV row, so abutting tiles list a shared edge
         # alike. Grid cells and subtiles are copies, so each is sorted. The switch
         # matrix keeps its read order, which fixes the config bit layout.
-        source_of = {dst: src for src, dst in self.common_wire_pair}
-        dest_of = dict(self.common_wire_pair)
-
         def channel_key(port: TilePort) -> tuple[Direction, str]:
-            source = (
-                source_of.get(port.destination_name, port.destination_name)
-                if port.source_name == NULL_PORT_NAME
-                else port.source_name
+            source, _ = resolve_wire_pair(
+                self.common_wire_pair, port.source_name, port.destination_name
             )
             return port.wire_direction, source
 
@@ -446,8 +441,11 @@ class Fabric:
                         port.source_name != NULL_PORT_NAME
                         and port.destination_name == NULL_PORT_NAME
                     ):
-                        source_name = port.source_name
-                        dest_name = dest_of.get(source_name, source_name)
+                        source_name, dest_name = resolve_wire_pair(
+                            self.common_wire_pair,
+                            port.source_name,
+                            port.destination_name,
+                        )
 
                         value = min(max(port.x_offset, -1), 1)
                         dest_tile_x = f"X{x + value}Y{y + port.y_offset}"

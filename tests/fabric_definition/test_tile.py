@@ -1,7 +1,10 @@
 """Tests for Tile methods — notably pin-count and min-die-area computation."""
 
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+
+import pytest
 
 from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.define import IO, Direction, Side
@@ -129,3 +132,22 @@ class TestGetMinDieArea:
         )
         # 4 pins × 2 thickness + 2 offset = 10 tracks × 0.5 pitch = 5.0 um
         assert mw == Decimal("5.0")
+
+
+@pytest.mark.parametrize(
+    "list_of",
+    [
+        pytest.param(lambda tile: tile.ports_info, id="ports_info"),
+        pytest.param(lambda tile: tile.bels, id="bels"),
+        pytest.param(lambda tile: tile.gen_ios, id="gen_ios"),
+        pytest.param(lambda tile: tile.wire_list, id="wire_list"),
+    ],
+)
+def test_copy_for_placement_owns_its_lists(
+    list_of: Callable[[Tile], list[object]],
+) -> None:
+    """Extending a list of the tile definition leaves its placements unchanged."""
+    tile = _mk_tile(ports=[])
+    placement = tile.copy_for_placement()
+    list_of(tile).append(object())
+    assert list_of(placement) == []

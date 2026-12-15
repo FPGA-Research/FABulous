@@ -165,19 +165,20 @@ class Tile:
         return self.name == __o.name
 
     def copy_for_placement(self) -> Self:
-        """Return a placement copy sharing immutable tile metadata.
+        """Return a copy of the tile for one grid position.
 
-        Grid cells need their own `wire_list` and top-level containers, while
-        `switch_matrix`, `bels`, `gen_ios`, `ports_info` entries, and
-        `config_mem` are read-only tile definitions shared across placements.
+        The copy has its own lists and an empty `wire_list`. The ports, BELs,
+        switch matrix and configuration memory in it are shared with this tile.
 
         Returns
         -------
         Self
-            A `Tile` copy ready to be placed in the fabric grid.
+            The tile to place in the fabric grid.
         """
         tile_copy = copy(self)
         tile_copy.ports_info = list(self.ports_info)
+        tile_copy.bels = list(self.bels)
+        tile_copy.gen_ios = list(self.gen_ios)
         tile_copy.wire_list = []
         tile_copy.pin_order_config = dict(self.pin_order_config)
         return tile_copy
