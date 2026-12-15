@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 from fabulous.fabric_definition.define import Direction
 
+_TILE_NAME_RE = re.compile(r"^X\d+Y\d+$")
+
 
 @dataclass(frozen=True, eq=True)
 class Wire:
@@ -83,22 +85,15 @@ class Wire:
         ValueError
             If source or destination tile names are invalid for non-zero offsets.
         """
-
-        def valid_source_destination(name: str) -> bool:
-            """Check if the source or destination tile name is valid."""
-            if self.x_offset == 0 and self.y_offset == 0:
-                return True
-            if not name:
-                return True
-            return re.match(r"^X\d+Y\d+$", name) is not None
-
-        if not valid_source_destination(self.source_tile):
+        if self.x_offset == 0 and self.y_offset == 0:
+            return
+        if self.source_tile and _TILE_NAME_RE.match(self.source_tile) is None:
             raise ValueError(
                 f"Invalid source tile name: {self.source_tile} for wire {self}, "
                 "your source is located out side of the fabric, please check the "
                 "source and destination port offset."
             )
-        if not valid_source_destination(self.destination_tile):
+        if self.destination_tile and _TILE_NAME_RE.match(self.destination_tile) is None:
             raise ValueError(
                 f"Invalid destination tile name: {self.destination_tile} for wire "
                 f"{self}, "

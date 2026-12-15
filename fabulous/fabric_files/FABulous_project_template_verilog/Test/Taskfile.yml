@@ -180,9 +180,9 @@ tasks:
         {{.TESTBENCH}}.v
       - >-
         vvp {{.BUILD_DIR}}/{{.DESIGN}}.vvp
-        +output_waveform={{.BUILD_DIR}}/{{.DESIGN}}.{{.WAVEFORM_TYPE}}
+        {{if ne .WAVEFORM_TYPE "none"}}+output_waveform={{.BUILD_DIR}}/{{.DESIGN}}.{{.WAVEFORM_TYPE}}{{end}}
         +bitstream_hex={{.BUILD_DIR}}/{{.DESIGN}}.hex
-        {{if eq .WAVEFORM_TYPE "fst"}}-fst{{end}}
+        {{if eq .WAVEFORM_TYPE "fst"}}-fst{{else if eq .WAVEFORM_TYPE "none"}}-none{{end}}
 
   run-simulation-xsim:
     desc: Run simulation using AMD Vivado xsim
@@ -250,9 +250,9 @@ tasks:
         {{.TESTBENCH}}.v
       - >-
         vvp {{.BUILD_DIR}}/{{.DESIGN}}_gl.vvp
-        +output_waveform={{.BUILD_DIR}}/{{.DESIGN}}_gl.{{.WAVEFORM_TYPE}}
+        {{if ne .WAVEFORM_TYPE "none"}}+output_waveform={{.BUILD_DIR}}/{{.DESIGN}}_gl.{{.WAVEFORM_TYPE}}{{end}}
         +bitstream_hex={{.BUILD_DIR}}/{{.DESIGN}}.hex
-        {{if eq .WAVEFORM_TYPE "fst"}}-fst{{end}}
+        {{if eq .WAVEFORM_TYPE "fst"}}-fst{{else if eq .WAVEFORM_TYPE "none"}}-none{{end}}
 
   run-emulation:
     desc: Run emulation using Icarus Verilog (iverilog)
@@ -269,9 +269,9 @@ tasks:
         {{.TESTBENCH}}.v
       - >-
         vvp {{.BUILD_DIR}}/{{.DESIGN}}.vvp
-        +output_waveform={{.BUILD_DIR}}/{{.DESIGN}}.{{.WAVEFORM_TYPE}}
+        {{if ne .WAVEFORM_TYPE "none"}}+output_waveform={{.BUILD_DIR}}/{{.DESIGN}}.{{.WAVEFORM_TYPE}}{{end}}
         +bitstream_hex={{.BUILD_DIR}}/{{.DESIGN}}.hex
-        {{if eq .WAVEFORM_TYPE "fst"}}-fst{{end}}
+        {{if eq .WAVEFORM_TYPE "fst"}}-fst{{else if eq .WAVEFORM_TYPE "none"}}-none{{end}}
 
   gtkwave:
     desc: Open waveform in GTKWave

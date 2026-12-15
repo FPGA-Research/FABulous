@@ -41,17 +41,9 @@ def load_bit_mapping() -> dict:
 
 async def initialize_configmem(dut: ConfigMemDUT) -> None:
     """Initialize ConfigMem by setting all bits to 0 using frame strobing."""
-    # Set FrameData to 0
     dut.FrameData.value = 0
-
-    # Strobe all available frames to initialize ConfigBits to 0
-    max_frames = len(dut.FrameStrobe)
-    for frame_idx in range(max_frames):
-        frame_strobe_val = 1 << frame_idx
-        dut.FrameStrobe.value = frame_strobe_val
-        await Timer(10, unit="ps")
-
-    # Deassert all strobes
+    dut.FrameStrobe.value = (1 << len(dut.FrameStrobe)) - 1
+    await Timer(10, unit="ps")
     dut.FrameStrobe.value = 0
     await Timer(10, unit="ps")
 
@@ -89,40 +81,35 @@ async def cocotb_test_configmem_settings(dut: ConfigMemDUT) -> None:
             mapping_key = f"{frame_idx}, {framedata_bit_idx}"
 
             if mapping_key in bit_mapping:
-                # This FrameData bit should map to a specific ConfigBit
                 expected_config_bit = bit_mapping[mapping_key]
+                expected_mask = 1 << expected_config_bit
+                all_ones = (1 << configbits_width) - 1
 
-                assert dut.ConfigBits[expected_config_bit].value == 1, (
+                actual_bits = int(dut.ConfigBits.value)
+                assert actual_bits == expected_mask, (
                     f"Frame {frame_idx}, FrameData bit {framedata_bit_idx}: "
-                    f"Expected ConfigBits[{expected_config_bit}] to be 1, "
-                    f"but got {dut.ConfigBits[expected_config_bit].value}"
+                    f"Expected only ConfigBits[{expected_config_bit}] set "
+                    f"(0x{expected_mask:x}), got 0x{actual_bits:x}"
                 )
 
-                assert dut.ConfigBits_N[expected_config_bit].value == 0, (
+                actual_bits_n = int(dut.ConfigBits_N.value)
+                assert actual_bits_n == (all_ones ^ expected_mask), (
                     f"Frame {frame_idx}, FrameData bit {framedata_bit_idx}: "
-                    f"Expected ConfigBits_N[{expected_config_bit}] to be 0, "
-                    f"but got {dut.ConfigBits_N[expected_config_bit].value}"
+                    f"Expected ConfigBits_N == 0x{all_ones ^ expected_mask:x}, "
+                    f"got 0x{actual_bits_n:x}"
                 )
-
-                # Check that no other ConfigBits are set
-                for config_bit_idx in range(configbits_width):
-                    if config_bit_idx != expected_config_bit:
-                        assert dut.ConfigBits[config_bit_idx].value == 0, (
-                            f"Frame {frame_idx}, FrameData bit {framedata_bit_idx}: "
-                            f"Unexpected ConfigBits[{config_bit_idx}] is set"
-                        )
 
                 # Test latch behavior - deassert strobe and verify value is maintained
                 dut.FrameStrobe[frame_idx].value = 0
                 await Timer(10, unit="ps")
 
-                assert dut.ConfigBits[expected_config_bit].value == 1, (
+                assert int(dut.ConfigBits.value) == expected_mask, (
                     f"Frame {frame_idx}, FrameData bit {framedata_bit_idx}: "
                     f"ConfigBits[{expected_config_bit}] should maintain value when "
                     "strobe deasserted"
                 )
             else:
-                assert dut.ConfigBits.value == 0, (
+                assert int(dut.ConfigBits.value) == 0, (
                     f"Frame {frame_idx}, FrameData bit {framedata_bit_idx}: "
                     "No mapping found, all ConfigBits should be 0"
                 )

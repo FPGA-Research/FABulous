@@ -6,12 +6,14 @@ functional fault and accept every edit that preserves behaviour.
 
 import shutil
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import pytest
 
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabulous_settings import init_context
+from tests.equivalence import Design, parse_project
 from tests.reference_test.reference_projects_test import (
     load_reference_projects_config,
 )
@@ -27,6 +29,7 @@ MODELS_PACKS = {
     HDLType.VERILOG: Path("Fabric/models_pack.v"),
     HDLType.VHDL: Path("Fabric/models_pack.vhdl"),
 }
+TOP = "eFPGA_top"
 SWITCH_MATRIX = "Tile/LUT4AB/LUT4AB_switch_matrix.v"
 CONFIG_MEM = "Tile/LUT4AB/LUT4AB_ConfigMem.v"
 BEL = "Tile/LUT4AB/LUT4c_frame_config_dffesr.v"
@@ -413,10 +416,32 @@ def apply_edits(project: Path, edits: tuple[Edit, ...]) -> None:
         path.write_text(text.replace(edit.old, edit.new))
 
 
+@pytest.fixture(scope="module")
+def gold_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Directory that holds the parsed references for the whole module."""
+    return tmp_path_factory.mktemp("gold")
+
+
+@cache
+def parse_reference(reference: Path, language: HDLType, gold_dir: Path) -> Design:
+    """Parse the unedited `reference` once for all mutations of its language."""
+    work_dir = gold_dir / language
+    work_dir.mkdir()
+    return parse_project(
+        project=reference,
+        models_pack=reference / MODELS_PACKS[language],
+        language=language,
+        top=TOP,
+        work_dir=work_dir,
+        tag="gold",
+    )
+
+
 @pytest.mark.parametrize("mutation", MUTATIONS, ids=lambda mutation: mutation.name)
 def test_checker_verdict(
     mutation: Mutation,
     config_path: Path,
+    gold_dir: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -441,13 +466,15 @@ def test_checker_verdict(
     monkeypatch.setenv("FAB_PROJ_LANG", language.upper())
     init_context(mutated)
 
+    work_dir = tmp_path / "equivalence"
+    work_dir.mkdir()
     failures = check_rtl_equivalence(
-        reference=reference,
+        gold=parse_reference(reference, language, gold_dir),
         regenerated=mutated,
         models_pack=MODELS_PACKS[language],
         language=language,
-        top="eFPGA_top",
-        work_dir=tmp_path / "equivalence",
+        top=TOP,
+        work_dir=work_dir,
     )
 
     assert bool(failures) == mutation.functional, failures

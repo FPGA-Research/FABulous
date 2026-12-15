@@ -1,7 +1,6 @@
 """Contains functions for parsing CSV files related to the fabric definition."""
 
 import re
-from copy import deepcopy
 from pathlib import Path
 
 from loguru import logger
@@ -744,7 +743,7 @@ def parse_supertiles_csv(file_name: Path, tile_dic: dict[str, Tile]) -> list[Sup
                     continue
                 if j in tile_dic:
                     tile_dic[j].part_of_super_tile = True
-                    t = deepcopy(tile_dic[j])
+                    t = tile_dic[j].copy_for_placement()
                     row.append(t)
                     if t not in tiles:
                         tiles.append(t)
@@ -1156,7 +1155,7 @@ def parse_fabric_csv(file_name: str | Path) -> Fabric:
         fabric_line = []
         for i in fabric_line_tmp:
             if i in tile_dic:
-                fabric_line.append(deepcopy(tile_dic[i]))
+                fabric_line.append(tile_dic[i].copy_for_placement())
                 used_tile.add(i)
             elif i == "Null" or i == "NULL" or i == "None":
                 fabric_line.append(None)

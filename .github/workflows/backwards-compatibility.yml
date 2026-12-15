@@ -16,14 +16,8 @@ permissions:
   contents: read
 
 jobs:
-  # NOTE: This workflow intentionally uses two separate jobs instead of two
-  # steps calling the same composite action in one job.
-  # Calling a composite action twice in the same job causes a GitHub Actions
-  # runner bug: Node.js actions inside it (setup-python, cache, setup-ghdl)
-  # register post-run handlers that break on duplicate step indices, producing
-  # "Index was out of range" errors in the post-run phase.
-  generate_old_project:
-    name: Generate old project (${{ matrix.name }})
+  run_simulation:
+    name: Run simulation with PR branch against base project (${{ matrix.name }})
     # ghdl/setup-ghdl reads its OS matrix from the GHDL release inventory.json; v6.0.0 has no Ubuntu 26.04 build.
     runs-on: ubuntu-24.04
     strategy:
@@ -35,39 +29,17 @@ jobs:
             type: vhdl
     steps:
       - uses: actions/checkout@v7
+      - name: Checkout base branch
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.base_ref }}
+          path: _base_repo
       - uses: ./.github/actions/prepare_FABulous_container
       - name: Generate project with base branch FABulous
         run: |
-          uv run FABulous -c /tmp/demo_${{ matrix.type }} -w ${{ matrix.type }}
-      - name: Upload generated project
-        uses: actions/upload-artifact@v7
-        with:
-          name: demo-${{ matrix.type }}-base
-          path: /tmp/demo_${{ matrix.type }}
-          include-hidden-files: true
-
-  run_simulation:
-    name: Run simulation with PR branch against base project (${{ matrix.name }})
-    needs: generate_old_project
-    # ghdl/setup-ghdl reads its OS matrix from the GHDL release inventory.json; v6.0.0 has no Ubuntu 26.04 build.
-    runs-on: ubuntu-24.04
-    strategy:
-      matrix:
-        include:
-          - name: Verilog
-            type: verilog
-          - name: VHDL
-            type: vhdl
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/prepare_FABulous_container
-      - name: Download base project
-        uses: actions/download-artifact@v8
-        with:
-          name: demo-${{ matrix.type }}-base
-          path: /tmp/demo_${{ matrix.type }}
+          uv sync --directory _base_repo --python "$pythonLocation/bin/python" --locked --no-dev
+          uv run --directory _base_repo --no-sync FABulous -c /tmp/demo_${{ matrix.type }} -w ${{ matrix.type }}
+          rm -rf _base_repo
       - name: Run fabric generator flow and simulation with FABulous makefile
         run: |
           cd /tmp/demo_${{ matrix.type }}/Test
