@@ -125,6 +125,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.install == 'true'
     uses: ./.github/workflows/install-check.yml
+    with:
+      source: checkout
     secrets: inherit
 
   # The single required status check on `main`. It must wait via `needs:`

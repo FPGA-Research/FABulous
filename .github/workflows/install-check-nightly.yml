@@ -1,0 +1,73 @@
+name: Nightly install check
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install_check:
+    name: ${{ matrix.source }}
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [checkout, pypi]
+    uses: ./.github/workflows/install-check.yml
+    with:
+      source: ${{ matrix.source }}
+
+  unlocked_tests:
+    name: Tests with unlocked dependencies
+    runs-on: k3s-fab-install-unlocked-tests
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prepare container environment
+        uses: ./.github/actions/prepare_FABulous_container
+        with:
+          additional_system_packages: "iverilog"
+
+      - name: Upgrade every dependency past uv.lock
+        run: |
+          uv lock --upgrade
+          uv sync
+          git diff --stat uv.lock
+
+      - name: Run pytest
+        run: uv run pytest -v
+
+  notify_nightly_failure:
+    name: Report nightly failure
+    needs: [install_check, unlocked_tests]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: k3s-fab-install-notify
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create issue on failure
+        uses: ./.github/actions/create_failure_issue
+        with:
+          title: Nightly install check failed
+          labels: nightly-failure,ci
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          body: |
+            ## Nightly install check failed
+
+            Installing FABulous without uv.lock, or testing against the newest
+            dependency releases, failed. Users installing with `uv tool install` or
+            `pip install` are likely hitting the same error.
+
+            **Workflow Run:** ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            ### Action Items
+            - [ ] Find the dependency release that broke it in the "Show resolved dependency versions" / "Upgrade every dependency past uv.lock" step
+            - [ ] If the `pypi` leg failed, the published release is broken for users: cap the dependency and cut a patch release
+
+            ---
+            *Automatically created by the nightly install check workflow*
