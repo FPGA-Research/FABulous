@@ -22,7 +22,7 @@ concurrency:
 jobs:
   changes:
     name: Detect changed paths
-    runs-on: k3s-fab-ci-changes
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
@@ -131,7 +131,7 @@ jobs:
   all-clean:
     if: always()
     needs: [changes, pre-commit, pytest, backwards-compat, nix-env, docs, install-check]
-    runs-on: k3s-fab-ci-all-clean
+    runs-on: ubuntu-latest
     steps:
       - name: Report dependency results
         run: |
