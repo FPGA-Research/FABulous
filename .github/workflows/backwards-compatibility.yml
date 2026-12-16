@@ -24,7 +24,6 @@ jobs:
   # "Index was out of range" errors in the post-run phase.
   generate_old_project:
     name: Generate old project (${{ matrix.name }})
-    # ghdl/setup-ghdl reads its OS matrix from the GHDL release inventory.json; v6.0.0 has no Ubuntu 26.04 build.
     runs-on: k3s-fab-bc-generate-old-project
     strategy:
       matrix:
@@ -51,7 +50,6 @@ jobs:
   run_simulation:
     name: Run simulation with PR branch against base project (${{ matrix.name }})
     needs: generate_old_project
-    # ghdl/setup-ghdl reads its OS matrix from the GHDL release inventory.json; v6.0.0 has no Ubuntu 26.04 build.
     runs-on: k3s-fab-bc-run-simulation
     strategy:
       matrix:

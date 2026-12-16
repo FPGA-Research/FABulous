@@ -2,8 +2,7 @@ name: Nightly GDS Flow CI
 
 on:
   schedule:
-    # Run every night at 2 AM UTC (offset from dependency test at midnight)
-    - cron: "0 2 * * *"
+    - cron: "0 5 * * *"
   workflow_dispatch:
 
 permissions:

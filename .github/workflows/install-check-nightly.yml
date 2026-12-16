@@ -43,7 +43,7 @@ jobs:
     name: Report nightly failure
     needs: [install_check, unlocked_tests]
     if: failure() && github.event_name == 'schedule'
-    runs-on: k3s-fab-install-notify
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write

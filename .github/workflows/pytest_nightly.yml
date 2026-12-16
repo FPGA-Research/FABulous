@@ -97,7 +97,7 @@ jobs:
     name: Report nightly failure
     needs: full_suite
     if: failure() && github.event_name == 'schedule'
-    runs-on: k3s-fab-pytest-notify
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
