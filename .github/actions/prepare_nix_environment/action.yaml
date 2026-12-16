@@ -22,8 +22,8 @@ inputs:
 runs:
   using: "composite"
   steps:
-    # Self-hosted runners carry a preinstalled multi-user Nix with a persistent store
-    # and no sudo, so the install, disk cleanup and store cache steps are hosted-only.
+    # Self-hosted jobs run in a fresh VM whose image has Nix, so the install, disk
+    # cleanup and store cache steps are hosted-only.
     - name: Install Nix
       if: ${{ runner.environment == 'github-hosted' }}
       uses: nixbuild/nix-quick-install-action@v36

@@ -73,35 +73,3 @@ def pytest_configure(config: pytest.Config) -> None:
         raise FileNotFoundError(
             f"Reference projects config file not found: {_session_config.projects_conf}"
         )
-
-
-def pytest_addoption(parser: pytest.Parser) -> None:
-    """Add custom command line options."""
-    parser.addoption(
-        "--download-projects",
-        action="store_true",
-        default=True,
-        help="Download or update reference projects before running tests",
-    )
-    parser.addoption(
-        "--repo-url",
-        action="store",
-        default="https://github.com/FPGA-Research/FABulous-demo-projects.git",
-        help="GitHub repository URL for reference projects",
-    )
-    parser.addoption(
-        "--projects-dir",
-        action="store",
-        default=str(Path(__file__).parent / "FABulous-demo-projects"),
-        help="Local directory for reference projects",
-    )
-    parser.addoption(
-        "--reference-projects-config",
-        action="store",
-        default=str(
-            Path(__file__).parent
-            / "FABulous-demo-projects"
-            / "reference_projects_config.yaml"
-        ),
-        help="Reference projects configuration file path",
-    )

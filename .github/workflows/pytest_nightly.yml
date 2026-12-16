@@ -1,0 +1,125 @@
+name: Nightly pytest
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restore_test_durations:
+    name: Restore test durations
+    runs-on: k3s-fab-pytest-restore-durations
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/restore_test_durations
+
+  full_suite:
+    name: Full suite (${{ matrix.environment }}, ${{ matrix.shard }})
+    needs: restore_test_durations
+    runs-on: k3s-fab-pytest-nightly
+    timeout-minutes: 60
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [container, nix]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        include:
+          - environment: container
+            pytest: uv run pytest -m "not gl and not nix_devshell"
+          - environment: nix
+            pytest: nix develop --command pytest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download test durations
+        uses: actions/download-artifact@v8
+        with:
+          name: test-durations-before
+
+      - name: Prepare container environment
+        if: matrix.environment == 'container'
+        uses: ./.github/actions/prepare_FABulous_container
+        with:
+          additional_system_packages: "iverilog"
+
+      - name: Prepare Nix environment
+        if: matrix.environment == 'nix'
+        uses: ./.github/actions/prepare_nix_environment
+
+      - name: Run pytest
+        run: >-
+          ${{ matrix.pytest }} --splits 8 --group ${{ matrix.shard }}
+          --store-durations --clean-durations -v -x --runslow
+
+      - name: Upload test durations
+        if: github.run_attempt == 1
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-durations-after-partial-${{ matrix.environment }}-${{ matrix.shard }}
+          path: .test_durations
+          if-no-files-found: error
+          include-hidden-files: true
+
+  cache_test_durations:
+    name: Cache test durations
+    needs: full_suite
+    if: github.run_attempt == 1 && (success() || failure())
+    runs-on: k3s-fab-pytest-cache-durations
+    steps:
+      - name: Download the container shards' test durations
+        uses: actions/download-artifact@v8
+        with:
+          pattern: test-durations-after-partial-container-*
+
+      - name: Merge test durations
+        run: jq -sS add test-durations-after-partial-container-*/.test_durations > /tmp/.test_durations_cached
+
+      - name: Upload merged test durations
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-durations-after
+          path: /tmp/.test_durations_cached
+          if-no-files-found: error
+          include-hidden-files: true
+
+      - name: Cache merged test durations
+        uses: actions/cache/save@v6
+        with:
+          path: /tmp/.test_durations_cached
+          key: tests-durations-${{ github.sha }}
+
+  notify_nightly_failure:
+    name: Report nightly failure
+    needs: full_suite
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create issue on failure
+        uses: ./.github/actions/create_failure_issue
+        with:
+          title: Nightly pytest suite failed
+          labels: nightly-failure,ci
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          body: |
+            ## Nightly pytest suite failed
+
+            The scheduled full test run (container + Nix devshell) failed.
+
+            **Workflow Run:** ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            ### Action Items
+            - [ ] Check which matrix leg failed (`container` vs `nix`) in the run above
+            - [ ] If only `nix` failed, look for devshell / flake drift against the container env
+
+            ---
+            *Automatically created by the nightly pytest workflow*

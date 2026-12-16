@@ -22,6 +22,13 @@ from tests.reference_test.helpers import (
     run_shell_commands,
 )
 
+HIGH_MEMORY_PROJECTS = frozenset(
+    {
+        "diff_2.2.0.post_upgrade_vhdl_reference_sim",
+        "diff_2.2_dsp_top_vhdl_reference_sim",
+    }
+)
+
 
 class ReferenceProject(NamedTuple):
     """Configuration for a reference project test."""
@@ -108,7 +115,17 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         assert active_projects, "No active reference projects found in config."
 
         metafunc.parametrize(
-            "ref_project", active_projects, ids=[p.name for p in active_projects]
+            "ref_project",
+            [
+                pytest.param(
+                    project,
+                    id=project.name,
+                    marks=[pytest.mark.high_memory]
+                    if project.name in HIGH_MEMORY_PROJECTS
+                    else [],
+                )
+                for project in active_projects
+            ],
         )
     else:
         raise RuntimeError("No 'project' fixture found in test function.")

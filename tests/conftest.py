@@ -1,15 +1,20 @@
 """Global pytest configuration and fixtures for all FABulous tests."""
 
+import argparse
+import atexit
 import os
 import shutil
 from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from pathlib import Path
+from types import MethodType
 from typing import Protocol
 
 import pytest
 from _pytest.logging import LogCaptureFixture
 from cocotb_tools.runner import get_runner
 from loguru import logger
+from prompt_toolkit.filters import emacs_insert_mode, vi_insert_mode
 
 import fabulous.fabulous
 import fabulous.fabulous_settings
@@ -309,6 +314,33 @@ def pytest_addoption(parser: pytest.Parser) -> None:  # type: ignore[name-define
         default=False,
         help="enable Verilator structural coverage for Verilog BEL tests",
     )
+    demo_projects_dir = (
+        Path(__file__).parent / "reference_test" / "FABulous-demo-projects"
+    )
+    parser.addoption(
+        "--download-projects",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Download or update reference projects before running tests",
+    )
+    parser.addoption(
+        "--repo-url",
+        action="store",
+        default="https://github.com/FPGA-Research/FABulous-demo-projects.git",
+        help="GitHub repository URL for reference projects",
+    )
+    parser.addoption(
+        "--projects-dir",
+        action="store",
+        default=str(demo_projects_dir),
+        help="Local directory for reference projects",
+    )
+    parser.addoption(
+        "--reference-projects-config",
+        action="store",
+        default=str(demo_projects_dir / "reference_projects_config.yaml"),
+        help="Reference projects configuration file path",
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:  # type: ignore[name-defined]
@@ -477,6 +509,35 @@ def cleanup_logger() -> Generator[None]:
     """
     yield
     logger.remove()
+
+
+@contextmanager
+def released_repls() -> Generator[None]:
+    """Keep cmd2 from holding each REPL that the block builds until interpreter exit.
+
+    Skips the ``atexit`` history hook, and clears the prompt_toolkit cache that holds
+    the filter of the REPL's Tab key.
+    """
+    register = atexit.register
+
+    def register_unless_repl(
+        func: Callable[..., object], *args: object, **kwargs: object
+    ) -> Callable[..., object]:
+        if isinstance(func, MethodType) and isinstance(func.__self__, FABulousREPL):
+            return func
+        return register(func, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(atexit, "register", register_unless_repl)
+        yield
+    (emacs_insert_mode | vi_insert_mode)._and_cache.clear()  # noqa: SLF001 - no public way to clear it
+
+
+@pytest.fixture(autouse=True)
+def release_repls() -> Generator[None]:
+    """Let the garbage collector free each REPL once its test ends."""
+    with released_repls():
+        yield
 
 
 @pytest.fixture

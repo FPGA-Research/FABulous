@@ -4,11 +4,13 @@ This module contains tests for various CLI commands including fabric generation,
 generation, bitstream creation, simulation execution, and GUI commands.
 """
 
+import gc
 import os
 import shutil
 import subprocess
 import sys
 import tkinter as tk
+import weakref
 from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
@@ -32,6 +34,7 @@ from fabulous.fabulous_repl.helper import create_project, setup_logger
 from fabulous.fabulous_settings import get_context, init_context, reset_context
 from tests.conftest import (
     normalize_and_check_for_errors,
+    released_repls,
     run_cmd,
     use_core_only_plugins,
 )
@@ -39,6 +42,15 @@ from tests.fabric_gen_test.test_fabric_automation import MULADD_SRC, MULADD_VHDL
 from tests.repl_test.conftest import MOCK_COMPLETED_PROCESS, TILE, find_task_calls
 
 SIM_CMD = "run_simulation fst ./user_design/sequential_16bit_en.bin"
+
+
+def test_a_discarded_repl_is_garbage_collected(fabulous_project: Path) -> None:
+    """A REPL that nothing uses any more must not stay in memory with its fabric."""
+    init_context(fabulous_project)
+    with released_repls():
+        repl = weakref.ref(FABulousREPL("verilog", interactive=False))
+    gc.collect()
+    assert repl() is None
 
 
 def test_load_fabric(cli: FABulousREPL, caplog: pytest.LogCaptureFixture) -> None:

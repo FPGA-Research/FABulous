@@ -14,7 +14,10 @@ from tests.conftest import run_cmd
 _DESIGN_SUFFIX: dict[HDLType, str] = {HDLType.VERILOG: ".v", HDLType.VHDL: ".vhdl"}
 
 
-@pytest.mark.parametrize("lang", [HDLType.VERILOG, HDLType.VHDL])
+@pytest.mark.parametrize(
+    "lang",
+    [HDLType.VERILOG, pytest.param(HDLType.VHDL, marks=pytest.mark.high_memory)],
+)
 @pytest.mark.slow
 def test_compile_and_simulate_demo(
     lang: HDLType, project_factory: Callable[..., Path]
@@ -60,6 +63,7 @@ def test_run_verilog_simulation_makefile(tmp_path: Path) -> None:
 
 
 @pytest.mark.slow
+@pytest.mark.high_memory
 def test_run_vhdl_simulation_makefile(tmp_path: Path) -> None:
     """Test running VHDL simulation via Makefile."""
     project_dir = tmp_path / "demo_vhdl"

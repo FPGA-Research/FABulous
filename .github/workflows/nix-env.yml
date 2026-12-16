@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, ubuntu-22.04]
+        os: [k3s-fab-nix-smoke-test, macos-latest, ubuntu-22.04]
     steps:
       - name: Checkout
         uses: actions/checkout@v7

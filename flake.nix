@@ -203,6 +203,7 @@
         {
           default = fabulousApp;
           fabulous = fabulousApp;
+          inherit (tc.pkgs) verilator;
         }
       );
       devShells = forAllSystems (
