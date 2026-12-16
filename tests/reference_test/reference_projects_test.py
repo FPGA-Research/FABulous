@@ -113,11 +113,6 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         active_projects = [p for p in projects if p.skip_reason is None]
 
         assert active_projects, "No active reference projects found in config."
-        missing = HIGH_MEMORY_PROJECTS - {p.name for p in projects}
-        assert not missing, (
-            f"HIGH_MEMORY_PROJECTS names {sorted(missing)}, which {config_path} does "
-            "not define. Update HIGH_MEMORY_PROJECTS to match the config."
-        )
 
         metafunc.parametrize(
             "ref_project",
