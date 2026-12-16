@@ -5,6 +5,7 @@ import atexit
 import os
 import shutil
 from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from pathlib import Path
 from types import MethodType
 from typing import Protocol
@@ -13,6 +14,7 @@ import pytest
 from _pytest.logging import LogCaptureFixture
 from cocotb_tools.runner import get_runner
 from loguru import logger
+from prompt_toolkit.filters import emacs_insert_mode, vi_insert_mode
 
 import fabulous.fabulous
 import fabulous.fabulous_settings
@@ -509,26 +511,33 @@ def cleanup_logger() -> Generator[None]:
     logger.remove()
 
 
-@pytest.fixture(autouse=True)
-def release_repl_history_hooks(monkeypatch: pytest.MonkeyPatch) -> Generator[None]:
-    """Unregister the ``atexit`` history hook cmd2 adds for each REPL of the test.
+@contextmanager
+def released_repls() -> Generator[None]:
+    """Keep cmd2 from holding each REPL that the block builds until interpreter exit.
 
-    Each hook holds its REPL and loaded fabric until the interpreter exits.
+    Skips the ``atexit`` history hook, and clears the prompt_toolkit cache that holds
+    the filter of the REPL's Tab key.
     """
-    registered: list[Callable[..., object]] = []
     register = atexit.register
 
-    def record(
+    def register_unless_repl(
         func: Callable[..., object], *args: object, **kwargs: object
     ) -> Callable[..., object]:
-        registered.append(func)
+        if isinstance(func, MethodType) and isinstance(func.__self__, FABulousREPL):
+            return func
         return register(func, *args, **kwargs)
 
-    monkeypatch.setattr(atexit, "register", record)
-    yield
-    for func in registered:
-        if isinstance(func, MethodType) and isinstance(func.__self__, FABulousREPL):
-            atexit.unregister(func)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(atexit, "register", register_unless_repl)
+        yield
+    (emacs_insert_mode | vi_insert_mode)._and_cache.clear()  # noqa: SLF001 - no public way to clear it
+
+
+@pytest.fixture(autouse=True)
+def release_repls() -> Generator[None]:
+    """Let the garbage collector free each REPL once its test ends."""
+    with released_repls():
+        yield
 
 
 @pytest.fixture
