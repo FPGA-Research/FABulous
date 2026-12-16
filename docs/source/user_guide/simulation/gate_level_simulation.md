@@ -39,12 +39,10 @@ run_simulation --gl fst ./user_design/<design>.bin   # 4. gate-level simulate
 
 ## What to be aware of
 
-- **gf180 runs on real cell delays.** Of the three PDKs, only gf180's Verilog
-   models carry non-zero timing, so its hardened gates have a real critical path:
-   a design clocked faster than it produces wrong but *defined* values.
-   The testbench clocks at 1 MHz to stay under it. sky130 and IHP ship
-   zero-delay models (their real timing lives in SDF, which this flow does not
-   back-annotate).
+- **Cells switch with zero delay.** The simulation checks logic, not timing. The
+   PDK Verilog models hold no real delays: every path is 0 in sky130 and IHP, and
+   a 1 ns placeholder in gf180. Real timing lives in SDF, which this flow does
+   not back-annotate.
 - **X-pessimism is scrubbed automatically.** A hardened fabric powers up all-X.
    Once config upload finishes (`config_done`), the generated `force_block.vh`
    deposits 0 onto undriven nets and clears flop state. The scrub is **X-only**,
