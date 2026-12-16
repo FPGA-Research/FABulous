@@ -176,6 +176,8 @@ Install pre-commit hooks:
 uv run pre-commit install
 ```
 
+The Verilog lint hook runs the `verilator` on your `PATH`. The Nix devshell provides it; otherwise install it yourself, for example with the [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build).
+
 The hooks will now run automatically on `git commit`. You can also run them manually:
 
 ```console
