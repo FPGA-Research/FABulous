@@ -19,6 +19,8 @@ from loguru import logger
 DURATIONS_FALLBACK_FILE = Path(".test_durations_fallback")
 # Temporary working directory for the parallel run.
 TEMP_RUN_DIR = Path(".pytest_local_run")
+# One pytest log per group. Kept after the run, unlike TEMP_RUN_DIR.
+LOG_DIR = Path("pytest_logs")
 # Name of the durations file used by pytest-split.
 DURATIONS_FILE = Path(".test_durations")
 
@@ -86,13 +88,18 @@ def download_reference_projects(pytest_args: list[str]) -> None:
         sys.exit(1)
 
 
+def group_log(group_index: int) -> Path:
+    """Return the log file of one group."""
+    return LOG_DIR / f"group_{group_index}.log"
+
+
 def run_pytest_group(
     group_index: int, total_groups: int, pytest_args: list[str]
-) -> tuple[int, int, str, str]:
+) -> tuple[int, int]:
     """Run one pytest-split group in its own directory.
 
-    Return the group index, exit code, stdout and stderr. The separate directory
-    stops groups racing on the `.test_durations` file.
+    Return the group index and exit code. The output goes to the group's log as it is
+    written. The separate directory stops groups racing on the `.test_durations` file.
     """
     group_dir = TEMP_RUN_DIR / f"group_{group_index}"
     group_dir.mkdir(parents=True, exist_ok=True)
@@ -123,14 +130,18 @@ def run_pytest_group(
     logger.debug(f"Command: {' '.join(command)}")
 
     start_time = time.monotonic()
-    process = subprocess.run(
-        command,
-        capture_output=True,
-        text=True,
-        cwd=group_dir,
-        env=pytest_environment()
-        | {"COVERAGE_FILE": str(REPO_ROOT / f".coverage.group_{group_index}")},
-    )
+    with group_log(group_index).open("w") as log:
+        process = subprocess.run(
+            command,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            cwd=group_dir,
+            env=pytest_environment()
+            | {
+                "COVERAGE_FILE": str(REPO_ROOT / f".coverage.group_{group_index}"),
+                "PYTHONUNBUFFERED": "1",
+            },
+        )
     duration = time.monotonic() - start_time
 
     # Handle the "no tests collected" case (exit code 5) as a success
@@ -138,7 +149,7 @@ def run_pytest_group(
         logger.success(
             f"✅ Group {group_index} finished in {duration:.2f}s (No tests collected)."
         )
-        return group_index, 0, process.stdout, process.stderr
+        return group_index, 0
     if process.returncode == 0:
         logger.success(
             f"✅ Group {group_index} finished successfully in {duration:.2f}s."
@@ -149,7 +160,7 @@ def run_pytest_group(
             f"(exit {process.returncode})."
         )
 
-    return group_index, process.returncode, process.stdout, process.stderr
+    return group_index, process.returncode
 
 
 def merge_and_update_durations(num_groups: int) -> None:
@@ -245,6 +256,9 @@ def main() -> None:
     if TEMP_RUN_DIR.exists():
         shutil.rmtree(TEMP_RUN_DIR)
     TEMP_RUN_DIR.mkdir(parents=True)
+    if LOG_DIR.exists():
+        shutil.rmtree(LOG_DIR)
+    LOG_DIR.mkdir()
 
     if DURATIONS_FALLBACK_FILE.exists():
         logger.info(f"Using '{DURATIONS_FALLBACK_FILE}' for test splitting.")
@@ -259,7 +273,7 @@ def main() -> None:
     download_reference_projects(pytest_args)
 
     # --- 3. Run tests in parallel ---
-    failed_groups = []
+    failed_groups: list[int] = []
 
     with ProcessPoolExecutor(max_workers=num_processes) as executor:
         futures = [
@@ -268,11 +282,9 @@ def main() -> None:
         ]
 
         for future in as_completed(futures):
-            group_index, exit_code, stdout, stderr = future.result()
+            group_index, exit_code = future.result()
             if exit_code != 0:
-                failed_groups.append(
-                    {"index": group_index, "stdout": stdout, "stderr": stderr}
-                )
+                failed_groups.append(group_index)
 
     # --- 4. Report results ---
     logger.info("=" * 50)
@@ -286,15 +298,9 @@ def main() -> None:
         final_exit_code = 0
     else:
         logger.error(f"❌ {len(failed_groups)} test group(s) failed.")
-        for failure in sorted(failed_groups, key=lambda x: x["index"]):
-            logger.error(f"Failure in Group {failure['index']}")
-            if failure["stdout"]:
-                logger.warning("--- STDOUT ---")
-                logger.info(f"\n{failure['stdout']}")
-            if failure["stderr"]:
-                logger.error("--- STDERR ---")
-                logger.error(f"\n{failure['stderr']}")
-            logger.info("-" * 20)
+        for group_index in sorted(failed_groups):
+            log = group_log(group_index)
+            logger.error(f"Failure in Group {group_index} ({log})\n{log.read_text()}")
         final_exit_code = 1
 
     # --- 6. Cleanup ---

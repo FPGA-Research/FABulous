@@ -53,6 +53,14 @@ jobs:
             -v -x --runslow --cov=fabulous --cov-branch \
             --cov-config="$GITHUB_WORKSPACE/pyproject.toml" --cov-report=
 
+      - name: Upload pytest logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pytest-light-logs-attempt-${{ github.run_attempt }}
+          path: pytest_logs
+          retention-days: 7
+
       - name: Upload coverage data
         uses: actions/upload-artifact@v7
         with:

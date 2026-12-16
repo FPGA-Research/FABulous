@@ -12,6 +12,7 @@ docker-image
 .claude
 .codex
 .coverage*
+pytest_logs
 fabulous_nix
 librelane_plugin_fabulous
 build
