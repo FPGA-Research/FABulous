@@ -11,7 +11,7 @@ each module repeating the ``TYPE_CHECKING`` forward-reference dance. At runtime
 it is plain ``CommandSet``; the parametrisation exists only for type checkers.
 """
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING  # noqa: TID251
 
 from cmd2 import CommandSet
 

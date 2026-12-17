@@ -25,6 +25,18 @@ repos:
         language: python
         args: [ -vv, -c, pyproject.toml ]
         pass_filenames: false # needed if excluding files with pyproject.toml or setup.cfg
+      - id: no-dunder-paths
+        name: find package data with importlib.resources, not __file__ or __package__
+        entry: \b__(file|package)__\b
+        language: pygrep
+        files: ^(experimental_plugin|fabulous)/.*\.py$
+        exclude: ^fabulous/fabric_files/__init__\.py$
+      - id: no-dunder-all
+        name: no __all__ outside __init__.py
+        entry: ^__all__\b
+        language: pygrep
+        files: ^(experimental_plugin|fabulous|tests)/.*\.py$
+        exclude: /__init__\.py$
       - id: deptry
         name: deptry
         entry: deptry .

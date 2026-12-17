@@ -12,8 +12,7 @@ from fabulous.fabric_definition.fabric import Fabric, resolve_wire_pair
 from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.parser.parse_csv import parse_port_line
-from tests.conftest import make_fabric_from_grid
-from tests.fabric_definition.conftest import make_empty_tile
+from tests.conftest import make_empty_tile, make_fabric_from_grid
 
 
 class TestFabricValidation:

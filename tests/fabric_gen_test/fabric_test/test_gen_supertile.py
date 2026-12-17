@@ -50,7 +50,7 @@ from fabulous.fabric_generator.code_generator.code_generator_verilog import (
 )
 from fabulous.fabric_generator.gen_fabric.gen_tile import generate_super_tile
 from fabulous.fabric_generator.parser.parse_csv import parse_port_line
-from tests.fabric_definition.conftest import make_empty_tile
+from tests.conftest import make_empty_tile
 from tests.fabric_gen_test.conftest import GridConnectivity, Netlist
 
 _ROWS = ["NORTH,N1BEG,0,-1,N1END,4", "SOUTH,S1BEG,0,1,S1END,4", "NORTH,Co,0,-1,Ci,1"]
