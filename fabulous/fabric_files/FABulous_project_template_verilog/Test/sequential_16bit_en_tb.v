@@ -104,9 +104,10 @@ module sequential_16bit_en_tb ();
 `endif
         config_done = 1'b1;  // configuration upload complete -> trigger GL X-init
         repeat (100) @(posedge CLK);
+        @(negedge CLK);
         // Enable and reset the counter
         O_top = 28'b0000_0000_0000_0000_0000_0000_0011;
-        repeat (5) @(posedge CLK);
+        repeat (5) @(negedge CLK);
         // Deassert reset while keeping the counter enabled
         O_top = 28'b0000_0000_0000_0000_0000_0000_0010;
         for (i = 0; i < 100; i = i + 1) begin
