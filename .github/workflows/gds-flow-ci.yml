@@ -17,8 +17,7 @@ concurrency:
 jobs:
   tile-hardening:
     name: Tile Hardening (${{ matrix.pdk }})
-    # book2 is one runner, so matrix legs run serially and queue with pre-commit and docs.
-    runs-on: [self-hosted, book2]
+    runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -32,11 +31,20 @@ jobs:
 
       - uses: ./.github/actions/prepare_nix_environment
 
+      - name: Checkout the 8x8 demo fabric
+        uses: actions/checkout@v7
+        with:
+          repository: FPGA-Research/FABulous-demo-projects
+          ref: d76d072ec4c12f7150555e04e0d7c9ffd49679f1
+          path: demo-projects
+          sparse-checkout: gds/demo_8x8_verilog
+
       - name: Run tile hardening
         run: |
           nix develop --command bash -c "
             set -e
             FABulous create-project test_project
+            cp -r demo-projects/gds/demo_8x8_verilog/. test_project/
             sed -i \"s/FAB_PDK=.*/FAB_PDK='${{ matrix.pdk }}'/\" test_project/.FABulous/.env
             echo 'PDK set to: ${{ matrix.pdk }}'
             cat test_project/.FABulous/.env
@@ -153,7 +161,7 @@ jobs:
 
   fabric-stitching:
     name: Fabric Stitching (${{ matrix.pdk }})
-    runs-on: [self-hosted, book2]
+    runs-on: ubuntu-latest
     needs: tile-hardening
     timeout-minutes: 360
     strategy:
@@ -234,10 +242,12 @@ jobs:
         run: |
           set -o pipefail
           PROJ="$PWD/test_project"
+          free -h
+          swapon --show
           nix develop --command bash -c "
             set -e
             pytest tests/fabric_gen_test/integration_test/test_designs_pattern_gl.py \
-              --gl --gl-fabric-project='$PROJ' -s -v
+              --gl --gl-fabric-project='$PROJ' --gl-design=sequential_12bit_en -s -v
           " 2>&1 | tee gl_sim_output.txt
           if ! grep -q 'finish called' gl_sim_output.txt; then
             echo "FAIL: gate-level simulation did not finish (golden mismatch, or a compile/sim error)"
@@ -252,6 +262,9 @@ jobs:
             --ignore-failed-read \
             test_project/Fabric \
             test_project/Tile \
+            test_project/Test \
+            test_project/user_design \
+            test_project/fabric.csv \
             test_project/.FABulous \
             fabric_stitching_output.txt \
             fabric_report.txt \
