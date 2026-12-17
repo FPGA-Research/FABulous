@@ -149,6 +149,7 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 [lint.flake8-tidy-imports.banned-api]
 "unittest.mock".msg = "Use the pytest-mock `mocker` fixture."
 "logging".msg = "Log with `from loguru import logger`."
+"typing.TYPE_CHECKING".msg = "Import the type normally. Only a circular import justifies a `noqa`."
 
 [lint.pydocstyle]
 convention = "numpy"

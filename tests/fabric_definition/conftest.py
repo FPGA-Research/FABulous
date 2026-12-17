@@ -9,9 +9,6 @@ import pytest
 from fabulous.fabric_definition.define import IO, Direction, Side
 from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_definition.port import TilePort
-from tests.conftest import make_empty_tile  # re-exported for fabric_definition tests
-
-__all__ = ["make_empty_tile"]
 
 
 @pytest.fixture

@@ -8,7 +8,7 @@ various fabric-related operations.
 import shutil
 from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, cast, overload
+from typing import TYPE_CHECKING, Literal, cast, overload  # noqa: TID251
 
 from loguru import logger
 

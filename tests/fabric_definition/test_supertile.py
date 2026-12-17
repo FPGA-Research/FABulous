@@ -22,7 +22,8 @@ from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.define import Side
 from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.tile import Tile
-from tests.fabric_definition.conftest import make_empty_tile, make_side_port
+from tests.conftest import make_empty_tile
+from tests.fabric_definition.conftest import make_side_port
 
 
 class TestSuperTileLayout:

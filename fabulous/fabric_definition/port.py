@@ -10,7 +10,7 @@ in the FPGA fabric:
 - ConfigPort: A configuration port with features
 """
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING  # noqa: TID251
 
 from fabulous.fabric_definition.define import (
     IO,
