@@ -3,7 +3,6 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from string import ascii_uppercase
-from typing import TYPE_CHECKING
 
 import networkx as nx
 
@@ -14,28 +13,24 @@ from fabulous.fabric_cad.gen_npnr_model import (
     npnr_bel_type,
     placeholder_bel_timing,
 )
+from fabulous.fabric_cad.timing_model.fabulous_timing_model_interface import (
+    FABulousTimingModelInterface,
+)
+from fabulous.fabric_cad.timing_model.models import TimingModelTarget
+from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.define import (
     IO,
     SWITCH_MATRIX_CONSTANTS,
     Direction,
 )
+from fabulous.fabric_definition.fabric import Fabric
+from fabulous.fabric_definition.port import TilePort
+from fabulous.fabric_definition.supertile import SuperTile
+from fabulous.fabric_definition.switch_matrix import SwitchMatrix
+from fabulous.fabric_definition.tile import Tile
 
-from .database import PIP_CLASS, FabulousChip, PinType
+from .database import PIP_CLASS, FabulousChip, PinType, TileType
 from .timing import add_cell_timing
-
-if TYPE_CHECKING:
-    from fabulous.fabric_cad.timing_model.fabulous_timing_model_interface import (
-        FABulousTimingModelInterface,
-    )
-    from fabulous.fabric_cad.timing_model.models import TimingModelTarget
-    from fabulous.fabric_definition.bel import Bel
-    from fabulous.fabric_definition.fabric import Fabric
-    from fabulous.fabric_definition.port import TilePort
-    from fabulous.fabric_definition.supertile import SuperTile
-    from fabulous.fabric_definition.switch_matrix import SwitchMatrix
-    from fabulous.fabric_definition.tile import Tile
-
-    from ._nextpnr.himbaechel.himbaechel_dbgen.chip import TileType
 
 _CONSTANTS = {
     wire: "0" if wire.startswith("GND") else "1" for wire in SWITCH_MATRIX_CONSTANTS
@@ -54,12 +49,12 @@ _CONSTANT_DRIVERS = (("GND_DRV", "GND"), ("VCC_DRV", "VCC"))
 class _Location:
     """The contents of one grid location, with any supertile logic merged in."""
 
-    bels: "list[Bel]"
-    matrices: "list[SwitchMatrix]"
-    ports: "list[TilePort]"
+    bels: list[Bel]
+    matrices: list[SwitchMatrix]
+    ports: list[TilePort]
 
 
-def _merge_location(tile: "Tile | None", supertile: "SuperTile | None") -> _Location:
+def _merge_location(tile: Tile | None, supertile: SuperTile | None) -> _Location:
     """Merge a tile with the supertile whose master tile it is."""
     location = _Location(bels=[], matrices=[], ports=[])
     if tile is not None:
@@ -74,7 +69,7 @@ def _merge_location(tile: "Tile | None", supertile: "SuperTile | None") -> _Loca
 
 
 def _add_global_bels(
-    chip: FabulousChip, tile_type: "TileType", *, first_z: int, use_user_clock: bool
+    chip: FabulousChip, tile_type: TileType, *, first_z: int, use_user_clock: bool
 ) -> None:
     """Add the BELs that drive the user clock and the constant nets."""
     drivers = [(bel, bel, wire, wire) for bel, wire in _CONSTANT_DRIVERS]
@@ -177,9 +172,9 @@ def _create_tile_type(
 
 
 def generate_chipdb(
-    fabric: "Fabric",
-    delay_model: "FABulousTimingModelInterface | None",
-    _target: "TimingModelTarget",
+    fabric: Fabric,
+    delay_model: FABulousTimingModelInterface | None,
+    _target: TimingModelTarget,
 ) -> dict[str, str | bytes]:
     """Export a fabric as a binary Himbächel chip database."""
     if delay_model is not None:

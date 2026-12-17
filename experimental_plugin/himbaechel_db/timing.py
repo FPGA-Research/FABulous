@@ -12,7 +12,12 @@ from fabulous.fabric_cad.timing_model.models import (
     BelTimingArc,
 )
 
-from .database import CellTiming, ClockEdge, FabulousChip, TimingValue
+from ._nextpnr.himbaechel.himbaechel_dbgen.chip import (
+    CellTiming,
+    ClockEdge,
+    TimingValue,
+)
+from .database import FabulousChip
 
 _PACKED_PIN_TO_BEL_PIN = {("FABULOUS_LC", "Q"): "O"}
 

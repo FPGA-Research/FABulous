@@ -3,39 +3,27 @@
 import shutil
 import subprocess
 from dataclasses import dataclass, field
-from importlib.resources import as_file, files
+from importlib import resources
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING
 
 from fabulous.custom_exception import PluginError
 
 try:
+    from ._nextpnr.himbaechel.himbaechel_dbgen.bba import BBAWriter
     from ._nextpnr.himbaechel.himbaechel_dbgen.chip import (
+        BelData,
         CellTiming,
         Chip,
-        ClockEdge,
         NodeWire,
         PinType,
+        TileType,
         TimingValue,
     )
 except ModuleNotFoundError as exc:
     raise PluginError(
         "Check out nextpnr's himbaechel_dbgen with `uv run task himbaechel-dbgen`."
     ) from exc
-
-if TYPE_CHECKING:
-    from ._nextpnr.himbaechel.himbaechel_dbgen.bba import BBAWriter
-    from ._nextpnr.himbaechel.himbaechel_dbgen.chip import BelData, TileType
-
-__all__ = [
-    "PIP_CLASS",
-    "CellTiming",
-    "ClockEdge",
-    "FabulousChip",
-    "PinType",
-    "TimingValue",
-]
 
 PIP_CLASS = "switch_matrix"
 _UARCH = "FABulous"
@@ -53,10 +41,10 @@ class _ExtraData:
 
     words: tuple[int, ...]
 
-    def serialise_lists(self, _label: str, _writer: "BBAWriter") -> None:
+    def serialise_lists(self, _label: str, _writer: BBAWriter) -> None:
         """Write nothing, because the words reference no lists."""
 
-    def serialise(self, _label: str, writer: "BBAWriter") -> None:
+    def serialise(self, _label: str, writer: BBAWriter) -> None:
         """Write each word as one `u32`."""
         for word in self.words:
             writer.u32(word)
@@ -68,14 +56,14 @@ class _BelExtraData:
 
     pin_flags: list[tuple[int, int]] = field(default_factory=list)
 
-    def serialise_lists(self, label: str, writer: "BBAWriter") -> None:
+    def serialise_lists(self, label: str, writer: BBAWriter) -> None:
         """Write the `Bel_pin_flag_POD` array."""
         writer.label(f"{label}_pin_flags")
         for pin, flags in self.pin_flags:
             writer.u32(pin)
             writer.u32(flags)
 
-    def serialise(self, label: str, writer: "BBAWriter") -> None:
+    def serialise(self, label: str, writer: BBAWriter) -> None:
         """Write the BEL context and the slice over its pin flags."""
         writer.u32(_BEL_CONTEXT)
         writer.slice(f"{label}_pin_flags", len(self.pin_flags))
@@ -88,15 +76,13 @@ class FabulousChip(Chip):
         self, *, name: str, width: int, height: int, pip_delay_ps: int
     ) -> None:
         super().__init__(_UARCH, name, width, height)
-        with as_file(files(__package__) / "constids.inc") as constids:
+        with resources.as_file(resources.files() / "constids.inc") as constids:
             self.strs.read_constids(str(constids))
         timing = self.set_speed_grades([_SPEED_GRADE])
         timing.set_pip_class(_SPEED_GRADE, PIP_CLASS, TimingValue(pip_delay_ps))
         self.package = self.create_package(_UARCH)
 
-    def add_bel(
-        self, tile: "TileType", name: str, bel_type: str, *, z: int
-    ) -> "BelData":
+    def add_bel(self, tile: TileType, name: str, bel_type: str, *, z: int) -> BelData:
         """Create a BEL with the FABulous pin metadata initialized."""
         bel = tile.create_bel(name, bel_type, z=z)
         bel.extra_data = _BelExtraData()
@@ -104,8 +90,8 @@ class FabulousChip(Chip):
 
     def add_pin(
         self,
-        tile: "TileType",
-        bel: "BelData",
+        tile: TileType,
+        bel: BelData,
         *,
         pin: str,
         wire: str,
@@ -129,7 +115,7 @@ class FabulousChip(Chip):
 
     def set_tile_metadata(
         self,
-        tile: "TileType",
+        tile: TileType,
         *,
         bel_count: int,
         port_counts: tuple[int, ...],
