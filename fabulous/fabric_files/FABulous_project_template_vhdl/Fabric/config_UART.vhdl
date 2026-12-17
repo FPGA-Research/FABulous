@@ -265,6 +265,7 @@ begin
   tmp_ivl_28   <= '0';
   tmp_ivl_4    <= '1';
   tmp_ivl_8    <= '0';
+  HexValue     <= ASCII2HEX(ReceivedWord);
 
   -- Generated from always process in L_hexmode (config_UART.v:293)
   process (CLK, resetn) is
@@ -279,12 +280,12 @@ begin
       if (Resize(PresentState, 32) /= x"00000006") then
         ReceiveState <= '1';
       else
-        if (((Resize(ComState, 32) = x"0000000A") and (ComTick = '1')) and (HexValue(4) = '0')) then
-          if ((unsigned'("0000000000000000000000000000000") & ReceiveState) = x"00000001") then
+        if ((Resize(ComState, 32) = x"0000000A") and (ComTick = '1')) then
+          if ((ReceiveState = '1') and (HexValue(4) = '0')) then
             ReceiveState <= '0';
+          else -- Byte complete or not a hex digit
+            ReceiveState <= '1';
           end if;
-        else
-          ReceiveState <= '1';
         end if;
       end if;
       if (((Resize(ComState, 32) = x"0000000A") and (ComTick = '1')) and (HexValue(4) = '0')) then
