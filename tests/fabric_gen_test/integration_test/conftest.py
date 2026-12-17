@@ -627,8 +627,8 @@ def pytest_addoption(parser: pytest.Parser) -> None:  # type: ignore[name-define
         "--gl-design",
         default="sequential_16bit_en",
         help="User design in the hardened project to simulate. The project must "
-        "hold user_design/<design>.v, user_design/top_wrapper.v and "
-        "Test/<design>_tb.v.",
+        "hold user_design/<design>.v and Test/<design>_tb.v, and also "
+        "user_design/<design>.pcf unless it is the template design.",
     )
 
 

@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: FPGA-Research/FABulous-demo-projects
-          ref: d76d072ec4c12f7150555e04e0d7c9ffd49679f1
+          ref: 1e0a86438bf9454d49673b769e8ea340cfa55652
           path: demo-projects
           sparse-checkout: gds/demo_8x8_verilog
 
@@ -247,7 +247,7 @@ jobs:
           nix develop --command bash -c "
             set -e
             pytest tests/fabric_gen_test/integration_test/test_designs_pattern_gl.py \
-              --gl --gl-fabric-project='$PROJ' --gl-design=sequential_12bit_en -s -v
+              --gl --gl-fabric-project='$PROJ' --gl-design=counter -s -v
           " 2>&1 | tee gl_sim_output.txt
           if ! grep -q 'finish called' gl_sim_output.txt; then
             echo "FAIL: gate-level simulation did not finish (golden mismatch, or a compile/sim error)"

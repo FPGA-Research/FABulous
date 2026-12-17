@@ -7,8 +7,8 @@ flow, linked against the PDK standard-cell models. The project's own
 ``<design>_tb.v`` then drives the mixed-level DUT unchanged, the same testbench
 the RTL ``run_simulation`` uses. ``--gl-design`` names the design.
 
-``gen_user_design_wrapper`` connects ports only for the template design, so any
-other design brings its own ``top_wrapper.v``.
+The template design is placed by a generated ``top_wrapper.v``. Any other design is
+its own top module and is placed by ``user_design/<design>.pcf``.
 
 Marked ``@pytest.mark.gl`` and skipped from the default suite. Opt in with
 ``pytest --gl --gl-fabric-project=<path>`` and a Nix toolchain that provides
@@ -22,6 +22,7 @@ import pytest
 
 from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
 from tests.conftest import run_cmd
+from tests.fabric_gen_test.integration_test.conftest import compile_user_design
 
 _TEMPLATE_DESIGN = "sequential_16bit_en"
 
@@ -41,23 +42,25 @@ def test_gl_simulation_demo(
     user_design_dir = project / "user_design"
     design = pytestconfig.getoption("gl_design")
 
+    user_design = user_design_dir / f"{design}.v"
+
     run_cmd(cli, "run_FABulous_fabric")
     if design == _TEMPLATE_DESIGN:
         run_cmd(
             cli,
-            f"gen_user_design_wrapper user_design/{design}.v user_design/top_wrapper.v",
+            f"gen_user_design_wrapper {user_design} user_design/top_wrapper.v",
         )
-    for required in (
-        user_design_dir / f"{design}.v",
-        user_design_dir / "top_wrapper.v",
-        project / "Test" / f"{design}_tb.v",
-    ):
-        if not required.is_file():
-            raise FileNotFoundError(f"the hardened project has no {required}")
+        run_cmd(cli, f"compile_design {user_design}")
+    else:
+        compile_user_design(
+            cli=cli,
+            user_design=user_design,
+            design_name=design,
+            pcf=user_design_dir / f"{design}.pcf",
+            carry="none",
+        )
 
-    run_cmd(cli, f"compile_design user_design/{design}.v")
-
-    bitstream = user_design_dir / f"{design}.bin"
+    bitstream = user_design.with_suffix(".bin")
     if not bitstream.exists():
         raise FileNotFoundError(f"compile_design did not produce {bitstream}")
 

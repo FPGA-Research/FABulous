@@ -119,6 +119,6 @@ $ pytest tests/fabric_gen_test/integration_test/test_designs_pattern_gl.py \
 ```
 
 `--gl-design` names the design and defaults to `sequential_16bit_en`. The project
-must hold `user_design/<design>.v` and `Test/<design>_tb.v`. The test generates
-`user_design/top_wrapper.v` for the default design only, so any other design needs
-its own. The test works on a copy of the project.
+must hold `user_design/<design>.v` and `Test/<design>_tb.v`. Any other design also
+needs a [pin constraints file](#pin-constraints) at `user_design/<design>.pcf`. The
+test works on a copy of the project.
