@@ -612,7 +612,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:  # type: ignore[name-define
     """Register GL-only knobs.
 
     ``--gl`` and ``--gl-fabric-project`` are registered in the repo-level
-    ``tests/conftest.py``; ``--gl-sim-libs`` is GL-specific and lives here.
+    ``tests/conftest.py``; the GL-specific options live here.
     """
     group = parser.getgroup("FABulous GL simulation")
     group.addoption(
@@ -622,6 +622,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:  # type: ignore[name-define
         help="Verilog sim-cell library file or glob (repeatable). When unset "
         "the test resolves the PDK std-cell models from FAB_PDK / FAB_PDK_ROOT "
         "in the project .env.",
+    )
+    group.addoption(
+        "--gl-design",
+        default="sequential_16bit_en",
+        help="User design in the hardened project to simulate. The project must "
+        "hold user_design/<design>.v, user_design/top_wrapper.v and "
+        "Test/<design>_tb.v.",
     )
 
 
@@ -690,7 +697,8 @@ def hardened_project_copy(
 
     The Test/ Taskfile is taken from the **current** FABulous template rather
     than what shipped with the artifact, because the compile_design contract
-    evolves with the Python code.
+    evolves with the Python code. Testbenches stay the project's own, because
+    their port widths depend on the fabric size.
     """
     dest = tmp_path / "fabric_project"
     shutil.copytree(
@@ -703,7 +711,7 @@ def hardened_project_copy(
     test_dir = dest / "Test"
     test_dir.mkdir(exist_ok=True)
     for src in _VERILOG_TEMPLATE_TEST_DIR.iterdir():
-        if src.is_file():
+        if src.is_file() and not src.stem.endswith("_tb"):
             shutil.copy2(src, test_dir / src.name)
     for src in _COMMON_TEMPLATE_TEST_DIR.iterdir():
         if src.is_file():

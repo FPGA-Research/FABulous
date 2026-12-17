@@ -240,7 +240,7 @@ tasks:
       # so it is written to gl_timescale.f and passed via `-f`.
       - echo '+timescale+1ns/1ps' > {{.BUILD_DIR}}/gl_timescale.f
       - >-
-        iverilog -g2012 -DGL_SIM -f {{.BUILD_DIR}}/gl_timescale.f
+        iverilog -g2012 -gspecify -DGL_SIM -f {{.BUILD_DIR}}/gl_timescale.f
         {{.EXTRA_IVERILOG_FLAGS}}
         -s {{.TESTBENCH}}
         -o {{.BUILD_DIR}}/{{.DESIGN}}_gl.vvp
