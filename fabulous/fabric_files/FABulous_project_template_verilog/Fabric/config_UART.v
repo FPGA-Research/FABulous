@@ -412,16 +412,16 @@ module config_UART #(
                 begin
                     received_state <= HIGH_NIBBLE;
                 end
-                else if (com_state == GET_STOP_BIT && com_tick == 1'b1 && hex_value[4] == 1'b0)
+                else if (com_state == GET_STOP_BIT && com_tick == 1'b1)
                 begin
-                    if (received_state == HIGH_NIBBLE)
+                    if (received_state == HIGH_NIBBLE && hex_value[4] == 1'b0)
                     begin
                         received_state <= LOW_NIBBLE;
                     end
-                end
-                else
-                begin
-                    received_state <= HIGH_NIBBLE;
+                    else
+                    begin  // Byte complete or not a hex digit
+                        received_state <= HIGH_NIBBLE;
+                    end
                 end
                 if (com_state == GET_STOP_BIT && com_tick == 1'b1 && hex_value[4] == 1'b0)
                 begin
