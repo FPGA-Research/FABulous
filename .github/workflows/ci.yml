@@ -28,6 +28,7 @@ jobs:
       pull-requests: read
     outputs:
       pytest: ${{ github.event_name != 'pull_request' || steps.filter.outputs.pytest == 'true' }}
+      himbaechel: ${{ github.event_name != 'pull_request' || steps.filter.outputs.himbaechel == 'true' }}
       backwards_compat: ${{ github.event_name != 'pull_request' || steps.filter.outputs.backwards_compat == 'true' }}
       nix: ${{ github.event_name != 'pull_request' || steps.filter.outputs.nix == 'true' }}
       docs: ${{ github.event_name != 'pull_request' || steps.filter.outputs.docs == 'true' }}
@@ -53,6 +54,17 @@ jobs:
               - 'flake.lock'
               - 'nix/**'
               - '.github/workflows/pytest_testing.yml'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/**'
+            himbaechel:
+              - 'fabulous/**'
+              - 'experimental_plugin/**'
+              - '.gitmodules'
+              - 'tests/**'
+              - 'pyproject.toml'
+              - 'uv.lock'
+              - 'Taskfile.yml'
+              - '.github/workflows/himbaechel-plugin.yml'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
             backwards_compat:
@@ -100,6 +112,12 @@ jobs:
     uses: ./.github/workflows/pytest_testing.yml
     secrets: inherit
 
+  himbaechel-plugin:
+    needs: changes
+    if: needs.changes.outputs.himbaechel == 'true'
+    uses: ./.github/workflows/himbaechel-plugin.yml
+    secrets: inherit
+
   backwards-compat:
     needs: changes
     if: needs.changes.outputs.backwards_compat == 'true'
@@ -129,7 +147,7 @@ jobs:
   # The single required status check on `main`. It must wait via `needs:`
   all-clean:
     if: always()
-    needs: [changes, pre-commit, pytest, backwards-compat, nix-env, docs, install-check]
+    needs: [changes, pre-commit, pytest, himbaechel-plugin, backwards-compat, nix-env, docs, install-check]
     runs-on: ubuntu-latest
     steps:
       - name: Report dependency results

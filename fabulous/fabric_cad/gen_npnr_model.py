@@ -111,6 +111,56 @@ PLACEMENT_ESTIMATE_TEXT: str = (
     + "\n"
 )
 
+LOGIC_CELL_BEL_NAMES = frozenset(("LUT4c_frame_config", "LUT4c_frame_config_dffesr"))
+
+
+def npnr_bel_type(bel: Bel) -> str:
+    """Return `FABULOUS_LC` for the LUT4 logic cells, otherwise the BEL name."""
+    return "FABULOUS_LC" if bel.name in LOGIC_CELL_BEL_NAMES else bel.name
+
+
+def placeholder_bel_timing(bel: Bel) -> BelTiming:
+    """Return the fixed arcs for a BEL that has no characterized timing."""
+    cell_type = npnr_bel_type(bel)
+    inputs = [port.name.removeprefix(bel.prefix) for port in bel.input_ports]
+    outputs = [port.name.removeprefix(bel.prefix) for port in bel.output_ports]
+    data_inputs = [pin for pin in inputs if pin[0] == "I" and pin[1:].isdigit()]
+    data_outputs = [pin for pin in outputs if pin[0] == "O" and pin[1:].isdigit()]
+
+    if cell_type == "FABULOUS_LC":
+        return BelTiming(
+            (
+                BelClockTiming("CLK", "FF=1"),
+                *(BelDelayTiming(p, "O", LUT_DELAY, "FF=0") for p in data_inputs),
+                BelDelayTiming("Ci", "O", LUT_DELAY, "FF=0&I0MUX=1"),
+                BelDelayTiming("Ci", "Co", CARRY_CICO_DELAY, "Ci/Co?"),
+                BelDelayTiming("I1", "Co", CARRY_I_DELAY, "Ci/Co?"),
+                BelDelayTiming("I2", "Co", CARRY_I_DELAY, "Ci/Co?"),
+                *(
+                    BelSetupHoldTiming(p, "CLK", FF_SETUP, FF_HOLD, "FF=1")
+                    for p in data_inputs
+                ),
+                BelSetupHoldTiming("Ci", "CLK", FF_SETUP, FF_HOLD, "FF=1&I0MUX=1"),
+                BelClockToOutTiming("Q", "CLK", FF_CLK_TO_Q, "FF=1"),
+            )
+        )
+    if bel.is_io:
+        setup_inputs = data_inputs if bel.external_output_ports else []
+        clocked_outputs = data_outputs if bel.external_input_ports else []
+        return BelTiming(
+            (
+                *(
+                    BelSetupHoldTiming(p, "CLK", IO_SETUP, IO_HOLD)
+                    for p in setup_inputs
+                ),
+                *(
+                    BelClockToOutTiming(p, "CLK", IO_CLK_TO_OUT)
+                    for p in clocked_outputs
+                ),
+            )
+        )
+    return BelTiming()
+
 
 def _bel_timing_lines(timing: BelTiming) -> list[str]:
     """Serialize characterized BEL timing arcs into `bel.v3` lines.
@@ -181,9 +231,7 @@ def bel_lines(
         `(v1_line, v2_lines, v3_lines, constrain_lines)` - the legacy bel.txt
         line, the bel.v2/bel.v3 block lines, and zero or one `set_io` line.
     """
-    c_type = bel.name
-    if bel.name in ("LUT4c_frame_config", "LUT4c_frame_config_dffesr"):
-        c_type = "FABULOUS_LC"
+    c_type = npnr_bel_type(bel)
     bel_inputs = [p.name for p in bel.input_ports]
     bel_outputs = [p.name for p in bel.output_ports]
     v1_line = (
@@ -212,35 +260,9 @@ def bel_lines(
             lines.append(f"O,{stripped},X{x}Y{y}.{outp}")
         for feat, _cfg in sorted(bel.bel_feature_map.items(), key=lambda x: x[0]):
             lines.append(f"CFG,{feat}")
-        if timing and bel_timing is not None:
-            lines.extend(_bel_timing_lines(bel_timing))
-        elif timing and c_type == "FABULOUS_LC":
-            lut_inputs = [p for p in inputs if p.startswith("I") and p[1:].isdigit()]
-            lines.append("Clock,CLK,FF=1")
-            # Combinational (LUT) mode: active when the FF is disabled.
-            for p in lut_inputs:
-                lines.append(f"Delay,{p},O,{LUT_DELAY},FF=0")
-            lines.append(f"Delay,Ci,O,{LUT_DELAY},FF=0&I0MUX=1")
-            # Carry chain: active when carry-in or carry-out is connected.
-            lines.append(f"Delay,Ci,Co,{CARRY_CICO_DELAY},Ci/Co?")
-            lines.append(f"Delay,I1,Co,{CARRY_I_DELAY},Ci/Co?")
-            lines.append(f"Delay,I2,Co,{CARRY_I_DELAY},Ci/Co?")
-            # Registered (FF) mode.
-            for p in lut_inputs:
-                lines.append(f"SetupHold,{p},CLK,{FF_SETUP},{FF_HOLD},FF=1")
-            lines.append(f"SetupHold,Ci,CLK,{FF_SETUP},{FF_HOLD},FF=1&I0MUX=1")
-            # Q is the cell's renamed FF output (pack.cc renames O -> Q when
-            # used); clock-to-Q is BEL-internal, not derivable from pip delay.
-            lines.append(f"ClkToOut,Q,CLK,{FF_CLK_TO_Q},FF=1")
-        elif timing and bel.is_io:
-            if bel.external_output_ports:
-                for p in inputs:
-                    if p.startswith("I") and p[1:].isdigit():
-                        lines.append(f"SetupHold,{p},CLK,{IO_SETUP},{IO_HOLD}")
-            if bel.external_input_ports:
-                for p in outputs:
-                    if p.startswith("O") and p[1:].isdigit():
-                        lines.append(f"ClkToOut,{p},CLK,{IO_CLK_TO_OUT}")
+        if timing:
+            arcs = placeholder_bel_timing(bel) if bel_timing is None else bel_timing
+            lines.extend(_bel_timing_lines(arcs))
         if bel.with_user_clk:
             # only v3 carries the arrival time; v2 uses nextpnr's default
             lines.append(f"GlobalClk,{CLOCK_DELAY}" if timing else "GlobalClk")
