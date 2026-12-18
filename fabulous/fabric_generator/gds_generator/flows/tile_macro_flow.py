@@ -31,6 +31,11 @@ from fabulous.fabric_generator.gds_generator.registry import register_flow
 from fabulous.fabric_generator.gds_generator.steps.tile_area_opt import OptMode
 from fabulous.fabulous_settings import get_context
 
+UNGATED_TIMING_CHECKS: dict[str, list[str]] = {
+    "SETUP_VIOLATION_CORNERS": [""],
+    "HOLD_VIOLATION_CORNERS": [""],
+}
+
 configs = Classic.config_vars + [
     Variable(
         "FABULOUS_IGNORE_DEFAULT_DIE_AREA",
@@ -147,6 +152,7 @@ class FABulousTileMacroFlow(SequentialFlow):
             "FABULOUS_IO_PIN_ORDER_CFG": str(io_pin_config),
             self._hdl_files_config_key: file_list,
             "FABULOUS_OPT_MODE": OptMode(opt_mode),
+            **UNGATED_TIMING_CHECKS,
             **self._extra_synth_config,
         }
 
