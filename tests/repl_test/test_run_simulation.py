@@ -90,6 +90,42 @@ def test_gl_sim_libs_forwarded(cli: FABulousREPL, mocker: MockerFixture) -> None
     assert collect.call_args.args[1] == ["a/*.v", "b.v"]
 
 
+@pytest.mark.parametrize(
+    ("flag", "expected"),
+    [
+        ("", None),
+        (" --gl-sdf-corner nom_typ_1p20V_25C", "nom_typ_1p20V_25C"),
+    ],
+)
+def test_gl_sdf_corner_forwarded(
+    cli: FABulousREPL, mocker: MockerFixture, flag: str, expected: str | None
+) -> None:
+    """``--gl-sdf-corner`` reaches the Taskfile as ``SDF_CORNER``."""
+    bitstream = _make_bitstream(cli)
+    mocker.patch(f"{_CMD_MODULE}.make_hex")
+    mocker.patch(f"{_CMD_MODULE}.collect_gl_sources", return_value=[Path("n.v")])
+    run_task = mocker.patch(f"{_CMD_MODULE}.run_task")
+
+    run_cmd(cli, f"run_simulation --gl fst {bitstream}{flag}")
+
+    assert run_task.call_args.kwargs["task_vars"].get("SDF_CORNER") == expected
+
+
+def test_gl_sdf_corner_needs_gl(
+    cli: FABulousREPL, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    """``--gl-sdf-corner`` without ``--gl`` fails instead of being ignored."""
+    bitstream = _make_bitstream(cli)
+    mocker.patch(f"{_CMD_MODULE}.make_hex")
+    run_task = mocker.patch(f"{_CMD_MODULE}.run_task")
+
+    run_cmd(cli, f"run_simulation fst {bitstream} --gl-sdf-corner nom_typ_1p20V_25C")
+
+    assert cli.exit_code != 0
+    assert "Add --gl" in caplog.text
+    run_task.assert_not_called()
+
+
 def test_gl_rejects_vhdl(
     cli: FABulousREPL, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
 ) -> None:

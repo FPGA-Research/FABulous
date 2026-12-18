@@ -168,7 +168,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pdk: [ihp-sg13g2, ihp-sg13cmos5l, sky130A, gf180mcuD]
+        include:
+          - pdk: ihp-sg13g2
+            sdf_corner: nom_typ_1p20V_25C
+          - pdk: ihp-sg13cmos5l
+            sdf_corner: nom_typ_1p20V_25C
+          - pdk: sky130A
+            sdf_corner: nom_tt_025C_1v80
+          - pdk: gf180mcuD
+            sdf_corner: nom_tt_025C_5v00
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -248,7 +256,8 @@ jobs:
           nix develop --command bash -c "
             set -e
             pytest tests/fabric_gen_test/integration_test/test_designs_pattern_gl.py \
-              --gl --gl-fabric-project='$PROJ' --gl-design=counter -s -v
+              --gl --gl-fabric-project='$PROJ' --gl-design=counter \
+              --gl-sdf-corner=${{ matrix.sdf_corner }} -s -v
           " 2>&1 | tee gl_sim_output.txt
           if ! grep -q 'finish called' gl_sim_output.txt; then
             echo "FAIL: gate-level simulation did not finish (golden mismatch, or a compile/sim error)"

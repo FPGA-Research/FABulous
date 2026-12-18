@@ -22,6 +22,7 @@ vars:
   WAVEFORM_TYPE: '{{.WAVEFORM_TYPE | default "fst"}}'
   SIMULATOR: '{{.SIMULATOR | default "iverilog"}}'
   EXTRA_IVERILOG_FLAGS: '{{.EXTRA_IVERILOG_FLAGS | default ""}}'
+  SDF_CORNER: '{{.SDF_CORNER | default ""}}'
   EXTRA_XVLOG_FLAGS: '{{.EXTRA_XVLOG_FLAGS | default ""}}'
   EXTRA_XELAB_FLAGS: '{{.EXTRA_XELAB_FLAGS | default ""}}'
   BITSTREAM_BIN: '{{.BITSTREAM_BIN | default "{{.BUILD_DIR}}/{{.DESIGN}}.bin"}}'
@@ -208,7 +209,8 @@ tasks:
     deps: [mkdir-build]
     cmds:
       # gen_gl_xinit.py emits one $deposit per fabric net plus an async-reset
-      # pulse per flop; the reset pin is chosen from FAB_PDK. Requires the
+      # pulse per flop; the reset pin is chosen from FAB_PDK. With SDF_CORNER
+      # set it also emits one $sdf_annotate per tile instance. Requires the
       # hardened netlists to be present (run the GDS flow, or `mock-macros`).
       - >-
         python3 gen_gl_xinit.py
@@ -217,6 +219,7 @@ tasks:
         --pdk {{.FAB_PDK}}
         --top-inst top_i.eFPGA_inst
         --trigger config_done
+        {{if .SDF_CORNER}}--sdf-corner {{.SDF_CORNER}}{{end}}
         --out force_block.vh
 
   run-gl-simulation:
@@ -235,12 +238,14 @@ tasks:
           own, set GL_SOURCES yourself to the gate-level source list, e.g.
           `task run-gl-simulation GL_SOURCES="<netlists and cell models>"`.
     cmds:
-      # `-DGL_SIM` compiles in the force_block.vh X-init.
+      # `-DGL_SIM` compiles in the force_block.vh X-init. `-ginterconnect`
+      # lets the SDF INTERCONNECT delays annotate the nets between cells.
       # The token timing token is only honoured inside an iverilog command file,
       # so it is written to gl_timescale.f and passed via `-f`.
       - echo '+timescale+1ns/1ps' > {{.BUILD_DIR}}/gl_timescale.f
       - >-
         iverilog -g2012 -gspecify -DGL_SIM -f {{.BUILD_DIR}}/gl_timescale.f
+        {{if .SDF_CORNER}}-ginterconnect{{end}}
         {{.EXTRA_IVERILOG_FLAGS}}
         -s {{.TESTBENCH}}
         -o {{.BUILD_DIR}}/{{.DESIGN}}_gl.vvp

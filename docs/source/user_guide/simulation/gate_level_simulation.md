@@ -19,6 +19,7 @@ Inside the FABulous shell of a hardened project, in the Nix environment:
 ```bash
 FABulous> compile_design ./user_design/sequential_16bit_en.v
 FABulous> run_simulation --gl fst ./user_design/sequential_16bit_en.bin
+FABulous> run_simulation --gl --gl-sdf-corner nom_typ_1p20V_25C fst ./user_design/sequential_16bit_en.bin
 ```
 
 `run_simulation --gl` resolves the fabric netlist, the tile netlists, and the PDK
@@ -39,10 +40,15 @@ run_simulation --gl fst ./user_design/<design>.bin   # 4. gate-level simulate
 
 ## What to be aware of
 
-- **Cell delays are placeholders.** The simulation checks logic, not timing.
-   `-gspecify` compiles the cells' specify paths, but every path is 0 in sky130
-   and IHP, and 1 ns in gf180. Real timing lives in SDF, which this flow does not
-   back-annotate.
+- **Real delays need `--gl-sdf-corner`.** Without it every cell path is 0 in
+   sky130 and IHP, and 1 ns in gf180. With `--gl-sdf-corner <corner>`, such as
+   `nom_typ_1p20V_25C`, each tile instance loads
+   `Tile/<tile>/macro/final_views/sdf/<corner>/<tile>__<corner>.sdf`, written by
+   the post-route STA of the tile flow.
+- **SDF annotation has limits in Icarus Verilog.** Timing checks are ignored, so a
+   setup or hold violation changes values without a report. A wire from one bit
+   of a vector port to several loads keeps only the last load's delay. The wires
+   between tiles carry no delay, because stitching runs no STA.
 - **Drive inputs with a clock-to-output delay.** The clock reaches the fabric
    flip-flops through the clock tree, after the data from the pins. An input that
    changes at the same instant as the rising edge breaks the input hold time.
@@ -71,7 +77,8 @@ run_simulation --gl fst ./user_design/<design>.bin   # 4. gate-level simulate
    <project>/
    ├── .FABulous/.env                                # FAB_PDK (+ FAB_PDK_ROOT)
    ├── Fabric/macro/final_views/nl/eFPGA.nl.v        # exactly one fabric netlist
-   └── Tile/<tile>/macro/final_views/nl/<tile>.nl.v  # one netlist per tile
+   ├── Tile/<tile>/macro/final_views/nl/<tile>.nl.v  # one netlist per tile
+   └── Tile/<tile>/macro/final_views/sdf/<corner>/   # SDF, for --gl-sdf-corner
    ```
 
    Source resolution fails with a clear error if the layout is incomplete.

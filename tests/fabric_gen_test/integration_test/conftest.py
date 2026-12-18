@@ -630,6 +630,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:  # type: ignore[name-define
         "hold user_design/<design>.v and Test/<design>_tb.v, and also "
         "user_design/<design>.pcf unless it is the template design.",
     )
+    group.addoption(
+        "--gl-sdf-corner",
+        default="",
+        help="STA corner whose tile SDF files back-annotate the fabric, such as "
+        "nom_typ_1p20V_25C. Unset keeps the cell models' own specify delays.",
+    )
 
 
 @pytest.fixture

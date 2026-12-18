@@ -116,6 +116,7 @@ tile_optimisation_physical_steps: list[type[Step]] = [
     OpenROAD.FillInsertion,
     Odb.CellFrequencyTables,
     OpenROAD.RCX,
+    OpenROAD.STAPostPNR,
     OpenROAD.IRDropReport,
 ]
 
