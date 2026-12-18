@@ -219,6 +219,7 @@ task ci
 task test -- -p 8             # 8 parallel groups
 task test -- -p auto -k foo   # filter by name
 task test -- --runslow        # include slow tests
+task test -- --vhdl-simulator=ghdl  # run VHDL cocotb tests on GHDL instead of NVC
 ```
 
 **Full integration smoke test:**

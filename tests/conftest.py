@@ -4,7 +4,7 @@ import os
 import shutil
 from collections.abc import Callable, Generator
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol, get_args
 
 import pytest
 from _pytest.logging import LogCaptureFixture
@@ -46,14 +46,19 @@ VHDL_SOURCE_PATH = (
     / "FABulous_project_template_vhdl"
 )
 
-SIM_FOR_SUFFIX: dict[str, str] = {
-    ".v": "verilator",
-    ".sv": "verilator",
-    ".vhdl": "ghdl",
-    ".vhd": "ghdl",
-}
+VhdlSimulator = Literal["nvc", "ghdl"]
 
+VERILOG_SUFFIXES: frozenset[str] = frozenset({".v", ".sv"})
+VHDL_SUFFIXES: frozenset[str] = frozenset({".vhdl", ".vhd"})
+
+NVC_BUILD_ARGS: list[str] = ["--std=2008"]
 GHDL_FLAGS: list[str] = ["--std=08", "--ieee=synopsys"]
+
+
+@pytest.fixture
+def vhdl_simulator(request: pytest.FixtureRequest) -> VhdlSimulator:
+    """Return the VHDL simulator that `--vhdl-simulator` selects."""
+    return request.config.getoption("--vhdl-simulator")
 
 
 class CocotbRunner(Protocol):
@@ -75,7 +80,9 @@ class CocotbRunner(Protocol):
 
 
 @pytest.fixture
-def cocotb_runner(tmp_path: Path, request: pytest.FixtureRequest) -> CocotbRunner:
+def cocotb_runner(
+    tmp_path: Path, request: pytest.FixtureRequest, vhdl_simulator: VhdlSimulator
+) -> CocotbRunner:
     """Factory fixture to create cocotb runners for RTL simulation."""
     coverage_enabled = request.config.getoption("--hdl-coverage", default=False)
 
@@ -99,10 +106,12 @@ def cocotb_runner(tmp_path: Path, request: pytest.FixtureRequest) -> CocotbRunne
         if len(lang) > 1:
             raise ValueError("All source files must have the same HDL language suffix")
         hdl_toplevel_lang = lang.pop()
-        if hdl_toplevel_lang not in SIM_FOR_SUFFIX:
+        if hdl_toplevel_lang in VERILOG_SUFFIXES:
+            sim = "verilator"
+        elif hdl_toplevel_lang in VHDL_SUFFIXES:
+            sim = vhdl_simulator
+        else:
             raise ValueError(f"Unsupported HDL language: {hdl_toplevel_lang}")
-
-        sim = SIM_FOR_SUFFIX[hdl_toplevel_lang]
         enable_coverage = coverage or coverage_enabled
 
         # Ensure model pack file is present for primitives if not explicitly provided
@@ -142,6 +151,14 @@ def cocotb_runner(tmp_path: Path, request: pytest.FixtureRequest) -> CocotbRunne
                 defines={"NOTIMESCALE": 1},
                 timescale=("1ns", "1ps"),
                 build_args=build_args,
+            )
+        elif sim == "nvc":
+            runner.build(
+                sources=sources,
+                hdl_toplevel=hdl_top_level,
+                always=True,
+                build_dir=build_dir,
+                build_args=NVC_BUILD_ARGS,
             )
         else:
             # GHDL converts identifiers to lowercase for elaboration and execution
@@ -269,16 +286,10 @@ def make_muladd_bel(internal: list[tuple[str, IO]], *, prefix: str = "SUPER_") -
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:  # type: ignore[name-defined]
-    """Register opt-in flags for the marker-gated test buckets.
+    """Register the opt-in test flags and the VHDL simulator choice.
 
-    Usage:
-        pytest --runslow
-        pytest --gl --gl-fabric-project=<path>
-        pytest --hdl-coverage
-
-    Without these flags, tests marked ``@pytest.mark.slow`` /
-    ``@pytest.mark.gl`` are excluded via the default ``addopts`` filter in
-    ``pyproject.toml``.
+    Without `--runslow` or `--gl`, `pytest_configure` deselects tests marked
+    `slow` or `gl`. `--vhdl-simulator` defaults to nvc.
     """
     parser.addoption(
         "--runslow",
@@ -308,6 +319,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:  # type: ignore[name-define
         action="store_true",
         default=False,
         help="enable Verilator structural coverage for Verilog BEL tests",
+    )
+    parser.addoption(
+        "--vhdl-simulator",
+        action="store",
+        choices=get_args(VhdlSimulator),
+        default="nvc",
+        help="simulator for VHDL cocotb tests; CI runs nvc",
     )
 
 

@@ -64,7 +64,6 @@ jobs:
 
   pytest_testing:
     needs: restore_test_durations
-    # ghdl/setup-ghdl reads its OS matrix from the GHDL release inventory.json; v6.0.0 has no Ubuntu 26.04 build.
     runs-on: ubuntu-24.04
     # A leg takes about ten minutes. A simulation that never terminates would
     # otherwise hold the runner until the six hour job limit.
