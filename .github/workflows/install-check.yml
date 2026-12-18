@@ -89,7 +89,6 @@ jobs:
   unlocked_tests:
     name: Tests with unlocked dependencies
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    # ghdl/setup-ghdl reads its OS matrix from the GHDL release inventory.json; v6.0.0 has no Ubuntu 26.04 build.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

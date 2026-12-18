@@ -20,6 +20,7 @@ from fabulous.fabric_definition.yosys_obj import Bit, BitVector, YosysJson
 from fabulous.fabric_generator.code_generator.code_generator import CodeGenerator
 from fabulous.fabric_generator.parser.parse_csv import parse_fabric_csv
 from fabulous.fabulous_settings import get_context, init_context
+from tests.conftest import VhdlSimulator
 
 
 class FabricConfig(NamedTuple):
@@ -523,7 +524,9 @@ def code_generator_factory(tmp_path: Path) -> Callable[[str, str], CodeGenerator
 
 
 @pytest.fixture
-def cocotb_runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable:
+def cocotb_runner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, vhdl_simulator: VhdlSimulator
+) -> Callable:
     """Create cocotb runners for RTL simulation."""
 
     def _create_runner(
@@ -543,13 +546,9 @@ def cocotb_runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable:
             sim, test_lang = "icarus", "verilog"
         elif hdl_toplevel_lang in {".vhd", ".vhdl"}:
             test_lang = "vhdl"
-            if shutil.which("nvc") is not None:
-                sim = "nvc"
-            elif shutil.which("ghdl") is not None:
-                sim = "ghdl"
+            sim = vhdl_simulator
+            if sim == "ghdl":
                 hdl_top_level = hdl_top_level.lower()
-            else:
-                raise RuntimeError("No VHDL simulator available: install nvc or ghdl.")
         else:
             raise ValueError(f"Unsupported HDL language: {hdl_toplevel_lang}")
         runner = get_runner(sim)
@@ -597,6 +596,7 @@ def cocotb_runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable:
             test_module=test_module_path.stem,
             plusargs=plusargs or [],
             testcase=testcase,
+            test_args=["--std=08"] if sim == "ghdl" else [],
         )
 
     return _create_runner

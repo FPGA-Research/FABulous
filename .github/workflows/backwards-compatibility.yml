@@ -19,12 +19,11 @@ jobs:
   # NOTE: This workflow intentionally uses two separate jobs instead of two
   # steps calling the same composite action in one job.
   # Calling a composite action twice in the same job causes a GitHub Actions
-  # runner bug: Node.js actions inside it (setup-python, cache, setup-ghdl)
+  # runner bug: Node.js actions inside it (setup-python, cache, setup-nvc)
   # register post-run handlers that break on duplicate step indices, producing
   # "Index was out of range" errors in the post-run phase.
   generate_old_project:
     name: Generate old project (${{ matrix.name }})
-    # ghdl/setup-ghdl reads its OS matrix from the GHDL release inventory.json; v6.0.0 has no Ubuntu 26.04 build.
     runs-on: ubuntu-24.04
     strategy:
       matrix:
@@ -37,7 +36,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.base_ref }}
-      - uses: ./.github/actions/prepare_FABulous_container
+      - uses: actions/checkout@v7
+        with:
+          path: pr-action
+          sparse-checkout: .github/actions
+      - uses: ./pr-action/.github/actions/prepare_FABulous_container
       - name: Generate project with base branch FABulous
         run: |
           uv run FABulous -c /tmp/demo_${{ matrix.type }} -w ${{ matrix.type }}
@@ -51,7 +54,6 @@ jobs:
   run_simulation:
     name: Run simulation with PR branch against base project (${{ matrix.name }})
     needs: generate_old_project
-    # ghdl/setup-ghdl reads its OS matrix from the GHDL release inventory.json; v6.0.0 has no Ubuntu 26.04 build.
     runs-on: ubuntu-24.04
     strategy:
       matrix:
