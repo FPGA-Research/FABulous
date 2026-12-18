@@ -39,12 +39,18 @@ run_simulation --gl fst ./user_design/<design>.bin   # 4. gate-level simulate
 
 ## What to be aware of
 
-- **gf180 runs on real cell delays.** Of the three PDKs, only gf180's Verilog
-   models carry non-zero timing, so its hardened gates have a real critical path:
-   a design clocked faster than it produces wrong but *defined* values.
-   The testbench clocks at 1 MHz to stay under it. sky130 and IHP ship
-   zero-delay models (their real timing lives in SDF, which this flow does not
-   back-annotate).
+- **Cell delays are placeholders.** The simulation checks logic, not timing.
+   `-gspecify` compiles the cells' specify paths, but every path is 0 in sky130
+   and IHP, and 1 ns in gf180. Real timing lives in SDF, which this flow does not
+   back-annotate.
+- **Drive inputs with a clock-to-output delay.** The clock reaches the fabric
+   flip-flops through the clock tree, after the data from the pins. An input that
+   changes at the same instant as the rising edge breaks the input hold time.
+   The template testbench drives `O_top <= #CLK_TO_OUT value` after
+   `@(posedge CLK)`, with a 100 ns delay.
+- **Compile memory grows with the fabric.** Icarus Verilog elaborates every specify
+   path. An 8x8 fabric needs 13.5 GiB in gf180, 10.8 GiB in sky130 and about
+   3 GiB in IHP.
 - **X-pessimism is scrubbed automatically.** A hardened fabric powers up all-X.
    Once config upload finishes (`config_done`), the generated `force_block.vh`
    deposits 0 onto undriven nets and clears flop state. The scrub is **X-only**,
@@ -105,14 +111,16 @@ FABulous> run_simulation --gl fst ./user_design/sequential_16bit_en.bin \
 
 A GL smoke test lives in
 `tests/fabric_gen_test/integration_test/test_designs_pattern_gl.py` (marked
-`@pytest.mark.gl`, skipped by default). It compiles the demo design against a
-hardened project and gate-level simulates it. Opt in with `--gl` and point at the
-project (or set `FAB_GL_FABRIC_PROJECT`):
+`@pytest.mark.gl`, skipped by default). It compiles a design from a hardened
+project and gate-level simulates it. Opt in with `--gl` and point at the project
+(or set `FAB_GL_FABRIC_PROJECT`):
 
 ```bash
 $ pytest tests/fabric_gen_test/integration_test/test_designs_pattern_gl.py \
        --gl --gl-fabric-project=/path/to/hardened/project -v
 ```
 
-The project is copied per test before `compile_design`, so the original is left
-untouched.
+`--gl-design` names the design and defaults to `sequential_16bit_en`. The project
+must hold `user_design/<design>.v` and `Test/<design>_tb.v`. Any other design also
+needs a [pin constraints file](#pin-constraints) at `user_design/<design>.pcf`. The
+test works on a copy of the project.
