@@ -43,9 +43,11 @@ run_simulation --gl fst ./user_design/<design>.bin   # 4. gate-level simulate
    `-gspecify` compiles the cells' specify paths, but every path is 0 in sky130
    and IHP, and 1 ns in gf180. Real timing lives in SDF, which this flow does not
    back-annotate.
-- **Change inputs on the falling clock edge.** The fabric samples on the rising
-   edge. With `-gspecify`, a testbench that changed its inputs on that same edge
-   read wrong values in sky130 and gf180.
+- **Drive inputs with a clock-to-output delay.** The clock reaches the fabric
+   flip-flops through the clock tree, after the data from the pins. An input that
+   changes at the same instant as the rising edge breaks the input hold time.
+   The template testbench drives `O_top <= #CLK_TO_OUT value` after
+   `@(posedge CLK)`, with a 100 ns delay.
 - **Compile memory grows with the fabric.** Icarus Verilog elaborates every specify
    path. An 8x8 fabric needs 13.5 GiB in gf180, 10.8 GiB in sky130 and about
    3 GiB in IHP.

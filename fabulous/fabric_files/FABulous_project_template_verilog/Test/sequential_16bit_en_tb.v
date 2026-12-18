@@ -53,6 +53,7 @@ module sequential_16bit_en_tb ();
 
     // a slower clock to make it easier to meet timing in gate-level sim
     always #500000 CLK = (CLK === 1'b0);
+    localparam integer CLK_TO_OUT = 100000;
 
     integer i                 ;
     reg     have_errors = 1'b0;
@@ -104,12 +105,11 @@ module sequential_16bit_en_tb ();
 `endif
         config_done = 1'b1;  // configuration upload complete -> trigger GL X-init
         repeat (100) @(posedge CLK);
-        @(negedge CLK);
         // Enable and reset the counter
-        O_top = 28'b0000_0000_0000_0000_0000_0000_0011;
-        repeat (5) @(negedge CLK);
+        O_top <= #CLK_TO_OUT 28'b0000_0000_0000_0000_0000_0000_0011;
+        repeat (5) @(posedge CLK);
         // Deassert reset while keeping the counter enabled
-        O_top = 28'b0000_0000_0000_0000_0000_0000_0010;
+        O_top <= #CLK_TO_OUT 28'b0000_0000_0000_0000_0000_0000_0010;
         for (i = 0; i < 100; i = i + 1) begin
             @(negedge CLK);
             $display("fabric(I_top) = 0x%X gold = 0x%X, fabric(T_top) = 0x%X gold = 0x%X", I_top,
