@@ -746,6 +746,18 @@ class UserDesignCommandSet(ReplCommandSet):
                 ),
             ),
         ] = None,
+        gl_sdf_corner: Annotated[
+            str,
+            Option(
+                "--gl-sdf-corner",
+                metavar="CORNER",
+                help_text=(
+                    "STA corner, such as nom_typ_1p20V_25C, whose tile SDF files "
+                    "back-annotate the gate-level fabric. Unset keeps the cell "
+                    "models' own specify delays. Only used with --gl."
+                ),
+            ),
+        ] = "",
     ) -> None:
         """Simulate given FPGA design.
 
@@ -799,6 +811,9 @@ class UserDesignCommandSet(ReplCommandSet):
         if extra_ghdl_flag:
             task_vars["EXTRA_GHDL_FLAGS"] = extra_ghdl_flag
 
+        if gl_sdf_corner and not gl:
+            raise ValueError("--gl-sdf-corner annotates a gate-level run. Add --gl.")
+
         if gl:
             if repl.extension == "vhdl":
                 raise InvalidFileTypeError(
@@ -813,6 +828,8 @@ class UserDesignCommandSet(ReplCommandSet):
                 )
             gl_sources = collect_gl_sources(repl.project_dir, gl_sim_libs or [])
             task_vars["GL_SOURCES"] = " ".join(f'"{p}"' for p in gl_sources)
+            if gl_sdf_corner:
+                task_vars["SDF_CORNER"] = gl_sdf_corner
             logger.info(f"Running gate-level simulation for {design_name} via Taskfile")
             run_task(
                 "run-gl-simulation",

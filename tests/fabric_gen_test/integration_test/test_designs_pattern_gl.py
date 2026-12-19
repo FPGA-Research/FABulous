@@ -67,7 +67,12 @@ def test_gl_simulation_demo(
     sim_lib_args = "".join(
         f" --gl-sim-libs {lib}" for lib in pytestconfig.getoption("gl_sim_libs")
     )
-    run_cmd(cli, f"run_simulation --gl fst user_design/{design}.bin{sim_lib_args}")
+    sdf_corner = pytestconfig.getoption("gl_sdf_corner")
+    sdf_args = f" --gl-sdf-corner {sdf_corner}" if sdf_corner else ""
+    run_cmd(
+        cli,
+        f"run_simulation --gl fst user_design/{design}.bin{sim_lib_args}{sdf_args}",
+    )
 
     # run_cmd routes through cmd2, which swallows the CalledProcessError raised
     # when the Taskfile (iverilog/vvp) fails, so assert on the exit code and the
