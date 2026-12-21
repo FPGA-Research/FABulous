@@ -3,7 +3,6 @@
 Generate config memory, switch matrices, tiles, IO, and the fabric.
 """
 
-import csv
 import pickle
 import re
 from pathlib import Path
@@ -39,6 +38,7 @@ from fabulous.fabulous_repl.helper import (
     unregister_tile_in_fabric_csv,
     write_pnr_model,
 )
+from fabulous.helper import open_csv_writer
 
 
 class FabricGenCommandSet(ReplCommandSet):
@@ -324,10 +324,9 @@ class FabricGenCommandSet(ReplCommandSet):
         logger.info(
             f"output file: {repl.project_dir}/{META_DATA_DIR}/bitStreamSpec.csv"
         )
-        with Path(f"{repl.project_dir}/{META_DATA_DIR}/bitStreamSpec.csv").open(
-            "w", encoding="utf-8", newline="\n"
-        ) as f:
-            w = csv.writer(f)
+        with open_csv_writer(
+            repl.project_dir / META_DATA_DIR / "bitStreamSpec.csv"
+        ) as w:
             for key1 in spec_object["TileSpecs"]:
                 w.writerow([key1])
                 for key2, val in spec_object["TileSpecs"][key1].items():

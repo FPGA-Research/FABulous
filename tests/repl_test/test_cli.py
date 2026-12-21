@@ -375,6 +375,23 @@ def test_run_fab(cli: FABulousREPL, caplog: pytest.LogCaptureFixture) -> None:
     assert "FABulous fabric flow complete" in log[-1]
 
 
+def test_run_fab_writes_lf_text_files(cli: FABulousREPL) -> None:
+    """Every text file in the project uses LF, including the CSV outputs."""
+    run_cmd(cli, "run_fab")
+
+    metadata_dir = cli.project_dir / META_DATA_DIR
+    assert (metadata_dir / "bitStreamSpec.csv").is_file()
+    assert (cli.project_dir / f"{cli.fabulous_api.fabric.name}_geometry.csv").is_file()
+    assert list(cli.project_dir.rglob("*_ConfigMem.csv"))
+
+    crlf_files = [
+        path.relative_to(cli.project_dir)
+        for path in cli.project_dir.rglob("*")
+        if path.is_file() and path.suffix != ".bin" and b"\r" in path.read_bytes()
+    ]
+    assert crlf_files == []
+
+
 def test_run_fabulous_fabric_deprecated(
     cli: FABulousREPL, caplog: pytest.LogCaptureFixture
 ) -> None:

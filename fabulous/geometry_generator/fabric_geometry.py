@@ -1,6 +1,5 @@
 """Classes for generating and managing the geometry of FPGA fabrics."""
 
-import csv
 from pathlib import Path
 
 from loguru import logger
@@ -10,6 +9,7 @@ from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_definition.tile import Tile
 from fabulous.geometry_generator.geometry_obj import Border, Location
 from fabulous.geometry_generator.tile_geometry import TileGeometry
+from fabulous.helper import open_csv_writer
 
 GENERATOR_VERSION = "1.0.0"
 
@@ -377,9 +377,7 @@ class FabricGeometry:
             f"{file_name}"
         )
 
-        with file_name.open("w", newline="", encoding="utf-8") as file:
-            writer = csv.writer(file)
-
+        with open_csv_writer(file_name) as writer:
             writer.writerows(
                 [
                     ["PARAMS"],

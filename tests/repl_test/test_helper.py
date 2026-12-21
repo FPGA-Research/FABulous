@@ -328,6 +328,26 @@ def test_create_project_has_compile_taskfile(tmp_path: Path) -> None:
     assert "compile-bitgen" in content
 
 
+def test_git_normalises_crlf_in_a_created_project(tmp_path: Path) -> None:
+    """Git stores a CRLF text file as LF and leaves `.bin` bytes alone."""
+    create_project(tmp_path)
+    (tmp_path / "generated.v").write_bytes(b"module a;\r\nendmodule\r\n")
+    (tmp_path / "generated.bin").write_bytes(b"a\r\nb\r\n")
+
+    def git(*args: str) -> bytes:
+        return subprocess.run(
+            ["git", "-c", "core.autocrlf=false", *args],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+        ).stdout
+
+    git("init")
+    git("add", "generated.v", "generated.bin")
+    assert git("show", ":generated.v") == b"module a;\nendmodule\n"
+    assert git("show", ":generated.bin") == b"a\r\nb\r\n"
+
+
 def test_register_tile_in_fabric_csv(tmp_path: Path) -> None:
     """register_tile_in_fabric_csv appends Tile entry before ParametersEnd."""
     csv_path = tmp_path / "fabric.csv"
