@@ -15,6 +15,8 @@ from typing import NamedTuple, Self
 
 from bitarray import bitarray
 
+from fabulous.helper import open_csv_writer
+
 CONFIG_MEM_CSV_FIELDS = (
     "frame_name",
     "frame_index",
@@ -299,8 +301,7 @@ class ConfigMem:
         `from_csv`.
         """
         self.source.parent.mkdir(parents=True, exist_ok=True)
-        with self.source.open("w", newline="") as f:
-            writer = csv.writer(f)
+        with open_csv_writer(self.source) as writer:
             writer.writerow(CONFIG_MEM_CSV_FIELDS)
             for frame in self.frames:
                 writer.writerow(

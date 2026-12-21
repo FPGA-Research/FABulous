@@ -20,6 +20,8 @@ FABulous create-project demo
 
 This will create a new project named `demo` in the current directory.
 
+The project contains a `.gitattributes` file that makes Git store text files with LF line endings. For a project created by an older FABulous version, copy this file into the project root, then run `git add --renormalize .` once to convert files already committed with CRLF.
+
 (fabulous-directory)=
 ### The .FABulous directory
 
