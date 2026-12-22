@@ -1,5 +1,7 @@
 """Register the experimental Himbächel chip database exporter."""
 
+from functools import partial
+
 from pydantic import Field
 from pydantic_settings import SettingsConfigDict
 
@@ -19,6 +21,7 @@ class HimbaechelSettings(PluginSettings):
     group = "himbaechel"
     model_config = SettingsConfigDict(env_prefix="FAB_HIMBAECHEL__")
     backend: str = Field(default=f"{PnRTool.NEXTPNR}-himbaechel", min_length=1)
+    fasm_names: bool = False
 
 
 @hookimpl
@@ -34,7 +37,7 @@ def fabulous_register_pnr_models() -> list[PnRModelProvider]:
     return [
         PnRModelProvider(
             tool=settings.backend,
-            generate=generate_chipdb,
+            generate=partial(generate_chipdb, fasm_names=settings.fasm_names),
             supports_timing=False,
             name="Experimental nextpnr Himbächel",
         )

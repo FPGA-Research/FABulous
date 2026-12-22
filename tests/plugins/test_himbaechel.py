@@ -1,6 +1,8 @@
 """Integration check for the experimental Himbächel chip database exporter."""
 
+import json
 import shutil
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -10,11 +12,11 @@ from fabulous import fabulous as entry
 
 
 @pytest.mark.parametrize(
-    ("configured_backend", "backend", "origin_tile"),
+    ("configured_backend", "backend", "origin_tile", "fasm_names"),
     [
-        (None, "nextpnr-himbaechel", "NULL"),
-        ("custom-chipdb", "custom-chipdb", "NULL"),
-        (None, "nextpnr-himbaechel", "W_IO"),
+        (None, "nextpnr-himbaechel", "NULL", True),
+        ("custom-chipdb", "custom-chipdb", "NULL", False),
+        (None, "nextpnr-himbaechel", "W_IO", True),
     ],
 )
 def test_export_himbaechel_chipdb(
@@ -24,10 +26,12 @@ def test_export_himbaechel_chipdb(
     configured_backend: str | None,
     backend: str,
     origin_tile: str,
+    fasm_names: bool,
 ) -> None:
     if shutil.which("bbasm") is None:
         pytest.skip("Put nextpnr's `bbasm` executable on PATH")
 
+    monkeypatch.setenv("FAB_HIMBAECHEL__FASM_NAMES", str(fasm_names))
     if configured_backend is not None:
         monkeypatch.setenv("FAB_HIMBAECHEL__BACKEND", configured_backend)
     fabric_csv = project / "fabric.csv"
@@ -43,7 +47,7 @@ def test_export_himbaechel_chipdb(
             "run",
             "--plugin",
             str(plugin),
-            f"gen_routing_model --backend {backend}",
+            f"gen_all_tile; gen_routing_model --backend {backend}",
         ],
         catch_exceptions=False,
     )
@@ -51,3 +55,19 @@ def test_export_himbaechel_chipdb(
     assert result.exit_code == 0, result.output
     chipdb = project / ".FABulous" / "chipdb-fabulous.bin"
     assert chipdb.is_file(), result.output
+
+    names_file = project / ".FABulous" / "fasm-names.json"
+    assert names_file.is_file() == fasm_names
+    if not fasm_names:
+        return
+    names = json.loads(names_file.read_text())
+    assert names["chipdb_sha256"] == sha256(chipdb.read_bytes()).hexdigest()
+    [logic] = [
+        tile_type for tile_type in names["tile_types"].values() if tile_type["luts"]
+    ]
+    assert list(logic["luts"]) == list("ABCDEFGH")
+    [lut] = logic["luts"]["A"]
+    assert lut["outputs"][0]["inputs"] == ["I0", "I1", "I2", "I3"]
+    assert {"A.FF", "A.INIT", "A.INIT[15]", "J_l_AB_END0.LA_I0"} <= set(
+        logic["features"]
+    )

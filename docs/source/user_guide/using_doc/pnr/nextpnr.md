@@ -49,8 +49,21 @@ FABulous -p my-project run --plugin "$PWD/experimental_plugin/himbaechel_db" \
   "gen_routing_model --backend nextpnr-himbaechel"
 ```
 
-A consumer loads `my-project/.FABulous/chipdb-fabulous.bin` with the ID table in
-`experimental_plugin/himbaechel_db/constids.inc`.
+A nextpnr-himbaechel build loads `my-project/.FABulous/chipdb-fabulous.bin` with the ID
+table in `experimental_plugin/himbaechel_db/constids.inc`.
+
+Set `FAB_HIMBAECHEL__FASM_NAMES=true` to also write `fasm-names.json`, which holds the FASM
+features of each tile type with their configuration bits.
+Generate the tiles first, because the names need their configuration bit mapping.
+
+```bash
+FAB_HIMBAECHEL__FASM_NAMES=true FABulous -p my-project run \
+  --plugin "$PWD/experimental_plugin/himbaechel_db" \
+  "gen_all_tile; gen_routing_model --backend nextpnr-himbaechel"
+```
+
+[eisenjoch](https://github.com/KelvinChung2000/Eisenjoch) adds the names to the chip
+database with `eisenjoch-fasm-names`, and then places and routes to FASM.
 
 The exporter supports single-clock fabrics with CSV or list switch matrices.
 It uses a fixed PIP delay and omits characterized timing.

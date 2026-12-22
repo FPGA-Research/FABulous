@@ -30,6 +30,7 @@ from fabulous.fabric_definition.switch_matrix import SwitchMatrix
 from fabulous.fabric_definition.tile import Tile
 
 from .database import PIP_CLASS, FabulousChip, PinType, TileType
+from .names import fasm_names_file
 from .timing import add_cell_timing
 
 _CONSTANTS = {
@@ -175,6 +176,8 @@ def generate_chipdb(
     fabric: Fabric,
     delay_model: FABulousTimingModelInterface | None,
     _target: TimingModelTarget,
+    *,
+    fasm_names: bool,
 ) -> dict[str, str | bytes]:
     """Export a fabric as a binary Himbächel chip database."""
     if delay_model is not None:
@@ -264,4 +267,10 @@ def generate_chipdb(
                 if chip.tile_type_at(x, y).has_wire(_USER_CLOCK_WIRE)
             }
         )
-    return {"chipdb-fabulous.bin": chip.to_bytes(bel_count=real_bel_count)}
+    chip_data = chip.to_bytes(bel_count=real_bel_count)
+    artifacts: dict[str, str | bytes] = {"chipdb-fabulous.bin": chip_data}
+    if fasm_names:
+        artifacts["fasm-names.json"] = fasm_names_file(
+            chip_data, chip=chip, fabric=fabric
+        )
+    return artifacts
