@@ -11,6 +11,8 @@ from pathlib import Path
 
 from loguru import logger
 
+from fabulous.custom_exception import InvalidFabricDefinitionError
+from fabulous.fabric_cad.gen_bitstream_spec import border_rows_have_config_bits
 from fabulous.fabric_definition.define import IO, ConfigBitMode
 from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_generator.code_generator.code_generator import CodeGenerator
@@ -132,11 +134,21 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
 
     # header
     number_of_rows = fabric.number_of_rows - 2
+    # The bitstream only has data words for the border rows if they hold config bits
+    include_border_rows = border_rows_have_config_bits(fabric)
+    config_rows = fabric.number_of_rows if include_border_rows else number_of_rows
+    # The highest row select value means that no row is selected
+    max_config_rows = 2**fabric.row_select_width - 2
+    if config_rows > max_config_rows:
+        raise InvalidFabricDefinitionError(
+            f"{fabric.name} has configuration bits in its top or bottom row, which "
+            f"limits it to {max_config_rows} rows, but it has {fabric.number_of_rows}."
+        )
     number_of_columns = fabric.number_of_columns
     writer.add_header(f"{fabric.name}_top")
     writer.add_parameter_start(indent_level=1)
     writer.add_parameter("include_eFPGA", "integer", 1, indent_level=2)
-    writer.add_parameter("NumberOfRows", "integer", number_of_rows, indent_level=2)
+    writer.add_parameter("NumberOfRows", "integer", config_rows, indent_level=2)
     writer.add_parameter(
         "NumberOfCols", "integer", fabric.number_of_columns, indent_level=2
     )
@@ -190,7 +202,12 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_comment("Signal declarations", on_new_line=True)
     writer.add_connection_vector("FrameRegister", "(NumberOfRows*FrameBitsPerRow)-1")
     writer.add_connection_vector("FrameSelect", "(MaxFramesPerCol*NumberOfCols)-1")
-    writer.add_connection_vector("FrameData", "(FrameBitsPerRow*(NumberOfRows+2))-1")
+    if include_border_rows:
+        writer.add_connection_vector("FrameData", "(FrameBitsPerRow*NumberOfRows)-1")
+    else:
+        writer.add_connection_vector(
+            "FrameData", "(FrameBitsPerRow*(NumberOfRows+2))-1"
+        )
     writer.add_connection_vector("FrameAddressRegister", "FrameBitsPerRow-1")
     writer.add_connection_scalar("LongFrameStrobe")
     writer.add_connection_vector("LocalWriteData", 31)
@@ -260,7 +277,7 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
     writer.add_new_line()
 
     # the frame data reg module
-    for row in range(number_of_rows):
+    for row in range(config_rows):
         writer.add_instantiation(
             comp_name="Frame_Data_Reg",
             comp_ins_name=f"inst_Frame_Data_Reg_{row}",
@@ -363,7 +380,9 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
                 comp_ins_name=f"Inst_BlockRAM_{i}",
                 ports_pairs=ports_pairs,
             )
-    if isinstance(writer, VHDLCodeGenerator):
+    if include_border_rows:
+        writer.add_assign_scalar("FrameData", "FrameRegister")
+    elif isinstance(writer, VHDLCodeGenerator):
         writer.add_assign_scalar(
             "FrameData", ['X"12345678"', "FrameRegister", 'X"12345678"']
         )

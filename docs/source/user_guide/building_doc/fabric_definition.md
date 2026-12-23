@@ -88,7 +88,7 @@ The current configuration logic and the bitstream header limit FABulous fabrics 
 dimensions and parameters:
 
 - 32 columns
-- 32 rows
+- 32 rows (30 if the top or bottom row has configuration bits)
 - 20 frames per tile (each 32 bits wide)
 - 640 configuration bits per tile (20 frames x 32 bits)
 - 26 BELs per tile
