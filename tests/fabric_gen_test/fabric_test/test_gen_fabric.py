@@ -32,6 +32,7 @@ from fabulous.fabric_generator.gen_fabric.gen_tile import (
     generate_super_tile,
     generate_tile,
 )
+from fabulous.fabric_generator.gen_fabric.gen_top_wrapper import generate_top_wrapper
 from fabulous.fabric_generator.parser.parse_csv import parse_port_line
 from tests.conftest import (
     make_empty_tile,
@@ -365,6 +366,28 @@ def test_user_clk_chains_from_side(
     ey = 1 + dy
     edge = rtl[rtl.index(f"Tile_X{ex}Y{ey}_T") :]
     assert ".UserCLK(UserCLK)" in edge[: edge.index(".UserCLKo(")]
+
+
+@pytest.mark.parametrize("disable_user_clk", [False, True])
+def test_top_wrapper_connects_user_clk_only_if_fabric_has_it(
+    disable_user_clk: bool,
+    mk_tile: Callable[[str], Tile],
+    code_generator_factory: Callable[[str, str], CodeGenerator],
+) -> None:
+    """The top wrapper must not connect the UserCLK port of a fabric without one."""
+    tile = mk_tile("T")
+    fabric = Fabric(
+        fabric_dir=tile.tile_dir,
+        tile=[[tile]] * 3,
+        number_of_rows=3,
+        number_of_columns=1,
+        disable_user_clk=disable_user_clk,
+    )
+    writer = code_generator_factory(".v", "eFPGA_top")
+    generate_top_wrapper(writer, fabric)
+    rtl = writer.out_file_name.read_text()
+
+    assert (".UserCLK(CLK)" in rtl) is not disable_user_clk
 
 
 @pytest.mark.parametrize(
