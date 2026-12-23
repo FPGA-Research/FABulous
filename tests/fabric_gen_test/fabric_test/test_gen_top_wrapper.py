@@ -51,6 +51,25 @@ def test_border_rows_with_config_bits_get_frame_data(
     assert f"assign FrameData = {frame_data};" in rtl
 
 
+@pytest.mark.parametrize(
+    "row_bits",
+    [
+        pytest.param([1] + [4] * 29, id="30-rows-border-config"),
+        pytest.param([0] + [4] * 30 + [0], id="32-rows-interior-only"),
+    ],
+)
+def test_maximum_row_count_is_accepted(
+    row_bits: list[int],
+    tmp_path: Path,
+    code_generator_factory: Callable[[str, str], CodeGenerator],
+) -> None:
+    """Both layouts can use row select values up to 30."""
+    writer = code_generator_factory(".v", "eFPGA_top")
+    generate_top_wrapper(writer, _fabric_from_bits(row_bits, tmp_path))
+
+    assert "parameter NumberOfRows=30," in writer.out_file_name.read_text()
+
+
 def test_too_many_rows_for_border_config_raises(
     tmp_path: Path, code_generator_factory: Callable[[str, str], CodeGenerator]
 ) -> None:
