@@ -319,8 +319,9 @@ def generate_top_wrapper(writer: CodeGenerator, fabric: Fabric) -> None:
             port_list.append(sig)
             signal.append(f"{name}[{i}]")
 
-    port_list.append("UserCLK")
-    signal.append("CLK")
+    if not fabric.disable_user_clk:
+        port_list.append("UserCLK")
+        signal.append("CLK")
 
     port_list.append("FrameData")
     signal.append("FrameData")
