@@ -85,10 +85,10 @@ tasks:
     vars:
       SUBMODULE: experimental_plugin/himbaechel_db/_nextpnr
     status:
-      - test -f {{.SUBMODULE}}/himbaechel/himbaechel_dbgen/chip.py
+      - test "$(git -C {{.SUBMODULE}} rev-parse HEAD)" = "$(git rev-parse :{{.SUBMODULE}})"
     cmds:
       - git submodule init {{.SUBMODULE}}
-      - git clone --depth 1 --filter=blob:none --no-checkout "$(git config submodule.{{.SUBMODULE}}.url)" {{.SUBMODULE}}
+      - test -e {{.SUBMODULE}}/.git || git clone --depth 1 --filter=blob:none --no-checkout "$(git config submodule.{{.SUBMODULE}}.url)" {{.SUBMODULE}}
       - git -C {{.SUBMODULE}} sparse-checkout set --no-cone /himbaechel/himbaechel_dbgen/ /bba/
       - git submodule update --depth 1 {{.SUBMODULE}}
 
