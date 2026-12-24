@@ -1,0 +1,118 @@
+name: Himbächel plugin
+
+on:
+  # PR / merge_group runs come through ci.yml.
+  workflow_call:
+  # Actions caches are ref-scoped, so PRs can only restore a bbasm built on `main`.
+  push:
+    branches: [main]
+    paths:
+      - "fabulous/**"
+      - "experimental_plugin/**"
+      - ".gitmodules"
+      - "tests/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "Taskfile.yml"
+      - ".github/workflows/himbaechel-plugin.yml"
+      - ".github/actions/**"
+  # The nightly run tests against the newest nextpnr instead of the pinned one.
+  schedule:
+    - cron: "0 2 * * *"
+
+# Pinned, else this inherits ci.yml's ceiling (the union of all its callees).
+permissions:
+  contents: read
+
+jobs:
+  export_test:
+    name: Export test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prepare container environment
+        uses: ./.github/actions/prepare_FABulous_container
+        with:
+          additional_system_packages: cmake ninja-build libboost-dev libboost-program-options-dev
+          install_ghdl_mcode: "false"
+          install_nvc: "false"
+
+      - name: Check out nextpnr's himbaechel_dbgen
+        run: uv run task himbaechel-dbgen
+
+      - name: Track YosysHQ nextpnr main
+        if: github.event_name == 'schedule'
+        run: git submodule update --remote --depth 1 experimental_plugin/himbaechel_db/_nextpnr
+
+      - name: Resolve bbasm revision
+        id: bba
+        run: echo "tree=$(git -C experimental_plugin/himbaechel_db/_nextpnr rev-parse HEAD:bba)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache bbasm
+        id: bbasm-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/bbasm
+          key: bbasm-${{ runner.os }}-${{ steps.bba.outputs.tree }}
+
+      - name: Build bbasm
+        if: steps.bbasm-cache.outputs.cache-hit != 'true'
+        run: |
+          cmake -S experimental_plugin/himbaechel_db/_nextpnr/bba -B "$RUNNER_TEMP/bba-build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release
+          ninja -C "$RUNNER_TEMP/bba-build" bbasm
+          mkdir -p "$RUNNER_TEMP/bbasm"
+          cp "$RUNNER_TEMP/bba-build/bbasm" "$RUNNER_TEMP/bbasm/"
+
+      - name: Run Himbächel exporter test
+        run: |
+          export PATH="$RUNNER_TEMP/bbasm:$PATH"
+          uv run pytest -v tests/plugins/test_himbaechel.py
+
+  notify_nightly_failure:
+    name: Report nightly failure
+    needs: export_test
+    # PR failures already show as checks.
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prepare failure issue body
+        id: failure_body
+        shell: bash
+        run: |
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+          echo "title=Nightly Himbächel plugin test failed" >> "$GITHUB_OUTPUT"
+
+          {
+            echo 'body<<ISSUE_BODY_EOF'
+            cat <<EOF
+          ## Nightly Himbächel plugin test failed
+
+          The exporter test failed against the newest YosysHQ nextpnr \`main\`.
+
+          **Workflow Run:** ${RUN_URL}
+
+          ### Action Items
+          - [ ] Check whether nextpnr changed \`himbaechel_dbgen\` or \`bbasm\` since the pinned submodule commit
+
+          ---
+          *Automatically created by the nightly Himbächel plugin workflow*
+          EOF
+            echo 'ISSUE_BODY_EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create issue on failure
+        uses: ./.github/actions/create_failure_issue
+        with:
+          title: ${{ steps.failure_body.outputs.title }}
+          body: ${{ steps.failure_body.outputs.body }}
+          labels: nightly-failure,ci
+          github_token: ${{ secrets.GITHUB_TOKEN }}

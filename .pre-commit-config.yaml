@@ -1,4 +1,4 @@
-files: ^(fabulous|docs|nix|tests)/|\.nix$
+files: ^(experimental_plugin|fabulous|docs|nix|tests)/|\.nix$
 default_language_version:
   python: python3.12
 repos:

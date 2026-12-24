@@ -20,6 +20,8 @@ jobs:
       run: |
         echo "UV_SYSTEM_PYTHON=1" >> $GITHUB_ENV
         uv sync --locked --reinstall-package fabulous-fpga
+    - name: Check out nextpnr's himbaechel_dbgen
+      run: uv run task himbaechel-dbgen
 
     - name: run pre-commit
       run: |
