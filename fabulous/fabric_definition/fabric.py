@@ -5,10 +5,12 @@ including tile layout, configuration parameters, and connectivity information. T
 fabric is the top-level container for all tiles, BELs, and routing resources.
 """
 
+from collections import Counter
 from collections.abc import Generator
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from fabulous.custom_exception import InvalidFabricDefinitionError, InvalidStateError
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.define import (
     DEFAULT_CONFIG_BIT_MODE,
@@ -84,95 +86,95 @@ class Fabric:
     ----------
     fabric_dir : Path
         The path to the fabric config file
-    tile : list[list[Tile]]
+    tile : list[list[Tile | None]]
         The tile map of the fabric
     name : str
         The name of the fabric
-    numberOfRows : int
+    number_of_rows : int
         The number of rows of the fabric
-    numberOfColumns : int
+    number_of_columns : int
         The number of columns of the fabric
-    configBitMode : ConfigBitMode
+    config_bit_mode : ConfigBitMode
         The configuration bit mode of the fabric.
         Currently supports frame based or ff chain
-    frameBitsPerRow : int
+    frame_bits_per_row : int
         The number of frame bits per row of the fabric
-    maxFramesPerCol : int
+    max_frames_per_col : int
         The maximum number of frames per column of the fabric
     package : str
         The extra package used by the fabric. Only useful for VHDL output.
-    generateDelayInSwitchMatrix : int
+    generate_delay_in_switch_matrix : int
         The amount of delay in a switch matrix.
-    multiplexerStyle : MultiplexerStyle
+    multiplexer_style : MultiplexerStyle
         The style of the multiplexer used in the fabric.
         Currently supports custom or generic
-    frameSelectWidth : int
+    frame_select_width : int
         The width of the frame select signal.
-    rowSelectWidth : int
+    row_select_width : int
         The width of the row select signal.
     desync_flag : int
         The flag indicating desynchronization status,
         used to manage timing issues within the fabric.
-    numberOfBRAMs : int
+    number_of_brams : int
         The number of BRAMs in the fabric.
-    superTileEnable : bool
+    super_tile_enable : bool
         Whether the fabric has super tile.
-    disableUserCLK : bool
+    disable_user_clk : bool
         Whether to disable UserCLK generation in the fabric.
-    userCLKSide : Side
+    user_clk_side : Side
         Side on which UserCLK enters each tile; UserCLKo leaves on the opposite
         side and feeds the next tile in that direction. Default SOUTH (S->N ladder).
-    multiClkDomains : bool
+    multi_clk_domains : bool
         Whether the fabric uses multiple clock domains. When True, CLK features
         are kept in the bitstream instead of being filtered out.
-    syncHeaderHex : str
+    sync_header_hex : str
         Hex string of the 20-byte sync header written at the start of every
         binary bitstream.
-    tileDic : dict[str, Tile]
+    tile_dic : dict[str, Tile]
         A dictionary of tiles used in the fabric. The key is the name of the tile and
         the value is the tile.
-    superTileDic : dict[str, SuperTile]
+    super_tile_dic : dict[str, SuperTile]
         A dictionary of super tiles used in the fabric. The key is the name of the
         supertile and the value is the supertile.
-    unusedTileDic: dict[str, Tile]
+    unused_tile_dic: dict[str, Tile]
         A dictionary of tiles that are not used in the fabric,
         but defined in the fabric.csv.
         The key is the name of the tile and the value is the tile.
-    unusedSuperTileDic : dict[str, SuperTile]
+    unused_super_tile_dic : dict[str, SuperTile]
         A dictionary of super tiles that are not used in the fabric,
         but defined in the fabric.csv.
         The key is the name of the tile and the value is the tile.
-    commonWirePair : list[tuple[str, str]]
+    common_wire_pair : list[tuple[str, str]]
         A list of common wire pairs in the fabric.
     """
 
     fabric_dir: Path
-    tile: list[list[Tile]] = field(default_factory=list)
+    tile: list[list[Tile | None]] = field(default_factory=list)
 
     name: str = DEFAULT_FABRIC_NAME
-    numberOfRows: int = DEFAULT_NUMBER_OF_ROWS
-    numberOfColumns: int = DEFAULT_NUMBER_OF_COLUMNS
-    configBitMode: ConfigBitMode = DEFAULT_CONFIG_BIT_MODE
-    frameBitsPerRow: int = FRAME_BITS_PER_ROW
-    maxFramesPerCol: int = MAX_FRAMES_PER_COL
+    number_of_rows: int = DEFAULT_NUMBER_OF_ROWS
+    number_of_columns: int = DEFAULT_NUMBER_OF_COLUMNS
+    config_bit_mode: ConfigBitMode = DEFAULT_CONFIG_BIT_MODE
+    frame_bits_per_row: int = FRAME_BITS_PER_ROW
+    max_frames_per_col: int = MAX_FRAMES_PER_COL
     package: str = DEFAULT_PACKAGE
-    generateDelayInSwitchMatrix: int = DEFAULT_SWITCH_MATRIX_DELAY
-    multiplexerStyle: MultiplexerStyle = DEFAULT_MULTIPLEXER_STYLE
-    frameSelectWidth: int = FRAME_SELECT_WIDTH
-    rowSelectWidth: int = ROW_SELECT_WIDTH
+    generate_delay_in_switch_matrix: int = DEFAULT_SWITCH_MATRIX_DELAY
+    multiplexer_style: MultiplexerStyle = DEFAULT_MULTIPLEXER_STYLE
+    frame_select_width: int = FRAME_SELECT_WIDTH
+    row_select_width: int = ROW_SELECT_WIDTH
     desync_flag: int = DESYNC_FLAG
-    numberOfBRAMs: int = DEFAULT_NUMBER_OF_BRAMS
-    superTileEnable: bool = DEFAULT_SUPER_TILE_ENABLE
-    disableUserCLK: bool = DEFAULT_DISABLE_USER_CLK
-    userCLKSide: Side = DEFAULT_USER_CLK_SIDE
-    multiClkDomains: bool = DEFAULT_MULTI_CLK_DOMAINS
-    syncHeaderHex: str = DEFAULT_SYNC_HEADER_HEX
+    number_of_brams: int = DEFAULT_NUMBER_OF_BRAMS
+    super_tile_enable: bool = DEFAULT_SUPER_TILE_ENABLE
+    disable_user_clk: bool = DEFAULT_DISABLE_USER_CLK
+    user_clk_side: Side = DEFAULT_USER_CLK_SIDE
+    multi_clk_domains: bool = DEFAULT_MULTI_CLK_DOMAINS
+    sync_header_hex: str = DEFAULT_SYNC_HEADER_HEX
 
-    tileDic: dict[str, Tile] = field(default_factory=dict)
-    superTileDic: dict[str, SuperTile] = field(default_factory=dict)
-    unusedTileDic: dict[str, Tile] = field(default_factory=dict)
-    unusedSuperTileDic: dict[str, SuperTile] = field(default_factory=dict)
-    commonWirePair: list[tuple[str, str]] = field(default_factory=list)
+    tile_dic: dict[str, Tile] = field(default_factory=dict)
+    super_tile_dic: dict[str, SuperTile] = field(default_factory=dict)
+    unused_tile_dic: dict[str, Tile] = field(default_factory=dict)
+    unused_super_tile_dic: dict[str, SuperTile] = field(default_factory=dict)
+    common_wire_pair: list[tuple[str, str]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         """Generate and get all the wire pairs in the fabric.
@@ -183,40 +185,40 @@ class Fabric:
         The wires are used during model generation to work with wire that going cross
         tile.
         """
-        if self.numberOfRows > MAX_FABRIC_ROWS:
+        if self.number_of_rows > MAX_FABRIC_ROWS:
             raise ValueError(
                 "Due to bitstream limitations, "
-                f"numberOfRows must be less than or equal to {MAX_FABRIC_ROWS}."
+                f"number_of_rows must be less than or equal to {MAX_FABRIC_ROWS}."
             )
 
-        if self.numberOfColumns > MAX_FABRIC_COLUMNS:
+        if self.number_of_columns > MAX_FABRIC_COLUMNS:
             raise ValueError(
                 "Due to bitstream limitations, "
-                f"numberOfColumns must be less than or equal to "
+                f"number_of_columns must be less than or equal to "
                 f"{MAX_FABRIC_COLUMNS}."
             )
 
-        if self.frameBitsPerRow != FRAME_BITS_PER_ROW:
+        if self.frame_bits_per_row != FRAME_BITS_PER_ROW:
             raise ValueError(
-                "Due to bitstream limitations, frameBitsPerRow must be "
+                "Due to bitstream limitations, frame_bits_per_row must be "
                 f"{FRAME_BITS_PER_ROW}."
             )
 
-        if self.maxFramesPerCol != MAX_FRAMES_PER_COL:
+        if self.max_frames_per_col != MAX_FRAMES_PER_COL:
             raise ValueError(
-                "Due to bitstream limitations, maxFramesPerCol must be "
+                "Due to bitstream limitations, max_frames_per_col must be "
                 f"{MAX_FRAMES_PER_COL}."
             )
 
-        if self.frameSelectWidth != FRAME_SELECT_WIDTH:
+        if self.frame_select_width != FRAME_SELECT_WIDTH:
             raise ValueError(
-                "Due to bitstream limitations, frameSelectWidth must be "
+                "Due to bitstream limitations, frame_select_width must be "
                 f"{FRAME_SELECT_WIDTH}."
             )
 
-        if self.rowSelectWidth != ROW_SELECT_WIDTH:
+        if self.row_select_width != ROW_SELECT_WIDTH:
             raise ValueError(
-                "Due to bitstream limitations, rowSelectWidth must be "
+                "Due to bitstream limitations, row_select_width must be "
                 f"{ROW_SELECT_WIDTH}."
             )
 
@@ -225,7 +227,7 @@ class Fabric:
                 f"Due to bitstream limitations, desync_flag must be {DESYNC_FLAG}."
             )
 
-        for tile in self.tileDic.values():
+        for tile in self.tile_dic.values():
             if len(tile.bels) > 26:
                 raise ValueError(
                     "Due to naming limitations, "
@@ -235,46 +237,67 @@ class Fabric:
         # A supertile's BELs are emitted at its master tile, sharing the BEL
         # letter space (A, B, ...) with the master tile's own BELs, so the two
         # together must fit in 26 letters.
-        for superTile in self.superTileDic.values():
-            mx, my = superTile.get_master_tile_coords()
-            master_tile = superTile.tileMap[my][mx]
-            if (
-                master_tile is not None
-                and len(master_tile.bels) + len(superTile.bels) > 26
-            ):
+        for super_tile in self.super_tile_dic.values():
+            mx, my = super_tile.get_master_tile_coords()
+            master_tile = super_tile.tile_at(mx, my)
+            if len(master_tile.bels) + len(super_tile.bels) > 26:
                 raise ValueError(
                     "Due to naming limitations, supertile "
-                    f"{superTile.name} and its master tile {master_tile.name} "
+                    f"{super_tile.name} and its master tile {master_tile.name} "
                     "together cannot have more than 26 BELs."
                 )
 
         # SJUMP wires route a basic tile to a BEL hosted in its supertile's
         # master tile; they are only meaningful inside a supertile. A tile that
-        # belongs to a supertile carries partOfSuperTile (set by the parser), so
+        # belongs to a supertile carries part_of_super_tile (set by the parser), so
         # reject any SJUMP-declaring tile that is not flagged as such.
         for row in self.tile:
             for tile in row:
                 if tile is None:
                     continue
-                if tile.get_sjump_ports() and not tile.partOfSuperTile:
+                if tile.get_sjump_ports() and not tile.part_of_super_tile:
                     raise ValueError(
                         f"Tile '{tile.name}' declares SJUMP wires but is not part "
                         "of any supertile. SJUMP wires route to a supertile-hosted "
                         "BEL and are only valid inside a supertile's tiles."
                     )
 
+        placements_per_cell: Counter[tuple[int, int]] = Counter()
+        for base_x, base_y, super_tile in self.iter_super_tile_placements():
+            for local_y, st_row in enumerate(super_tile.tile_map):
+                for local_x, st_tile in enumerate(st_row):
+                    if st_tile is not None:
+                        placements_per_cell[(base_x + local_x, base_y + local_y)] += 1
+        for y, row in enumerate(self.tile):
+            for x, tile in enumerate(row):
+                if tile is None or not tile.part_of_super_tile:
+                    continue
+                placements = placements_per_cell[(x, y)]
+                if placements == 0:
+                    raise InvalidFabricDefinitionError(
+                        f"Tile {tile.name} at X{x}Y{y} belongs to a supertile but "
+                        "is not inside a complete placement of it. Place the whole "
+                        "supertile tile map around it."
+                    )
+                if placements > 1:
+                    raise InvalidFabricDefinitionError(
+                        f"Tile {tile.name} at X{x}Y{y} is inside {placements} "
+                        "overlapping supertile placements. Place each supertile "
+                        "so that no two placements share a cell."
+                    )
+
         for row in self.tile:
             for tile in row:
                 if tile is None:
                     continue
-                for port in tile.portsInfo:
-                    self.commonWirePair.append(
+                for port in tile.ports_info:
+                    self.common_wire_pair.append(
                         (port.source_name, port.destination_name)
                     )
 
-        self.commonWirePair = list(dict.fromkeys(self.commonWirePair))
-        self.commonWirePair = [
-            (i, j) for i, j in self.commonWirePair if NULL_PORT_NAME not in (i, j)
+        self.common_wire_pair = list(dict.fromkeys(self.common_wire_pair))
+        self.common_wire_pair = [
+            (i, j) for i, j in self.common_wire_pair if NULL_PORT_NAME not in (i, j)
         ]
 
         # Order ports by channel, not CSV row, so abutting tiles list a shared edge
@@ -282,22 +305,22 @@ class Fabric:
         # matrix keeps its read order, which fixes the config bit layout.
         def channel_key(port: TilePort) -> tuple[Direction, str]:
             source, _ = resolve_wire_pair(
-                self.commonWirePair, port.source_name, port.destination_name
+                self.common_wire_pair, port.source_name, port.destination_name
             )
             return port.wire_direction, source
 
         for tile in [
-            *self.tileDic.values(),
+            *self.tile_dic.values(),
             *(t for row in self.tile for t in row if t is not None),
-            *(t for st in self.superTileDic.values() for t in st.tiles),
+            *(t for st in self.super_tile_dic.values() for t in st.tiles),
         ]:
-            tile.portsInfo = sorted(tile.portsInfo, key=channel_key)
+            tile.ports_info = sorted(tile.ports_info, key=channel_key)
 
         for y, row in enumerate(self.tile):
             for x, tile in enumerate(row):
                 if tile is None:
                     continue
-                for port in tile.portsInfo:
+                for port in tile.ports_info:
                     if (
                         abs(port.x_offset) <= 1
                         and abs(port.y_offset) <= 1
@@ -305,15 +328,15 @@ class Fabric:
                         and port.destination_name != NULL_PORT_NAME
                     ):
                         for i in range(port.wire_count):
-                            tile.wireList.append(
+                            tile.wire_list.append(
                                 Wire(
                                     direction=port.wire_direction,
                                     source=f"{port.source_name}{i}",
                                     x_offset=port.x_offset,
                                     y_offset=port.y_offset,
                                     destination=f"{port.destination_name}{i}",
-                                    sourceTile="",
-                                    destinationTile="",
+                                    source_tile="",
+                                    destination_tile="",
                                 )
                             )
                     elif NULL_PORT_NAME not in (
@@ -322,138 +345,157 @@ class Fabric:
                     ):
                         # clamp the x_offset to 1 or -1
                         value = min(max(port.x_offset, -1), 1)
-                        cascadedI = 0
+                        cascaded_i = 0
                         for i in range(port.wire_count * abs(port.x_offset)):
                             if i < port.wire_count:
-                                cascadedI = i + port.wire_count * (
+                                cascaded_i = i + port.wire_count * (
                                     abs(port.x_offset) - 1
                                 )
                             else:
-                                cascadedI = i - port.wire_count
-                                tile.wireList.append(
+                                cascaded_i = i - port.wire_count
+                                tile.wire_list.append(
                                     Wire(
                                         direction=Direction.JUMP,
                                         source=f"{port.destination_name}{i}",
                                         x_offset=0,
                                         y_offset=0,
                                         destination=f"{port.source_name}{i}",
-                                        sourceTile=f"X{x}Y{y}",
-                                        destinationTile=f"X{x}Y{y}",
+                                        source_tile=f"X{x}Y{y}",
+                                        destination_tile=f"X{x}Y{y}",
                                     )
                                 )
-                            tile.wireList.append(
+                            tile.wire_list.append(
                                 Wire(
                                     direction=port.wire_direction,
                                     source=f"{port.source_name}{i}",
                                     x_offset=value,
                                     y_offset=port.y_offset,
-                                    destination=f"{port.destination_name}{cascadedI}",
-                                    sourceTile=f"X{x}Y{y}",
-                                    destinationTile=f"X{x + value}Y{y + port.y_offset}",
+                                    destination=f"{port.destination_name}{cascaded_i}",
+                                    source_tile=f"X{x}Y{y}",
+                                    destination_tile=(
+                                        f"X{x + value}Y{y + port.y_offset}"
+                                    ),
                                 )
                             )
 
                         # clamp the y_offset to 1 or -1
                         value = min(max(port.y_offset, -1), 1)
-                        cascadedI = 0
+                        cascaded_i = 0
                         for i in range(port.wire_count * abs(port.y_offset)):
                             if i < port.wire_count:
-                                cascadedI = i + port.wire_count * (
+                                cascaded_i = i + port.wire_count * (
                                     abs(port.y_offset) - 1
                                 )
                             else:
-                                cascadedI = i - port.wire_count
-                                tile.wireList.append(
+                                cascaded_i = i - port.wire_count
+                                tile.wire_list.append(
                                     Wire(
                                         direction=Direction.JUMP,
                                         source=f"{port.destination_name}{i}",
                                         x_offset=0,
                                         y_offset=0,
                                         destination=f"{port.source_name}{i}",
-                                        sourceTile=f"X{x}Y{y}",
-                                        destinationTile=f"X{x}Y{y}",
+                                        source_tile=f"X{x}Y{y}",
+                                        destination_tile=f"X{x}Y{y}",
                                     )
                                 )
-                            tile.wireList.append(
+                            tile.wire_list.append(
                                 Wire(
                                     direction=port.wire_direction,
                                     source=f"{port.source_name}{i}",
                                     x_offset=port.x_offset,
                                     y_offset=value,
-                                    destination=f"{port.destination_name}{cascadedI}",
-                                    sourceTile=f"X{x}Y{y}",
-                                    destinationTile=f"X{x + port.x_offset}Y{y + value}",
+                                    destination=f"{port.destination_name}{cascaded_i}",
+                                    source_tile=f"X{x}Y{y}",
+                                    destination_tile=(
+                                        f"X{x + port.x_offset}Y{y + value}"
+                                    ),
                                 )
                             )
                     elif (
                         port.source_name != NULL_PORT_NAME
                         and port.destination_name == NULL_PORT_NAME
                     ):
-                        source_name, destName = resolve_wire_pair(
-                            self.commonWirePair, port.source_name, port.destination_name
+                        source_name, dest_name = resolve_wire_pair(
+                            self.common_wire_pair,
+                            port.source_name,
+                            port.destination_name,
                         )
 
                         value = min(max(port.x_offset, -1), 1)
                         for i in range(port.wire_count * abs(port.x_offset)):
-                            tile.wireList.append(
+                            tile.wire_list.append(
                                 Wire(
                                     direction=port.wire_direction,
                                     source=f"{source_name}{i}",
                                     x_offset=value,
                                     y_offset=port.y_offset,
-                                    destination=f"{destName}{i}",
-                                    sourceTile=f"X{x}Y{y}",
-                                    destinationTile=f"X{x + value}Y{y + port.y_offset}",
+                                    destination=f"{dest_name}{i}",
+                                    source_tile=f"X{x}Y{y}",
+                                    destination_tile=(
+                                        f"X{x + value}Y{y + port.y_offset}"
+                                    ),
                                 )
                             )
 
                         value = min(max(port.y_offset, -1), 1)
                         for i in range(port.wire_count * abs(port.y_offset)):
-                            tile.wireList.append(
+                            tile.wire_list.append(
                                 Wire(
                                     direction=port.wire_direction,
                                     source=f"{source_name}{i}",
                                     x_offset=port.x_offset,
                                     y_offset=value,
-                                    destination=f"{destName}{i}",
-                                    sourceTile=f"X{x}Y{y}",
-                                    destinationTile=f"X{x + port.x_offset}Y{y + value}",
+                                    destination=f"{dest_name}{i}",
+                                    source_tile=f"X{x}Y{y}",
+                                    destination_tile=(
+                                        f"X{x + port.x_offset}Y{y + value}"
+                                    ),
                                 )
                             )
-                tile.wireList = list(dict.fromkeys(tile.wireList))
+                tile.wire_list = list(dict.fromkeys(tile.wire_list))
 
         # SJUMP wire pass: for every supertile placement, add SJUMP wires from the
         # child tiles to the master tile (forward) and back (reverse).
         touched: set[tuple[int, int]] = set()
-        for base_fx, base_fy, superTile in self.iter_super_tile_placements():
-            tx_local, ty_local = superTile.get_master_tile_coords()
+        for base_fx, base_fy, super_tile in self.iter_super_tile_placements():
+            tx_local, ty_local = super_tile.get_master_tile_coords()
             ftx = base_fx + tx_local
             fty = base_fy + ty_local
             master_tile = self.tile[fty][ftx]
             if master_tile is None:
-                continue
+                raise InvalidStateError(
+                    f"Supertile {super_tile.name} placed at X{base_fx}Y{base_fy} has "
+                    f"its master tile at X{ftx}Y{fty}, but that fabric cell is NULL."
+                )
 
-            for ly, st_row in enumerate(superTile.tileMap):
+            for ly, st_row in enumerate(super_tile.tile_map):
                 for lx, st_tile in enumerate(st_row):
                     if st_tile is None:
                         continue
                     fy = base_fy + ly
                     fx = base_fx + lx
                     grid_tile = self.tile[fy][fx]
+                    if grid_tile is None:
+                        raise InvalidStateError(
+                            f"Supertile {super_tile.name} placed at "
+                            f"X{base_fx}Y{base_fy} expects {st_tile.name} at "
+                            f"X{fx}Y{fy}, but that fabric cell is NULL."
+                        )
 
                     for p in grid_tile.get_sjump_ports():
                         if not p.is_output:
                             continue
                         for i in range(p.wire_count):
-                            grid_tile.wireList.append(
+                            grid_tile.wire_list.append(
                                 Wire(
                                     direction=Direction.SJUMP,
                                     source=f"{p.name}{i}",
                                     x_offset=ftx - fx,
                                     y_offset=fty - fy,
                                     destination=f"{st_tile.name}_{p.name}{i}",
-                                    sourceTile=f"X{fx}Y{fy}",
-                                    destinationTile=f"X{ftx}Y{fty}",
+                                    source_tile=f"X{fx}Y{fy}",
+                                    destination_tile=f"X{ftx}Y{fty}",
                                 )
                             )
 
@@ -464,15 +506,15 @@ class Fabric:
                         if not p.is_input:
                             continue
                         for i in range(p.wire_count):
-                            master_tile.wireList.append(
+                            master_tile.wire_list.append(
                                 Wire(
                                     direction=Direction.SJUMP,
                                     source=f"{st_tile.name}_{p.name}{i}",
                                     x_offset=fx - ftx,
                                     y_offset=fy - fty,
                                     destination=f"{p.name}{i}",
-                                    sourceTile=f"X{ftx}Y{fty}",
-                                    destinationTile=f"X{fx}Y{fy}",
+                                    source_tile=f"X{ftx}Y{fty}",
+                                    destination_tile=f"X{fx}Y{fy}",
                                 )
                             )
                     touched.add((fx, fy))
@@ -480,21 +522,25 @@ class Fabric:
 
         for fx, fy in touched:
             tile = self.tile[fy][fx]
-            tile.wireList = list(dict.fromkeys(tile.wireList))
+            if tile is None:
+                raise InvalidStateError(
+                    f"Fabric cell X{fx}Y{fy} got SJUMP wires but is NULL."
+                )
+            tile.wire_list = list(dict.fromkeys(tile.wire_list))
 
     def iter_super_tile_placements(
-        self, superTile: SuperTile | None = None
+        self, super_tile: SuperTile | None = None
     ) -> Generator[tuple[int, int, SuperTile], None, None]:
-        """Yield `(base_fx, base_fy, superTile)` for every supertile placement.
+        """Yield `(base_fx, base_fy, super_tile)` for every supertile placement.
 
-        Each supertile type's `tileMap` pattern is matched against the fabric
+        Each supertile type's `tile_map` pattern is matched against the fabric
         grid; `(base_fx, base_fy)` is the top-left corner of a match. Shared by
         the SJUMP wire pass, the nextpnr model, and the bitstream spec so they all
         locate supertile instances identically.
 
         Parameters
         ----------
-        superTile : SuperTile | None
+        super_tile : SuperTile | None
             If given, only placements of this supertile are yielded; otherwise
             every supertile type in the fabric is scanned.
 
@@ -504,7 +550,9 @@ class Fabric:
             The placement's top-left grid coordinates and the supertile there.
         """
         candidates = (
-            [superTile] if superTile is not None else list(self.superTileDic.values())
+            [super_tile]
+            if super_tile is not None
+            else list(self.super_tile_dic.values())
         )
         for st in candidates:
             for base_fy in range(len(self.tile) - st.max_height + 1):
@@ -513,10 +561,10 @@ class Fabric:
                         yield base_fx, base_fy, st
 
     def _matches_super_tile(
-        self, superTile: SuperTile, base_fx: int, base_fy: int
+        self, super_tile: SuperTile, base_fx: int, base_fy: int
     ) -> bool:
-        """Return whether `superTile`'s tileMap matches the grid at the base."""
-        for ly, st_row in enumerate(superTile.tileMap):
+        """Return whether `super_tile`'s tile_map matches the grid at the base."""
+        for ly, st_row in enumerate(super_tile.tile_map):
             for lx, st_tile in enumerate(st_row):
                 fy = base_fy + ly
                 fx = base_fx + lx
@@ -537,28 +585,31 @@ class Fabric:
             A formatted string showing the fabric layout and key parameters.
         """
         fabric = ""
-        for i in range(self.numberOfRows):
-            for j in range(self.numberOfColumns):
-                if self.tile[i][j] is None:
+        for i in range(self.number_of_rows):
+            for j in range(self.number_of_columns):
+                grid_tile = self.tile[i][j]
+                if grid_tile is None:
                     fabric += "Null".ljust(15) + "\t"
                 else:
-                    fabric += f"{str(self.tile[i][j].name).ljust(15)}\t"
+                    fabric += f"{str(grid_tile.name).ljust(15)}\t"
             fabric += "\n"
 
         fabric += "\n"
-        fabric += f"numberOfColumns: {self.numberOfColumns}\n"
-        fabric += f"numberOfRows: {self.numberOfRows}\n"
-        fabric += f"configBitMode: {self.configBitMode}\n"
-        fabric += f"frameBitsPerRow: {self.frameBitsPerRow}\n"
-        fabric += f"maxFramesPerCol: {self.maxFramesPerCol}\n"
+        fabric += f"number_of_columns: {self.number_of_columns}\n"
+        fabric += f"number_of_rows: {self.number_of_rows}\n"
+        fabric += f"config_bit_mode: {self.config_bit_mode}\n"
+        fabric += f"frame_bits_per_row: {self.frame_bits_per_row}\n"
+        fabric += f"max_frames_per_col: {self.max_frames_per_col}\n"
         fabric += f"package: {self.package}\n"
-        fabric += f"generateDelayInSwitchMatrix: {self.generateDelayInSwitchMatrix}\n"
-        fabric += f"multiplexerStyle: {self.multiplexerStyle}\n"
-        fabric += f"superTileEnable: {self.superTileEnable}\n"
-        fabric += f"disableUserCLK: {self.disableUserCLK}\n"
-        fabric += f"userCLKSide: {self.userCLKSide}\n"
-        fabric += f"multiClkDomains: {self.multiClkDomains}\n"
-        fabric += f"tileDic: {list(self.tileDic.keys())}\n"
+        fabric += (
+            f"generate_delay_in_switch_matrix: {self.generate_delay_in_switch_matrix}\n"
+        )
+        fabric += f"multiplexer_style: {self.multiplexer_style}\n"
+        fabric += f"super_tile_enable: {self.super_tile_enable}\n"
+        fabric += f"disable_user_clk: {self.disable_user_clk}\n"
+        fabric += f"user_clk_side: {self.user_clk_side}\n"
+        fabric += f"multi_clk_domains: {self.multi_clk_domains}\n"
+        fabric += f"tile_dic: {list(self.tile_dic.keys())}\n"
         return fabric
 
     def __iter__(self) -> Generator[tuple[tuple[int, int], Tile | None]]:
@@ -575,37 +626,41 @@ class Fabric:
             for x, tile in enumerate(row):
                 yield (x, y), tile
 
-    def getTileByName(self, name: str) -> Tile | SuperTile:
-        """Get a tile by its name from the fabric.
+    def get_tile_by_name(self, name: str) -> Tile | SuperTile:
+        """Get a tile or supertile by its name from the fabric.
 
-        Search for the tile first in the used tiles dictionary, then in the unused tiles
-        dictionary then in the supertiles if not found.
+        Searches the used tiles, then the unused tiles, then the supertiles.
+        Callers that can only handle an ordinary tile must narrow the result.
 
         Parameters
         ----------
         name : str
-            The name of the tile to retrieve.
+            The name of the tile or supertile to retrieve.
 
         Returns
         -------
         Tile | SuperTile
-            The tile or supertile object if found.
+            The tile or supertile object.
 
         Raises
         ------
         KeyError
-            If the tile name is not found in either used or unused tiles.
+            If `name` is neither a tile nor a supertile.
         """
-        ret = self.tileDic.get(name)
+        ret = self.tile_dic.get(name)
         if ret is None:
-            ret = self.unusedTileDic.get(name)
-        if ret is None:
-            ret = self.getSuperTileByName(name)  # Check if it's a supertile
-        if ret is None:
-            raise KeyError(f"Tile {name} not found in fabric.")
-        return ret
+            ret = self.unused_tile_dic.get(name)
+        if ret is not None:
+            return ret
 
-    def getSuperTileByName(self, name: str) -> SuperTile:
+        # `get_super_tile_by_name` reports a missing supertile, which is the wrong
+        # name for what the caller asked about.
+        try:
+            return self.get_super_tile_by_name(name)
+        except KeyError:
+            raise KeyError(f"Tile {name} not found in fabric.") from None
+
+    def get_super_tile_by_name(self, name: str) -> SuperTile:
         """Get a supertile by its name from the fabric.
 
         Searches for the supertile first in the used supertiles dictionary, then in the
@@ -626,15 +681,15 @@ class Fabric:
         KeyError
             If the super tile name is not found in either used or unused super tiles.
         """
-        ret = self.superTileDic.get(name)
+        ret = self.super_tile_dic.get(name)
         if ret is None:
-            ret = self.unusedSuperTileDic.get(name)
+            ret = self.unused_super_tile_dic.get(name)
         if ret is None:
             raise KeyError(f"SuperTile {name} not found in fabric.")
 
         return ret
 
-    def getAllUniqueBels(self) -> list[Bel]:
+    def get_all_unique_bels(self) -> list[Bel]:
         """Get all unique BELs from all tiles and supertiles in the fabric.
 
         Returns
@@ -643,13 +698,13 @@ class Fabric:
             A list of all unique BELs across all tiles and supertiles.
         """
         bels = list()
-        for tile in self.tileDic.values():
+        for tile in self.tile_dic.values():
             bels.extend(tile.bels)
-        for superTile in self.superTileDic.values():
-            bels.extend(superTile.bels)
+        for super_tile in self.super_tile_dic.values():
+            bels.extend(super_tile.bels)
         return bels
 
-    def getBelsByTileXY(self, x: int, y: int) -> list[Bel]:
+    def get_bels_by_tile_xy(self, x: int, y: int) -> list[Bel]:
         """Get all the Bels of a tile.
 
         Parameters
@@ -669,19 +724,18 @@ class Fabric:
         ValueError
             Tile coordinates are out of range.
         """
-        if x < 0 or x >= self.numberOfColumns or y < 0 or y >= self.numberOfRows:
+        if x < 0 or x >= self.number_of_columns or y < 0 or y >= self.number_of_rows:
             raise ValueError(
-                f"Invalid tile coordinates: ({x},{y}) max (0,0) - ({self.numberOfRows},"
-                f"{self.numberOfColumns})"
+                f"Invalid tile coordinates: ({x},{y}) max (0,0) - "
+                f"({self.number_of_rows},{self.number_of_columns})"
             )
-        if self.tile[y][x] is None:
+        grid_tile = self.tile[y][x]
+        if grid_tile is None:
             return []
 
-        return self.tile[y][x].bels
+        return grid_tile.bels
 
-    def find_tile_positions(
-        self, tile: Tile | SuperTile
-    ) -> list[tuple[int, int]] | None:
+    def find_tile_positions(self, tile: Tile | SuperTile) -> list[tuple[int, int]]:
         """Find all positions where a tile or supertile appears in the fabric grid.
 
         Parameters
@@ -691,9 +745,9 @@ class Fabric:
 
         Returns
         -------
-        list[tuple[int, int]] | None
-            List of (x, y) positions where the tile/supertile appears,
-            or None if not found
+        list[tuple[int, int]]
+            List of (x, y) positions where the tile/supertile appears, empty if
+            not found
         """
         positions = []
         if isinstance(tile, SuperTile):
@@ -703,10 +757,10 @@ class Fabric:
                     if fabric_tile is None:
                         continue
                     # Check if this fabric tile belongs to the supertile
-                    for st in self.superTileDic.values():
+                    for st in self.super_tile_dic.values():
                         if st == tile:
                             # Check if fabric_tile is part of this supertile
-                            for st_row in st.tileMap:
+                            for st_row in st.tile_map:
                                 for st_tile in st_row:
                                     if st_tile and st_tile.name == fabric_tile.name:
                                         positions.append((x, y))
@@ -717,7 +771,7 @@ class Fabric:
                     if fabric_tile and fabric_tile.name == tile.name:
                         positions.append((x, y))
 
-        return positions or None
+        return positions
 
     def determine_border_side(self, x: int, y: int) -> Side | None:
         """Determine which border side a tile position is on, if any.
@@ -737,8 +791,8 @@ class Fabric:
             (NORTH or SOUTH) as priority.
         """
         is_north = y == 0
-        is_south = y == self.numberOfRows - 1
-        is_east = x == self.numberOfColumns - 1
+        is_south = y == self.number_of_rows - 1
+        is_east = x == self.number_of_columns - 1
         is_west = x == 0
 
         # Priority: corners get vertical sides (NORTH/SOUTH)
@@ -763,11 +817,10 @@ class Fabric:
         """
         result: list[Tile | SuperTile] = []
 
-        # Add all regular tiles from tileDic
-        result.extend([i for i in self.tileDic.values() if not i.partOfSuperTile])
+        # Add all regular tiles from tile_dic
+        result.extend([i for i in self.tile_dic.values() if not i.part_of_super_tile])
 
-        # Add all SuperTiles from superTileDic
-        result.extend(self.superTileDic.values())
+        result.extend(self.super_tile_dic.values())
 
         return result
 
@@ -785,7 +838,7 @@ class Fabric:
             The SuperTile whose constituent tiles include ``tile_name``, or None
             if the tile is not part of any SuperTile.
         """
-        for super_tile in self.superTileDic.values():
+        for super_tile in self.super_tile_dic.values():
             if any(tile.name == tile_name for tile in super_tile.tiles):
                 return super_tile
         return None

@@ -7,26 +7,24 @@ into this dataclass in canonical port/BEL order. RTL generation
 lives in `fabulous.fabric_generator.gen_fabric.gen_switchmatrix`.
 """
 
-from __future__ import annotations
-
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from pathlib import Path
+from typing import Self
 
 from loguru import logger
 
-from fabulous.custom_exception import InvalidFileType, InvalidSwitchMatrixDefinition
-from fabulous.fabric_definition.define import Direction
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from fabulous.fabric_definition.bel import Bel
-    from fabulous.fabric_definition.port import Port
+from fabulous.custom_exception import (
+    InvalidFileTypeError,
+    InvalidSwitchMatrixDefinitionError,
+)
+from fabulous.fabric_definition.bel import Bel
+from fabulous.fabric_definition.define import Direction, ExpandMode
+from fabulous.fabric_definition.port import TilePort
 
 
 def switch_matrix_signal_order(
-    ports: list[Port], bels: list[Bel]
+    ports: list[TilePort], bels: list[Bel]
 ) -> tuple[list[str], list[str]]:
     """Return the canonical `(sources, dests)` signal order for a switch matrix.
 
@@ -38,8 +36,8 @@ def switch_matrix_signal_order(
 
     Parameters
     ----------
-    ports : list[Port]
-        The tile's ports (`tile.portsInfo`).
+    ports : list[TilePort]
+        The tile's ports (`tile.ports_info`).
     bels : list[Bel]
         The tile's BELs (`tile.bels`).
 
@@ -53,15 +51,19 @@ def switch_matrix_signal_order(
     dests: list[str] = []
     for port in ports:
         if port.wire_direction != Direction.JUMP:
-            port_inputs, port_outputs = port.expand_port_info("AutoSwitchMatrix")
+            port_inputs, port_outputs = port.expand_port_info(
+                ExpandMode.AUTO_SWITCH_MATRIX
+            )
             sources += port_inputs
             dests += port_outputs
     for bel in bels:
-        sources.extend(bel.inputs)
-        dests.extend(bel.outputs + bel.externalOutput)
+        sources.extend(p.name for p in bel.input_ports)
+        dests.extend(p.name for p in bel.output_ports + bel.external_output_ports)
     for port in ports:
         if port.wire_direction == Direction.JUMP:
-            port_inputs, port_outputs = port.expand_port_info("AutoSwitchMatrix")
+            port_inputs, port_outputs = port.expand_port_info(
+                ExpandMode.AUTO_SWITCH_MATRIX
+            )
             sources += port_inputs
             dests += port_outputs
     return list(dict.fromkeys(sources)), list(dict.fromkeys(dests))
@@ -117,10 +119,10 @@ class SwitchMatrix:
         cls,
         path: Path,
         tile_name: str,
-        ports: list[Port] | None = None,
+        ports: list[TilePort] | None = None,
         bels: list[Bel] | None = None,
         preserve_list_order: bool = False,
-    ) -> SwitchMatrix:
+    ) -> Self:
         """Construct a SwitchMatrix by parsing the given source file.
 
         The matrix is read once into its canonical form. A `.csv` is already
@@ -141,7 +143,7 @@ class SwitchMatrix:
             `.list`, `.v`, `.sv`, `.vhdl`, `.vhd`.
         tile_name : str
             Tile name, used only in the hand-written-HDL warning message.
-        ports : list[Port] | None
+        ports : list[TilePort] | None
             Tile ports, required to canonicalise a `.list` matrix.
         bels : list[Bel] | None
             Tile BELs, used to canonicalise a `.list` matrix.
@@ -152,25 +154,25 @@ class SwitchMatrix:
 
         Returns
         -------
-        SwitchMatrix
+        Self
             Fully initialised switch matrix instance.
 
         Raises
         ------
-        InvalidFileType
+        InvalidFileTypeError
             If the file extension is not recognised.
         """
         # Local import keeps fabric_definition free of a module-level dependency
         # on fabric_generator (the same layering pattern Tile uses for its GDS
         # import); the parser itself only depends on custom_exception.
         from fabulous.fabric_generator.parser.parse_switchmatrix import (
-            parseList,
-            parseMatrix,
+            parse_list,
+            parse_matrix,
         )
 
         match path.suffix:
             case ".csv":
-                connections = parseMatrix(path, preserve_list_order)
+                connections = parse_matrix(path, preserve_list_order)
                 if ports is not None:
                     sources, dests = switch_matrix_signal_order(ports, bels or [])
                     cls._check_signals(connections, sources, dests, path.name)
@@ -183,7 +185,7 @@ class SwitchMatrix:
                     # No tile context to canonicalise against, so honour the
                     # file order; preserve keeps it MSB-first (reversed), the
                     # same convention _canonical_list_connections applies.
-                    connections = parseList(path, "source")
+                    connections = parse_list(path, "source")
                     if preserve_list_order:
                         connections = {
                             k: list(reversed(v)) for k, v in connections.items()
@@ -205,7 +207,7 @@ class SwitchMatrix:
                     hdl_config_bits=cls._extract_config_bits_from_hdl(path),
                 )
             case _:
-                raise InvalidFileType(
+                raise InvalidFileTypeError(
                     f"Unrecognised switch matrix file extension: {path.suffix}"
                 )
         return cls(
@@ -218,14 +220,14 @@ class SwitchMatrix:
     def _canonical_list_connections(
         cls,
         path: Path,
-        ports: list[Port],
+        ports: list[TilePort],
         bels: list[Bel],
         preserve_list_order: bool,
     ) -> dict[str, list[str]]:
         """Read a `.list` into canonical `{mux_output: [mux_inputs]}` order.
 
         Reproduces the old `bootstrapSwitchMatrix` + `list2CSV` +
-        `parseMatrix` result without writing a CSV: keys follow the canonical
+        `parse_matrix` result without writing a CSV: keys follow the canonical
         source order, and each key's inputs follow the canonical dest-column
         order (or the reversed `.list` order when `preserve_list_order`).
 
@@ -233,7 +235,7 @@ class SwitchMatrix:
         ----------
         path : Path
             The `.list` file.
-        ports : list[Port]
+        ports : list[TilePort]
             Tile ports, for the canonical signal order.
         bels : list[Bel]
             Tile BELs, for the canonical signal order.
@@ -245,10 +247,10 @@ class SwitchMatrix:
         dict[str, list[str]]
             Canonically ordered connectivity.
         """
-        from fabulous.fabric_generator.parser.parse_switchmatrix import parseList
+        from fabulous.fabric_generator.parser.parse_switchmatrix import parse_list
 
         raw: dict[str, list[str]] = {}
-        for source, sink in parseList(path, "pair"):
+        for source, sink in parse_list(path, "pair"):
             raw.setdefault(source, []).append(sink)
 
         sources, dests = switch_matrix_signal_order(ports, bels)
@@ -290,19 +292,19 @@ class SwitchMatrix:
 
         Raises
         ------
-        InvalidSwitchMatrixDefinition
+        InvalidSwitchMatrixDefinitionError
             If any mux output or input is not a signal of the tile.
         """
         source_set, dest_set = set(sources), set(dests)
         for mux_out, mux_ins in connections.items():
             if mux_out not in source_set:
-                raise InvalidSwitchMatrixDefinition(
+                raise InvalidSwitchMatrixDefinitionError(
                     f"Switch matrix output {mux_out!r} in {filename} is not a "
                     "signal of the tile"
                 )
             for mux_in in mux_ins:
                 if mux_in not in dest_set:
-                    raise InvalidSwitchMatrixDefinition(
+                    raise InvalidSwitchMatrixDefinitionError(
                         f"Switch matrix input {mux_in!r} (driving {mux_out!r}) in "
                         f"{filename} is not a signal of the tile"
                     )
@@ -310,12 +312,12 @@ class SwitchMatrix:
     def to_csv_file(self, path: Path, tile_name: str) -> None:
         """Write the switch matrix connections to a `.csv` file.
 
-        The file is written in the format consumed by `parseMatrix`:
+        The file is written in the format consumed by `parse_matrix`:
         the header row contains mux-input signal names (column headers),
         each data row is `mux_output_port, v0, v1, ...`, and comment
         annotations (`#,count`) are appended for human readability. Each
         mux input is encoded with a 1-based descending index (not a bare
-        `1`) so `parseMatrix` recovers the exact per-mux order regardless of
+        `1`) so `parse_matrix` recovers the exact per-mux order regardless of
         the column arrangement, making a `.list` -> `.csv` -> `.list` round
         trip order-faithful.
 
@@ -325,7 +327,18 @@ class SwitchMatrix:
             Destination `.csv` file. Created (or overwritten) by this call.
         tile_name : str
             Tile name written to the top-left cell of the CSV header.
+
+        Raises
+        ------
+        InvalidSwitchMatrixDefinitionError
+            If a mux repeats an input, which a `.csv` matrix cannot encode.
         """
+        for mux_output, mux_inputs in self.connections.items():
+            if len(set(mux_inputs)) != len(mux_inputs):
+                raise InvalidSwitchMatrixDefinitionError(
+                    f"Switch matrix output {mux_output!r} repeats an input, and a "
+                    ".csv matrix has one cell per input. Keep the .list file."
+                )
         # Column headers = unique mux-input signals, in first-seen order.
         mux_inputs_ordered: list[str] = []
         seen: set[str] = set()
@@ -339,7 +352,7 @@ class SwitchMatrix:
         mux_outputs = list(self.connections.keys())
 
         # matrix[row][col]: row = mux output, col = mux input signal. The value
-        # is a 1-based descending index (first input = highest) so parseMatrix's
+        # is a 1-based descending index (first input = highest) so parse_matrix's
         # (-value, column) sort recovers this exact order, not the column order.
         matrix: list[list[int]] = [[0] * len(mux_inputs_ordered) for _ in mux_outputs]
         for i, signals in enumerate(self.connections.values()):
@@ -366,7 +379,7 @@ class SwitchMatrix:
 
         One line per mux output in the compact form
         `{N}mux_output,[input0|input1|...]` where `N` is the number of mux
-        inputs. The `{N}` multiplier repeats the output so `parseList`
+        inputs. The `{N}` multiplier repeats the output so `parse_list`
         pairs it with each bracketed input. Outputs with no inputs are omitted.
 
         The inputs are always written reversed (MSB-first), independent of
@@ -420,13 +433,17 @@ class SwitchMatrix:
         Returns
         -------
         int
-            The declared config-bit count, or 0 if none is found (a warning is
-            logged in that case).
+            The declared config-bit count.
+
+        Raises
+        ------
+        InvalidSwitchMatrixDefinitionError
+            If the file has no `NumberOfConfigBits: N` header.
         """
         content = path.read_text(encoding="utf-8")
         if m := re.search(r"NumberOfConfigBits:\s*(\d+)", content):
             return int(m.group(1))
-        logger.warning(
-            f"Cannot find NumberOfConfigBits in {path}, assuming 0 config bits."
+        raise InvalidSwitchMatrixDefinitionError(
+            f"{path} has no `NumberOfConfigBits: N` header. Add one, with 0 if "
+            "the matrix has no configuration bits."
         )
-        return 0

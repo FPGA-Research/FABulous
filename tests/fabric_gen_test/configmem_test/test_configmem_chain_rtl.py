@@ -8,8 +8,8 @@ from typing import Any, Protocol
 # Cocotb test module - these functions are called by cocotb during simulation
 import cocotb
 import pytest
+from cocotb.handle import LogicArrayObject, LogicObject, PackedObject
 from cocotb.triggers import Timer
-from cocotb.types import LogicArray
 
 from fabulous.fabric_definition.configmem import ConfigMem, ConfigMemFrame
 from fabulous.fabric_definition.define import ConfigBitMode
@@ -55,23 +55,25 @@ def load_chain_mapping() -> list[int]:
 async def clock_chain(dut: ConfigMemChainDUT) -> None:
     """One rising-edge pulse on CONF_CLK"""
     dut.CONF_CLK.value = 1
-    await Timer(10, units="ps")
+    await Timer(10, unit="ps")
     dut.CONF_CLK.value = 0
-    await Timer(10, units="ps")
+    await Timer(10, unit="ps")
 
 
 async def initialize_configmem_chain(dut: ConfigMemChainDUT) -> None:
     """Initialize the flip-flop chain by clocking zeros through all stages."""
     dut.CONFin.value = 0
     dut.CONF_CLK.value = 0
-    await Timer(10, units="ps")
+    await Timer(10, unit="ps")
 
     n = len(dut.ConfigBits)
     for _ in range(n + 1):
         await clock_chain(dut)
 
 
-def _read_bit(handle: LogicArray, index: int) -> int:
+def _read_bit(
+    handle: LogicObject | LogicArrayObject | PackedObject[LogicObject], index: int
+) -> int:
     """Read a single bit from a cocotb signal handle.
 
     Works around two simulator quirks:
@@ -81,15 +83,12 @@ def _read_bit(handle: LogicArray, index: int) -> int:
         sub-handles, so handle[i] raises IndexError even though the vector
         itself has a .value you can index into.
     """
+    if isinstance(handle, LogicObject):
+        return int(handle.value)
     try:
         return int(handle[index].value)
-    except (TypeError, IndexError):
-        pass
-    try:
+    except IndexError:
         return int(handle.value[index])
-    except (TypeError, IndexError):
-        # Scalar 1-bit signal: ignore the index
-        return int(handle.value)
 
 
 @cocotb.test
@@ -118,7 +117,7 @@ async def cocotb_test_configmem_chain(dut: ConfigMemChainDUT) -> None:
 
     # --- 1. Edge sensitivity: no shift without a posedge ---
     dut.CONFin.value = 1
-    await Timer(10, units="ps")
+    await Timer(10, unit="ps")
     assert _read_bit(dut.ConfigBits, mapped_indices[0]) == 0, (
         "CONFin=1 without a clock edge should not shift the chain"
     )
@@ -190,12 +189,14 @@ def test_configmem_chain_rtl_with_generated_configmem_simulation(
     cocotb_runner: Callable[..., Callable],
 ) -> None:
     """Generate ConfigMem RTL and verify its chain behavior using cocotb."""
-    if fabric_config.configBitMode != ConfigBitMode.FLIPFLOP_CHAIN:
+    if fabric_config.config_bit_mode != ConfigBitMode.FLIPFLOP_CHAIN:
         pytest.skip("FLIPFLOP_CHAIN only; frame-based covered by test_configmem_rtl.py")
 
     # Skip impossible configurations where fabric capacity < tile requirements
-    fabric_capacity = fabric_config.frameBitsPerRow * fabric_config.maxFramesPerCol
-    tile_requirements = tile_config.globalConfigBits
+    fabric_capacity = (
+        fabric_config.frame_bits_per_row * fabric_config.max_frames_per_col
+    )
+    tile_requirements = tile_config.global_config_bits
     if fabric_capacity < tile_requirements and tile_requirements > 0:
         pytest.skip(
             f"Impossible configuration: fabric capacity ({fabric_capacity}) < "
@@ -205,44 +206,46 @@ def test_configmem_chain_rtl_with_generated_configmem_simulation(
     # Create code generator using the factory fixture, but with tmp_path output
     writer = code_generator_factory(hdl_lang, f"{tile_config.name}_ConfigMem")
     # Override the output path to use tmp_path
-    writer.outFileName = tmp_path / f"{tile_config.name}_ConfigMem{hdl_lang}"
+    writer.out_file_name = tmp_path / f"{tile_config.name}_ConfigMem{hdl_lang}"
 
     # Create CSV file in tmp_path
     csv_path = tmp_path / f"{tile_config.name}_configMem.csv"
 
     # Written to disk so the chain order below reads what the RTL was generated from.
     memory = ConfigMem.default(
-        tile_config.globalConfigBits,
-        frame_bits_per_row=fabric_config.frameBitsPerRow,
-        max_frames_per_col=fabric_config.maxFramesPerCol,
+        tile_config.global_config_bits,
+        frame_bits_per_row=fabric_config.frame_bits_per_row,
+        max_frames_per_col=fabric_config.max_frames_per_col,
         source=csv_path,
     )
     memory.to_csv()
+
+    if tile_config.global_config_bits == 0:
+        with pytest.raises(ValueError, match="maps no configuration bits"):
+            generate_config_mem(
+                writer,
+                tile_config.name,
+                memory,
+                config_bit_mode=fabric_config.config_bit_mode,
+            )
+        return
 
     # Generate the ConfigMem RTL
     generate_config_mem(
         writer,
         tile_config.name,
         memory,
-        config_bit_mode=fabric_config.configBitMode,
+        config_bit_mode=fabric_config.config_bit_mode,
     )
-
-    if tile_config.globalConfigBits == 0:
-        # `ConfigBits[-1:0]` is not a vector, so no module is generated.
-        assert not writer.outFileName.exists(), (
-            f"ConfigMem RTL file {writer.outFileName} was generated for a tile "
-            "with no configuration bits."
-        )
-        return
-    assert writer.outFileName.exists(), (
-        f"ConfigMem RTL file {writer.outFileName} was not generated."
+    assert writer.out_file_name.exists(), (
+        f"ConfigMem RTL file {writer.out_file_name} was not generated."
     )
 
     mapped_indices = _flatten_mapped_indices(
         ConfigMem.from_csv(
             csv_path,
-            frame_bits_per_row=fabric_config.frameBitsPerRow,
-            max_frames_per_col=fabric_config.maxFramesPerCol,
+            frame_bits_per_row=fabric_config.frame_bits_per_row,
+            max_frames_per_col=fabric_config.max_frames_per_col,
         ).used_frames
     )
 
@@ -253,7 +256,7 @@ def test_configmem_chain_rtl_with_generated_configmem_simulation(
 
     models_source = Path(__file__).parent.parent / "testdata" / f"models{hdl_lang}"
     cocotb_runner(
-        sources=[models_source, writer.outFileName],
+        sources=[models_source, writer.out_file_name],
         hdl_top_level=f"{tile_config.name}_ConfigMem",
         test_module_path=Path(__file__),
     )
@@ -275,14 +278,14 @@ def test_configmem_chain_rtl_with_custom_configmem_simulation(
         hdl_lang,
         f"{default_tile.name}_ConfigMem",
     )
-    writer.outFileName = tmp_path / f"{default_tile.name}_ConfigMem{hdl_lang}"
-    writer.outFileName.touch()
+    writer.out_file_name = tmp_path / f"{default_tile.name}_ConfigMem{hdl_lang}"
+    writer.out_file_name.touch()
 
     configmem_list_data = configmem_list(default_fabric, default_tile)
     csv_path = tmp_path / f"{default_tile.name}_configMem.csv"
     memory = ConfigMem(
         tuple(configmem_list_data),
-        default_fabric.frameBitsPerRow,
+        default_fabric.frame_bits_per_row,
         len(configmem_list_data),
         source=csv_path,
     )
@@ -306,7 +309,7 @@ def test_configmem_chain_rtl_with_custom_configmem_simulation(
     # Set up cocotb simulation and run using the factory fixture
     models_source = Path(__file__).parent.parent / "testdata" / f"models{hdl_lang}"
     cocotb_runner(
-        sources=[models_source, writer.outFileName],
+        sources=[models_source, writer.out_file_name],
         hdl_top_level=f"{default_tile.name}_ConfigMem",
         test_module_path=Path(__file__),
     )

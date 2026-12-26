@@ -26,10 +26,18 @@ exception handling, exit, and script execution -- stays on this class.
 
 import os
 import sys
-import tkinter as tk
 import traceback
 from pathlib import Path
 from typing import Annotated
+
+try:
+    import tkinter as tk
+except ModuleNotFoundError as e:
+    raise ModuleNotFoundError(
+        f"FABulous needs a Python with tkinter, and {sys.executable} has none. "
+        "Install your distribution's tkinter package (e.g. `python3-tk`), or "
+        "reinstall FABulous on a Python that includes it."
+    ) from e
 
 from cmd2 import (
     Cmd,
@@ -42,14 +50,9 @@ from cmd2 import (
 from cmd2.annotated import Argument
 from loguru import logger
 
-from fabulous.custom_exception import CommandError
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
-    VerilogCodeGenerator,
-)
-from fabulous.fabric_generator.code_generator.code_generator_VHDL import (
-    VHDLCodeGenerator,
-)
-from fabulous.fabulous_api import FABulous_API
+from fabulous.custom_exception import CommandError, PluginError
+from fabulous.fabric_definition.define import HDLType
+from fabulous.fabulous_api import FABulousAPI
 from fabulous.fabulous_repl.cmd_fabric_gen import FabricGenCommandSet
 from fabulous.fabulous_repl.cmd_gui import GuiCommandSet
 from fabulous.fabulous_repl.cmd_helper import HelperCommandSet
@@ -60,7 +63,6 @@ from fabulous.fabulous_repl.cmd_timing import TimingCommandSet
 from fabulous.fabulous_repl.cmd_user_design import UserDesignCommandSet
 from fabulous.fabulous_repl.command_set_base import (
     CMD_FABRIC_FLOW,
-    CMD_GUI,
     CMD_HELPER,
     CMD_OTHER,
     CMD_SCRIPT,
@@ -71,6 +73,8 @@ from fabulous.fabulous_repl.helper import (
     wrap_with_except_handling,
 )
 from fabulous.fabulous_settings import get_context
+from fabulous.plugins.management import PluginCommands
+from fabulous.plugins.manager import PluginManager
 
 INTO_STRING = rf"""
      ______      ____        __
@@ -114,7 +118,7 @@ class FABulousREPL(Cmd):
 
     Parameters
     ----------
-    writerType : str | None
+    writer_type : str
         The writer type to use for generating fabric.
     force : bool
         If True, force operations without confirmation, by default False
@@ -126,6 +130,12 @@ class FABulousREPL(Cmd):
         If True, enable debug logging, by default False
     max_job : int
         Maximum number of parallel jobs, -1 to use all CPU cores, by default 4
+    extra_plugins : list[str] | None
+        Session plugin names, the `-m/--plugin` values, to load in addition
+        to discovery, by default None
+    skip_broken_plugins : bool | None
+        If True, skip plugins that fail to load instead of raising. Defaults
+        to None, which uses the project's `skip_broken_plugins` setting.
 
     Attributes
     ----------
@@ -133,16 +143,18 @@ class FABulousREPL(Cmd):
         Introduction message displayed when REPL starts
     prompt : str
         Command prompt string displayed to users
-    fabulousAPI : FABulous_API
+    fabulous_api : FABulousAPI
         Instance of the FABulous API for fabric operations
-    projectDir : Path
+    project_dir : Path
         Current project directory path
     all_tile : list[str]
         List of all tile names in the current fabric
-    csvFile : Path
+    csv_file : Path
         Path to the fabric CSV definition file
+    plugin_manager : PluginManager
+        Manager owning plugin discovery, registries and lifecycle hooks
     extension : str
-        File extension for HDL files ("v" for Verilog, "vhd" for VHDL)
+        File extension for HDL files without the dot, "v" or "vhdl"
     fabric_loaded : bool
         True once `load_fabric` has built the in-memory fabric model
     force : bool
@@ -162,10 +174,11 @@ class FABulousREPL(Cmd):
 
     intro: str = INTO_STRING
     prompt: str = "FABulous> "
-    fabulousAPI: FABulous_API
-    projectDir: Path
+    fabulous_api: FABulousAPI
+    project_dir: Path
     all_tile: list[str]
-    csvFile: Path
+    csv_file: Path
+    plugin_manager: PluginManager
     extension: str = "v"
     fabric_loaded: bool = False
     force: bool = False
@@ -174,13 +187,20 @@ class FABulousREPL(Cmd):
 
     def __init__(
         self,
-        writerType: str | None,
+        writer_type: str,
         force: bool = False,
         interactive: bool = False,
         verbose: bool = False,
         debug: bool = False,
         max_job: int = 4,
+        extra_plugins: list[str] | None = None,
+        skip_broken_plugins: bool | None = None,
     ) -> None:
+        self.plugin_manager = PluginManager.create(
+            extra_plugins=extra_plugins or (), skip_broken=skip_broken_plugins
+        )
+        self.plugin_manager.notify_startup()
+
         super().__init__(
             persistent_history_file=f"{get_context().proj_dir}/{META_DATA_DIR}/.fabulous_history",
             allow_cli_args=False,
@@ -198,6 +218,8 @@ class FABulousREPL(Cmd):
         self.self_in_py = True
         self.aliases["quit"] = "exit"
         self.aliases["q"] = "exit"
+        self.aliases["start_fabulator"] = "start_fabulator"
+        self.aliases["fabulator"] = "start_fabulator"
         logger.info(f"Running at: {get_context().proj_dir}")
 
         if max_job == -1:
@@ -209,26 +231,23 @@ class FABulousREPL(Cmd):
         else:
             self.max_job = max_job
 
-        if writerType == "verilog":
-            self.fabulousAPI = FABulous_API(VerilogCodeGenerator())
-        elif writerType == "vhdl":
-            self.fabulousAPI = FABulous_API(VHDLCodeGenerator())
-        else:
-            logger.critical(
-                f"Invalid writer type: {writerType}\n"
-                "Valid options are 'verilog' or 'vhdl'"
-            )
+        try:
+            hdl_type = HDLType(writer_type)
+            writer = self.plugin_manager.make_writer(hdl_type)
+        except (ValueError, PluginError) as exc:
+            logger.critical(f"Cannot build a code generator for {writer_type!r}: {exc}")
             sys.exit(1)
+        self.fabulous_api = FABulousAPI(writer, plugin_manager=self.plugin_manager)
 
-        self.projectDir = get_context().proj_dir
+        self.project_dir = get_context().proj_dir
         self.add_settable(
-            Settable("projectDir", Path, "The directory of the project", self)
+            Settable("project_dir", Path, "The directory of the project", self)
         )
 
-        self.csvFile = Path(self.projectDir / "fabric.csv").resolve()
+        self.csv_file = Path(self.project_dir / "fabric.csv").resolve()
         self.add_settable(
             Settable(
-                "csvFile", Path, "The fabric file ", self, completer=Cmd.path_complete
+                "csv_file", Path, "The fabric file ", self, completer=Cmd.path_complete
             )
         )
 
@@ -244,10 +263,7 @@ class FABulousREPL(Cmd):
             logger.info("Setting to use editor from .FABulous/.env file")
             self.editor = e
 
-        if isinstance(self.fabulousAPI.writer, VHDLCodeGenerator):
-            self.extension = "vhdl"
-        else:
-            self.extension = "v"
+        self.extension = self.fabulous_api.writer.file_extension.removeprefix(".")
 
         # cmd2's own builtins cannot be decorated at definition time, so they are
         # categorized here. FABulous commands live in CommandSets and take their
@@ -267,6 +283,10 @@ class FABulousREPL(Cmd):
         )
         categorize(self.do_run_pyscript, CMD_SCRIPT)
 
+        self.register_command_set(PluginCommands())
+        for command_set in self.plugin_manager.collect_command_sets():
+            self.register_command_set(command_set)
+
         self.tcl = tk.Tcl()
         # get_all_commands() includes commands provided by CommandSets, which are
         # bound to the instance (not the class), so iterating the class would miss them.
@@ -282,9 +302,6 @@ class FABulousREPL(Cmd):
             "User Design Flow commands are disabled until fabric is loaded",
         )
         self.disable_category(
-            CMD_GUI, "GUI commands are disabled until gen_geometry is run"
-        )
-        self.disable_category(
             CMD_HELPER, "Helper commands are disabled until fabric is loaded"
         )
 
@@ -297,7 +314,7 @@ class FABulousREPL(Cmd):
             return super().onecmd(statement, add_to_history=add_to_history)
         except Exception as e:  # noqa: BLE001 - Catching all exceptions is ok here
             logger.debug(traceback.format_exc())
-            logger.opt(exception=e).error(str(e).replace("<", r"\<"))
+            logger.opt(exception=e).error(str(e))
             self.exit_code = 1
             if self.interactive:
                 return False
@@ -312,10 +329,11 @@ class FABulousREPL(Cmd):
 
     # Stays on the shell class rather than moving into ScriptCommandSet: it
     # overrides cmd2's built-in `run_script` (which cmd2 also calls internally)
-    # and cmd2 forbids a CommandSet from replacing an existing command.
+    # and cmd2 forbids a CommandSet from replacing an existing command. The
+    # annotated signature deliberately differs from cmd2's raw-string one.
     @with_category(CMD_SCRIPT)
     @with_annotated
-    def do_run_script(
+    def do_run_script(  # ty: ignore[incompatible-attribute-override]
         self,
         file: Annotated[Path, Argument(help_text="Path to the target file")],
     ) -> None:

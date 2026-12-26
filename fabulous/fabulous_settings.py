@@ -9,7 +9,7 @@ import re
 from importlib.metadata import version as meta_version
 from pathlib import Path
 from shutil import which
-from typing import Self
+from typing import ClassVar, Self, cast
 
 import ciel
 import typer
@@ -20,6 +20,7 @@ from loguru import logger
 from packaging.version import Version
 from pydantic import (
     Field,
+    PrivateAttr,
     ValidationError,
     ValidationInfo,
     field_validator,
@@ -30,7 +31,8 @@ from pydantic_settings import (
     SettingsConfigDict,
 )
 
-from fabulous.fabric_definition.define import HDLType
+from fabulous.custom_exception import PluginError
+from fabulous.fabric_definition.define import HDLType, PnRTool
 
 # User configuration directory for FABulous
 FAB_USER_CONFIG_DIR = Path(typer.get_app_dir("FABulous", force_posix=True))
@@ -46,14 +48,75 @@ MODELS_PACK_REQUIRED_MODULES: list[str] = [
 ]
 
 
-class FABulousSettings(BaseSettings):
-    """FABulous settings.
+class PluginSettings(BaseSettings):
+    """Base class a plugin subclasses to declare its own settings.
 
-    Tool paths are resolved lazily during validation so that environment variable setup
-    (including PATH updates for oss-cad-suite) can occur beforehand.
+    A subclass sets `group`, its key on the settings singleton, and its own
+    `model_config` env prefix. After discovery the plugin manager instantiates
+    each subclass and stores it on the singleton, so `from_context` returns the
+    typed instance.
+
+    ```py
+    class SynthSettings(PluginSettings):
+        group = "synthesis"
+        model_config = SettingsConfigDict(env_prefix="FAB_SYNTHESIS__")
+        jobs: int = 4
+
+
+    SynthSettings.from_context().jobs  # int, read from the singleton
+    ```
+
+    Attributes
+    ----------
+    group : ClassVar[str]
+        Unique key identifying this plugin's settings on the singleton.
+    model_config : ClassVar[SettingsConfigDict]
+        A subclass sets `env_prefix` to `FAB_<GROUP>__`. Undeclared keys are
+        ignored, because the `.env` files are shared with FABulous and with
+        other plugins.
     """
 
-    model_config = SettingsConfigDict(env_prefix="FAB_", case_sensitive=False)
+    group: ClassVar[str]
+    model_config: ClassVar[SettingsConfigDict] = SettingsConfigDict(extra="ignore")
+
+    @classmethod
+    def from_context(cls) -> Self:
+        """Return this plugin's settings instance from the settings singleton.
+
+        Returns
+        -------
+        Self
+            The instance stored under `cls.group`.
+
+        Raises
+        ------
+        PluginError
+            If no settings for `cls.group` were registered, because the plugin
+            is not installed or never registered settings.
+        """
+        store = get_context().plugin_settings
+        if cls.group not in store:
+            raise PluginError(
+                f"No settings registered for group '{cls.group}'. Install the "
+                "plugin and check that it returns this class from "
+                "fabulous_register_settings."
+            )
+        return cast("Self", store[cls.group])
+
+
+class GlobalSettings(BaseSettings):
+    """Settings that apply without a FABulous project.
+
+    These come from the environment and the global .env files, so commands run
+    outside a project (`start-fabulator`, `plugins`) see them too. Tool paths
+    are resolved after `oss_cad_suite`, which extends `PATH` for them.
+    """
+
+    # Project-only keys may sit in the same .env files; they belong to
+    # `FABulousSettings`, so ignore them here.
+    model_config = SettingsConfigDict(
+        env_prefix="FAB_", case_sensitive=False, extra="ignore"
+    )
 
     user_config_dir: Path = Field(default_factory=lambda: FAB_USER_CONFIG_DIR)
 
@@ -68,24 +131,15 @@ class FABulousSettings(BaseSettings):
     openroad_path: Path | str = Field(default="openroad", validate_default=True)
     fabulator_root: Path | None = None
 
-    proj_dir: Path = Field(default_factory=Path.cwd)
-    proj_lang: HDLType = HDLType.VERILOG
-    models_pack: Path | None = None
-    switch_matrix_debug_signal: bool = False
-    proj_version_created: Version = Version("0.0.1")
-    # None when the project sets no FAB_PROJ_VERSION, which no 2.x project lacks.
-    proj_version: Version | None = None
-    version: Version = Field(
-        default=Version(meta_version("FABulous-FPGA")),
-        deprecated=True,
-        description="Deprecated, use proj_version instead",
+    plugin_dir: Path = Field(
+        default=Path("plugins"),
+        description="Directory scanned for project plugins, one package per "
+        "subdirectory. A relative path resolves against the project directory.",
     )
-    max_worker: int | None = Field(
-        default=2,
-        ge=0,
-        description="Maximum number of worker processes for parallel tasks. "
-        "0 or None means use the system default. (Multiple workers are only "
-        "used for the full fabric flow for now)",
+    skip_broken_plugins: bool = Field(
+        default=False,
+        description="Warn and unregister a plugin that fails to load or raises "
+        "in a hook instead of aborting.",
     )
 
     # CLI variable
@@ -95,7 +149,6 @@ class FABulousSettings(BaseSettings):
     nix_shell: str | None = None
     nix_no_check: bool = False
 
-    # GDS variables
     pdk_root: Path | None = Field(
         default=None,
         description=(
@@ -105,20 +158,31 @@ class FABulousSettings(BaseSettings):
             "variant is then at ``pdk_root/<pdk>``."
         ),
     )
-    pdk: str | None = Field(
-        default=None,
-        description="PDK name (e.g. 'ihp-sg13g2')",
-    )
-    pdk_hash: str | None = Field(
-        default=None,
-        description="Specific PDK version hash; "
-        "auto-resolved from librelane when omitted "
-        "if the PDK is supported by ciel",
-    )
-    fabric_die_area: tuple[int, int, int, int] = (0, 0, 1000, 1000)
 
     # Windows warning acknowledgement
     windows_warning_acknowledged: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_plugin_keys(cls, data: object) -> object:
+        """Leave `FAB_<GROUP>__*` keys to the plugin settings that own them.
+
+        Plugins read their settings from the same `.env` files, so FABulous must
+        not reject their keys as unknown. No FABulous setting contains `__`.
+
+        Parameters
+        ----------
+        data : object
+            The raw input gathered from the settings sources.
+
+        Returns
+        -------
+        object
+            `data` without the plugin-owned keys.
+        """
+        if not isinstance(data, dict):
+            return data
+        return {key: value for key, value in data.items() if "__" not in key}
 
     @field_validator("oss_cad_suite", mode="before")
     @classmethod
@@ -131,25 +195,150 @@ class FABulousSettings(BaseSettings):
         if value is None:
             return None
 
-        ocs_path = None
-        if isinstance(value, str):
-            ocs_path = Path(value).absolute()
-        elif isinstance(value, Path):
-            ocs_path = value.absolute()
+        ocs_path = Path(value).absolute()
+        if not ocs_path.is_dir():
+            raise ValueError(
+                f"oss-cad-suite path {ocs_path} is not a directory. Point "
+                "FAB_OSS_CAD_SUITE at the oss-cad-suite install or unset it."
+            )
+        if (ocs_path / "bin").is_dir():
+            ocs_path = ocs_path / "bin"
+        logger.info(f"Using oss-cad-suite path: {ocs_path}")
+        os.environ["PATH"] += os.pathsep + ocs_path.as_posix()
+        return ocs_path
 
-        if ocs_path.is_dir():
-            if (ocs_path / "bin").is_dir():
-                ocs_path = ocs_path / "bin"
-            logger.info(f"Using oss-cad-suite path: {ocs_path}")
+    # Resolve external tool paths only after object creation (post env setup)
+    @field_validator(
+        "yosys_path",
+        "opensta_path",
+        "nextpnr_path",
+        "iverilog_path",
+        "vvp_path",
+        "ghdl_path",
+        "openroad_path",
+        "klayout_path",
+        mode="before",
+    )
+    @classmethod
+    def resolve_tool_paths(cls, value: Path | str, info: ValidationInfo) -> Path | str:
+        """Resolve tool paths by checking if tools are available in `PATH`.
 
-            # Add the oss-cad-suite bin folder to PATH
-            os.environ["PATH"] += os.pathsep + ocs_path.as_posix()
-            return ocs_path
+        This method is used as a field validator to automatically resolve tool paths
+        during settings initialization. A value without a directory part is a
+        command name searched in the system `PATH`, the tool's usual name when none
+        is provided. A value with a directory part is the path of the executable.
+
+        Parameters
+        ----------
+        value : Path | str
+            The tool path or command name. An empty string selects the usual name.
+        info : ValidationInfo
+            Validation context containing field information.
+
+        Returns
+        -------
+        Path | str
+            The resolved path to the tool if found, tool name otherwise.
+
+        Raises
+        ------
+        ValueError
+            If the validator runs for a field with no known tool command.
+
+        Notes
+        -----
+        This method logs a warning if the tool is not found, as some features may
+        be unavailable without the tool.
+        """
+        if isinstance(value, Path):
+            return value
+        tool_map = {
+            "yosys_path": "yosys",
+            "opensta_path": "sta",
+            "nextpnr_path": "nextpnr-generic",
+            "iverilog_path": "iverilog",
+            "vvp_path": "vvp",
+            "ghdl_path": "ghdl",
+            "openroad_path": "openroad",
+            "klayout_path": "klayout",
+        }
+        if info.field_name is None or info.field_name not in tool_map:
+            raise ValueError(f"No tool command is known for field {info.field_name!r}.")
+        tool = value or tool_map[info.field_name]
+        tool_path = which(tool)
+        logger.info(f"Resolved {tool} path: {tool_path}")
+        if tool_path is not None:
+            return Path(tool_path).resolve()
 
         logger.warning(
-            f"Could not find oss-cad-suite path{ocs_path}, ignoring setting."
+            f"{tool} not found during settings initialisation. "
+            f"Some features may be unavailable."
         )
-        return None
+        return tool
+
+
+class FABulousSettings(GlobalSettings):
+    """FABulous settings for a project, on top of the global ones."""
+
+    model_config = SettingsConfigDict(extra="forbid")
+
+    proj_dir: Path = Field(default_factory=Path.cwd)
+    proj_lang: HDLType = HDLType.VERILOG
+    pnr_backend: str = Field(
+        default=PnRTool.NEXTPNR,
+        description="Place-and-route model backend used by `gen_routing_model` "
+        "(a built-in `PnRTool` value, or a tool name registered by a plugin).",
+    )
+    _plugin_settings: dict[str, PluginSettings] = PrivateAttr(default_factory=dict)
+    _env_files: tuple[Path, ...] = PrivateAttr(default=())
+    models_pack: Path | None = None
+    switch_matrix_debug_signal: bool = False
+    proj_version_created: Version = Version("0.0.1")
+    # None when the project sets no FAB_PROJ_VERSION, which no 2.x project lacks.
+    proj_version: Version | None = None
+    version: Version = Field(
+        default=Version(meta_version("FABulous-FPGA")),
+        deprecated=True,
+        description="Deprecated, use proj_version instead",
+    )
+    max_worker: int = Field(
+        default=2,
+        ge=0,
+        description="Maximum number of worker processes for parallel tasks. "
+        "0 means use the system default. (Multiple workers are only "
+        "used for the full fabric flow for now)",
+    )
+
+    # GDS variables
+    pdk: str | None = Field(
+        default=None,
+        description="PDK name (e.g. 'ihp-sg13g2')",
+    )
+    pdk_hash: str | None = Field(
+        default=None,
+        description="Specific PDK version hash; "
+        "auto-resolved from librelane when omitted "
+        "if the PDK is supported by ciel",
+    )
+    fabric_die_area: tuple[int, int, int, int] = (0, 0, 1000, 1000)
+
+    @property
+    def plugin_settings(self) -> dict[str, PluginSettings]:
+        """Plugin settings instances keyed by their `group`.
+
+        The plugin manager fills this after discovery; read one entry through
+        `PluginSettings.from_context` on the owning subclass.
+        """
+        return self._plugin_settings
+
+    @property
+    def env_files(self) -> tuple[Path, ...]:
+        """The `.env` files this context was read from, lowest priority first.
+
+        Plugin settings are read from the same files, so a plugin's variables
+        can live in the project's `.FABulous/.env` like FABulous's own.
+        """
+        return self._env_files
 
     @field_validator("proj_version", "proj_version_created", "version", mode="before")
     @classmethod
@@ -295,22 +484,10 @@ class FABulousSettings(BaseSettings):
         logger.info(f"Using models pack at: {value.absolute()}")
         return value.absolute()
 
-    @field_validator("user_config_dir", mode="after")
-    @classmethod
-    def ensure_user_config_dir(cls, value: Path | None) -> Path | None:
-        """Ensure user config directory exists, creating if necessary."""
-        if value is None:
-            return None
-        # Create the directory if it doesn't exist
-        value.mkdir(parents=True, exist_ok=True)
-        return value
-
     @field_validator("proj_dir", mode="after")
     @classmethod
-    def is_valid_project_dir(cls, value: Path | None) -> Path | None:
+    def is_valid_project_dir(cls, value: Path) -> Path:
         """Check if project_dir is a valid directory."""
-        if value is None:
-            raise ValueError("Project directory is not set.")
         if not (Path(value) / ".FABulous").exists():
             raise ValueError(f"{value} is not a FABulous project")
         return value.resolve()
@@ -345,77 +522,12 @@ class FABulousSettings(BaseSettings):
             raise ValueError(f"Invalid project language: {value}")
         return HDLType[alias_map[key]]
 
-    # Resolve external tool paths only after object creation (post env setup)
-    @field_validator(
-        "yosys_path",
-        "opensta_path",
-        "nextpnr_path",
-        "iverilog_path",
-        "vvp_path",
-        "ghdl_path",
-        "openroad_path",
-        "klayout_path",
-        mode="before",
-    )
-    @classmethod
-    def resolve_tool_paths(
-        cls, value: Path | str | None, info: ValidationInfo
-    ) -> Path | str:
-        """Resolve tool paths by checking if tools are available in `PATH`.
-
-        This method is used as a field validator to automatically resolve tool paths
-        during settings initialization. A value without a directory part is a
-        command name searched in the system `PATH`, the tool's usual name when none
-        is provided. A value with a directory part is the path of the executable.
-
-        Parameters
-        ----------
-        value : Path | str | None
-            The explicitly provided tool path, if any.
-        info : ValidationInfo
-            Validation context containing field information.
-
-        Returns
-        -------
-        Path | str
-            The resolved path to the tool if found, tool name otherwise.
-
-        Notes
-        -----
-        This method logs a warning if the tool is not found, as some features may
-        be unavailable without the tool.
-        """
-        if isinstance(value, Path):
-            return value
-        tool_map = {
-            "yosys_path": "yosys",
-            "opensta_path": "sta",
-            "nextpnr_path": "nextpnr-generic",
-            "iverilog_path": "iverilog",
-            "vvp_path": "vvp",
-            "ghdl_path": "ghdl",
-            "openroad_path": "openroad",
-            "klayout_path": "klayout",
-        }
-        tool = value or tool_map[info.field_name]
-        tool_path = which(tool)
-        logger.info(f"Resolved {tool} path: {tool_path}")
-        if tool_path is not None:
-            return Path(tool_path).resolve()
-
-        logger.warning(
-            f"{tool} not found during settings initialisation. "
-            f"Some features may be unavailable."
-        )
-        return tool
-
     @model_validator(mode="after")
-    def check_pdk(self) -> Self:
+    def resolve_pdk(self) -> Self:
         """Check if PDK_root and PDK are set correctly.
 
-        When a supported PDK family is configured and ``pdk_hash`` has not been
-        provided, this validator resolves the recommended hash from librelane
-        and auto-installs/activates the PDK via ciel.
+        This validator never downloads anything; `check_pdk` installs a
+        ciel-managed PDK when a command actually needs it.
 
         Notes
         -----
@@ -426,7 +538,7 @@ class FABulousSettings(BaseSettings):
         3. ``pdk`` set, ``pdk_root`` None, ciel family   -> auto-resolve pdk_root
         4. ``pdk`` set, ``pdk_root`` None, not ciel       -> raise ValueError
         5. Both set, not ciel family               -> info log + return
-        6. Both set, ciel family                   -> hash resolution + enable
+        6. Both set, ciel family                   -> resolve variant name
         """
         # Case 1: neither set
         if self.pdk is None and self.pdk_root is None:
@@ -478,7 +590,49 @@ class FABulousSettings(BaseSettings):
                 raise ValueError(f"FAB_PDK_ROOT path {pdk_path} does not exist.")
             return self
 
-        # Case 6: both set, ciel family -> hash resolution + enable
+        # Case 6: both set, ciel family -> only resolve the variant name here.
+        # The hash lookup and install wait for `check_pdk`, so that
+        # starting FABulous without the ASIC flow does not download a PDK.
+        if self.pdk == ciel_family.name and self.pdk not in ciel_family.variants:
+            logger.warning(
+                "FAB_PDK is set to a supported family name, but it should be set to "
+                "the variant name. "
+                "Auto resolving to the default variant for the family."
+            )
+            self.pdk = ciel_family.default_variant
+        return self
+
+    def check_pdk(self) -> None:
+        """Make sure the configured PDK is installed and active.
+
+        Call this before reading PDK files under `pdk_root`. For a
+        ciel-managed PDK, `pdk_hash` is resolved from librelane when it is not
+        configured, and the PDK is installed and activated via ciel unless that
+        version is already active; other PDKs are used as configured.
+
+        Raises
+        ------
+        ValueError
+            If the PDK is not configured, or its directory is missing after
+            enabling it.
+        """
+        if self.pdk is None or self.pdk_root is None:
+            raise ValueError(
+                "PDK configuration is not set. Set FAB_PDK (and FAB_PDK_ROOT for "
+                "PDKs not managed by ciel) in the project .env."
+            )
+
+        ciel_family = next(
+            (
+                family
+                for family in ciel.families.Family.by_name.values()
+                if self.pdk in family.variants
+            ),
+            None,
+        )
+        if ciel_family is None:
+            return
+
         # Import librelane lazily: a module-level import pulls in librelane's
         # plugin discovery, which imports librelane_plugin_fabulous (and thus the
         # gds flows that import this module), forming an import cycle.
@@ -487,7 +641,6 @@ class FABulousSettings(BaseSettings):
         recommended_hash = get_ciel_pdk_hash(ciel_family.name)
         if self.pdk_hash is None:
             self.pdk_hash = recommended_hash
-
         elif self.pdk_hash != recommended_hash:
             logger.warning(
                 f"PDK hash mismatch: configured '{self.pdk_hash}' "
@@ -496,33 +649,26 @@ class FABulousSettings(BaseSettings):
                 "You may experience compatibility issues."
             )
 
-        ciel.manage.enable(
-            pdk_root=str(self.pdk_root),
-            pdk=ciel_family.name,
-            version=self.pdk_hash,
-            data_source=StaticWebDataSource(
-                "https://fossi-foundation.github.io/ciel-releases"
-            ),
-        )
-
-        if self.pdk == ciel_family.name and self.pdk not in ciel_family.variants:
-            logger.warning(
-                "FAB_PDK is set to a supported family name, but it should be set to "
-                "the variant name. "
-                "Auto resolving to the default variant for the family."
+        # enable() relinks the variant symlinks even when the version is already
+        # active, which would pull the PDK from under another running session.
+        version = ciel.common.Version(self.pdk_hash, ciel_family.name)
+        if not (
+            version.is_current(str(self.pdk_root))
+            and (self.pdk_root / self.pdk).is_dir()
+        ):
+            ciel.manage.enable(
+                pdk_root=str(self.pdk_root),
+                pdk=ciel_family.name,
+                version=self.pdk_hash,
+                data_source=StaticWebDataSource(
+                    "https://fossi-foundation.github.io/ciel-releases"
+                ),
             )
-            self.pdk = ciel_family.default_variant
 
-        logger.info(
-            f"Auto-resolved PDK hash: {self.pdk_hash[:12]} for family "
-            f"'{ciel_family.name}' with variant '{self.pdk}'. "
-        )
-
-        pdk_path = self.pdk_root.resolve()
-        if not pdk_path.exists():
+        pdk_path = (self.pdk_root / self.pdk).resolve()
+        if not pdk_path.is_dir():
             raise ValueError(f"PDK path {pdk_path} does not exist.")
-        logger.info(f"Using PDK at {pdk_path}")
-        return self
+        logger.info(f"Using PDK {self.pdk} ({self.pdk_hash[:12]}) at {pdk_path}")
 
 
 # Module-level singleton pattern for settings management
@@ -538,7 +684,9 @@ def init_context(
     """Initialize the global FABulous context with settings.
 
     This function gathers .env files and lets the pydantic-settings system handle
-    project directory resolution.
+    project directory resolution. The constructed instance becomes the global
+    context on both paths, so a caller that discards the return value still
+    sets what `get_context` hands out.
 
     Parameters
     ----------
@@ -549,23 +697,23 @@ def init_context(
     project_dot_env : Path | None
         Path to a project-specific .env file (if any)
     api_mode: bool
-        If True, skips all validation for API mode
+        If True, there is no project: only the global settings are read and
+        validated, and the project settings keep their defaults.
 
     Returns
     -------
     FABulousSettings
         The initialized FABulousSettings instance
+
+    Raises
+    ------
+    FileNotFoundError
+        If `global_dot_env` or `project_dot_env` is given but does not exist.
     """
     global _context_instance
 
     # Gather .env files in priority order
     env_files: list[Path] = []
-
-    if api_mode:
-        logger.debug("API mode: skipping all validation")
-        return FABulousSettings.model_construct(
-            nix_shell=os.environ.get("FAB_NIX_SHELL"),
-        )
 
     # 1. User config .env file (global)
     user_config_env = FAB_USER_CONFIG_DIR / ".env"
@@ -574,15 +722,30 @@ def init_context(
         logger.debug(f"Loading user config .env file from {user_config_env}")
 
     # 2. User-provided global .env file
-    if global_dot_env is not None and global_dot_env.exists():
+    if global_dot_env is not None:
+        if not global_dot_env.is_file():
+            raise FileNotFoundError(
+                f"Explicit global .env file {global_dot_env} does not exist."
+            )
         env_files.append(global_dot_env)
         logger.info(f"Loading global .env file from {global_dot_env}")
-    else:
-        if global_dot_env is not None:
-            logger.warning(
-                f"Explicit Global .env file: {global_dot_env} is provided, "
-                "but this is not found, this entry is ignored"
-            )
+
+    # Checked before the API-mode return, which never reads the project file, so
+    # a typo in the path still fails for the commands that run in API mode.
+    if project_dot_env is not None and not project_dot_env.is_file():
+        raise FileNotFoundError(
+            f"Explicit project .env file {project_dot_env} does not exist."
+        )
+
+    if api_mode:
+        logger.debug("API mode: reading global settings only, no project")
+        global_settings = GlobalSettings(_env_file=tuple(env_files))
+        _context_instance = FABulousSettings.model_construct(
+            proj_dir=project_dir if project_dir is not None else Path.cwd(),
+            **dict(global_settings),
+        )
+        _context_instance._env_files = tuple(env_files)  # noqa: SLF001 - set by its owner module
+        return _context_instance
 
     # 3. cwd project dir .env
     if project_dir is None and (Path().cwd() / ".FABulous" / ".env").exists():
@@ -595,15 +758,9 @@ def init_context(
         logger.debug(f"Loading project .env file from project_dir: {project_dir}")
 
     # 5. User-provided project .env file (highest .env priority)
-    if project_dot_env and project_dot_env.exists():
+    if project_dot_env is not None:
         env_files.append(project_dot_env)
         logger.info(f"Loading project .env file from {project_dot_env}")
-    else:
-        if project_dot_env is not None:
-            logger.warning(
-                f"Explicit project .env file: {project_dot_env} is provided, "
-                "but this is not found, this entry is ignored"
-            )
 
     if project_dir:
         _context_instance = FABulousSettings(
@@ -611,6 +768,7 @@ def init_context(
         )
     else:
         _context_instance = FABulousSettings(_env_file=tuple(env_files))
+    _context_instance._env_files = tuple(env_files)  # noqa: SLF001 - set by its owner module
 
     return _context_instance
 
@@ -658,18 +816,6 @@ def add_var_to_global_env(key: str, value: str) -> None:
     if not env_file.exists():
         env_file.touch()
     set_key(env_file, key, value)
-
-
-def is_pdk_config_set() -> bool:
-    """Check if PDK root and PDK name are configured in the global context.
-
-    Returns
-    -------
-    bool
-        True if both ``pdk`` and ``pdk_root`` are set in the global context,
-        False otherwise.
-    """
-    return get_context().pdk is not None and get_context().pdk_root is not None
 
 
 def _log_settings_validation_error(error: ValidationError, project_dir: Path) -> None:

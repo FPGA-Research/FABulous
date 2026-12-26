@@ -3,7 +3,7 @@ default_language_version:
   python: python3.12
 repos:
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.7
+    rev: 0.13.14
     hooks:
       - id: uv-lock
 
@@ -39,9 +39,16 @@ repos:
       - id: forbid-tabs
       - id: remove-tabs
 
+  # Whole-project type checking. `uv check` takes no paths and no ty flags, so
+  # scope and rule selection live in `[tool.ty]` in pyproject.toml.
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v1.1.0
+    hooks:
+      - id: ty
+
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Ruff version.
-    rev: v0.15.21
+    rev: v0.17.7
     hooks:
       # Run the linter.
       - id: ruff
@@ -63,7 +70,7 @@ repos:
 
   # Verilog / SystemVerilog linting — upstream hook (Docker-backed)
   - repo: https://github.com/verilator/verilator
-    rev: v5.050 # refreshed by `pre-commit autoupdate`
+    rev: v5.054 # refreshed by `pre-commit autoupdate`
     hooks:
       - id: verilator
         # Waivers are inherent to pre-commit's per-file linting, not real design defects:

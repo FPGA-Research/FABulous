@@ -5,25 +5,27 @@ Generate config memory, switch matrices, tiles, IO, and the fabric.
 
 import csv
 import pickle
+import re
 from pathlib import Path
 from typing import Annotated
 
-from cmd2 import with_annotated, with_category
+from cmd2 import Choices, CompletionItem, with_annotated, with_category
 from cmd2.annotated import Argument, Option
 from loguru import logger
 
 from fabulous.custom_exception import CommandError
-from fabulous.fabric_cad.gen_npnr_model import PLACEMENT_ESTIMATE_TEXT
 from fabulous.fabric_definition.define import ConfigBitMode
 from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.gen_fabric.fabric_automation import (
-    generateCustomTileConfig,
+    existing_tile_outputs,
+    generate_custom_tile_config,
+    is_supertile_csv,
 )
 from fabulous.fabric_generator.gen_fabric.gen_configmem import (
     generate_tile_config_mem,
 )
-from fabulous.fabric_generator.parser.parse_csv import parseTilesCSV
+from fabulous.fabric_generator.parser.parse_csv import parse_tiles_csv
 from fabulous.fabulous_repl.command_set_base import (
     CMD_FABRIC_FLOW,
     CMD_TOOLS,
@@ -32,6 +34,10 @@ from fabulous.fabulous_repl.command_set_base import (
 )
 from fabulous.fabulous_repl.helper import (
     CommandPipeline,
+    confirm_overwrite,
+    register_tile_in_fabric_csv,
+    unregister_tile_in_fabric_csv,
+    write_pnr_model,
 )
 
 
@@ -47,9 +53,12 @@ class FabricGenCommandSet(ReplCommandSet):
             list[str],
             Argument(
                 help_text="A list of tile",
-                completer=lambda self: [
-                    tile.name for tile in self._cmd.fabulousAPI.getTiles()
-                ],
+                choices_provider=lambda self: Choices(
+                    [
+                        CompletionItem(tile.name)
+                        for tile in self._cmd.fabulous_api.get_tiles()
+                    ]
+                ),
             ),
         ],
     ) -> None:
@@ -62,23 +71,23 @@ class FabricGenCommandSet(ReplCommandSet):
         Logs generation processes for each specified tile.
         """
         repl = self._cmd
-        fabric = repl.fabulousAPI.fabric
-        if fabric.configBitMode is not ConfigBitMode.FRAME_BASED:
+        fabric = repl.fabulous_api.fabric
+        if fabric.config_bit_mode is not ConfigBitMode.FRAME_BASED:
             raise CommandError(
-                f"A {fabric.configBitMode.value} fabric shifts its configuration "
+                f"A {fabric.config_bit_mode.value} fabric shifts its configuration "
                 "through a daisy chain, so it has no configuration memory to "
                 "generate."
             )
         logger.info(f"Generating Config Memory for {' '.join(tiles)}")
         for i in tiles:
             logger.info(f"Generating configMem for {i}")
-            tile = fabric.getTileByName(i)
+            tile = fabric.get_tile_by_name(i)
             if not isinstance(tile, Tile):
-                repl.fabulousAPI.gen_super_tile_config_mem(i)
+                repl.fabulous_api.gen_super_tile_config_mem(i)
                 logger.info(f"Generated configMem for super tile {i}")
                 continue
             generate_tile_config_mem(
-                repl.fabulousAPI.writer, tile, config_bit_mode=fabric.configBitMode
+                repl.fabulous_api.writer, tile, config_bit_mode=fabric.config_bit_mode
             )
         logger.info("ConfigMem generation complete")
 
@@ -89,28 +98,31 @@ class FabricGenCommandSet(ReplCommandSet):
             list[str],
             Argument(
                 help_text="A list of tile",
-                completer=lambda self: [
-                    tile.name for tile in self._cmd.fabulousAPI.getTiles()
-                ],
+                choices_provider=lambda self: Choices(
+                    [
+                        CompletionItem(tile.name)
+                        for tile in self._cmd.fabulous_api.get_tiles()
+                    ]
+                ),
             ),
         ],
     ) -> None:
         """Generate switch matrix of given tile.
 
-        Parsing input arguments and calling `genSwitchMatrix`.
+        Parsing input arguments and calling `gen_switch_matrix`.
 
         Also logs generation process for each specified tile.
         """
         repl = self._cmd
-        fabric = repl.fabulousAPI.fabric
+        fabric = repl.fabulous_api.fabric
         logger.info(f"Generating switch matrix for {' '.join(tiles)}")
         for i in tiles:
             logger.info(f"Generating switch matrix for {i}")
-            directory = fabric.getTileByName(i).directory
-            repl.fabulousAPI.setWriterOutputFile(
+            directory = fabric.get_tile_by_name(i).directory
+            repl.fabulous_api.set_writer_output_file(
                 directory / f"{i}_switch_matrix.{repl.extension}"
             )
-            repl.fabulousAPI.genSwitchMatrix(i)
+            repl.fabulous_api.gen_switch_matrix(i)
         logger.info("Switch matrix generation complete")
 
     @with_annotated
@@ -120,26 +132,29 @@ class FabricGenCommandSet(ReplCommandSet):
             list[str],
             Argument(
                 help_text="A list of tile",
-                completer=lambda self: [
-                    tile.name for tile in self._cmd.fabulousAPI.getTiles()
-                ],
+                choices_provider=lambda self: Choices(
+                    [
+                        CompletionItem(tile.name)
+                        for tile in self._cmd.fabulous_api.get_tiles()
+                    ]
+                ),
             ),
         ],
     ) -> None:
         """Generate given tile with switch matrix and configuration memory.
 
-        Parsing input arguments, call functions such as `genSwitchMatrix` and
+        Parsing input arguments, call functions such as `gen_switch_matrix` and
         `generate_tile_config_mem`. Handle both regular tiles and super tiles
         with sub-tiles.
 
         Also logs generation process for each specified tile and sub-tile.
         """
         repl = self._cmd
-        fabric = repl.fabulousAPI.fabric
-        frame_based = fabric.configBitMode is ConfigBitMode.FRAME_BASED
+        fabric = repl.fabulous_api.fabric
+        frame_based = fabric.config_bit_mode is ConfigBitMode.FRAME_BASED
         logger.info(f"Generating tile {' '.join(tiles)}")
         for t in tiles:
-            holder = fabric.getTileByName(t)
+            holder = fabric.get_tile_by_name(t)
             if isinstance(holder, SuperTile):
                 sub_tiles = [child.name for child in holder.tiles]
                 logger.info(
@@ -148,7 +163,7 @@ class FabricGenCommandSet(ReplCommandSet):
                 )
                 for st in sub_tiles:
                     # `holder.tiles` are copies; the memory lives on the tile type.
-                    sub_tile = fabric.getTileByName(st)
+                    sub_tile = fabric.get_tile_by_name(st)
                     if not isinstance(sub_tile, Tile):
                         raise TypeError(
                             f"{st} under {t} resolves to a supertile; a "
@@ -158,10 +173,10 @@ class FabricGenCommandSet(ReplCommandSet):
                     # Gen switch matrix
                     logger.info(f"Generating switch matrix for tile {t}")
                     logger.info(f"Generating switch matrix for {st}")
-                    repl.fabulousAPI.setWriterOutputFile(
+                    repl.fabulous_api.set_writer_output_file(
                         sub_tile.directory / f"{st}_switch_matrix.{repl.extension}"
                     )
-                    repl.fabulousAPI.genSwitchMatrix(st)
+                    repl.fabulous_api.gen_switch_matrix(st)
                     logger.info(f"Generated switch matrix for {st}")
 
                     # Gen config mem
@@ -169,41 +184,41 @@ class FabricGenCommandSet(ReplCommandSet):
                         logger.info(f"Generating configMem for tile {t}")
                         logger.info(f"Generating ConfigMem for {st}")
                         generate_tile_config_mem(
-                            repl.fabulousAPI.writer,
+                            repl.fabulous_api.writer,
                             sub_tile,
-                            config_bit_mode=fabric.configBitMode,
+                            config_bit_mode=fabric.config_bit_mode,
                         )
                         logger.info(f"Generated configMem for {st}")
 
                     # Gen tile
                     logger.info(f"Generating subtile for tile {t}")
                     logger.info(f"Generating subtile {st}")
-                    repl.fabulousAPI.setWriterOutputFile(
+                    repl.fabulous_api.set_writer_output_file(
                         sub_tile.directory / f"{st}.{repl.extension}"
                     )
-                    repl.fabulousAPI.genTile(st)
+                    repl.fabulous_api.gen_tile(st)
                     logger.info(f"Generated subtile {st}")
 
                 # Gen supertile switch matrix (no-op if no supertile_matrix file)
                 logger.info(f"Generating switch matrix for super tile {t}")
-                repl.fabulousAPI.setWriterOutputFile(
+                repl.fabulous_api.set_writer_output_file(
                     holder.directory / f"{t}_switch_matrix.{repl.extension}"
                 )
-                repl.fabulousAPI.gen_super_tile_switch_matrix(t)
+                repl.fabulous_api.gen_super_tile_switch_matrix(t)
                 logger.info(f"Generated switch matrix for super tile {t}")
 
                 # Gen supertile ConfigMem (no-op if no ST config bits)
                 if frame_based:
                     logger.info(f"Generating ConfigMem for super tile {t}")
-                    repl.fabulousAPI.gen_super_tile_config_mem(t)
+                    repl.fabulous_api.gen_super_tile_config_mem(t)
                     logger.info(f"Generated ConfigMem for super tile {t}")
 
                 # Gen super tile
                 logger.info(f"Generating super tile {t}")
-                repl.fabulousAPI.setWriterOutputFile(
+                repl.fabulous_api.set_writer_output_file(
                     holder.directory / f"{t}.{repl.extension}"
                 )
-                repl.fabulousAPI.genSuperTile(t)
+                repl.fabulous_api.gen_super_tile(t)
                 logger.info(f"Generated super tile {t}")
                 continue
 
@@ -220,10 +235,10 @@ class FabricGenCommandSet(ReplCommandSet):
 
             logger.info(f"Generating tile {t}")
             # Gen tile
-            repl.fabulousAPI.setWriterOutputFile(
+            repl.fabulous_api.set_writer_output_file(
                 holder.directory / f"{t}.{repl.extension}"
             )
-            repl.fabulousAPI.genTile(t)
+            repl.fabulous_api.gen_tile(t)
             logger.info(f"Generated tile {t}")
 
         logger.info("Tile generation complete")
@@ -240,19 +255,20 @@ class FabricGenCommandSet(ReplCommandSet):
     def do_gen_fabric(self, *_ignored: str) -> None:
         """Generate fabric based on the loaded fabric.
 
-        Calling `gen_all_tile` and `genFabric`.
+        Calling `gen_all_tile` and `gen_fabric`.
 
         Logs start and completion of fabric generation process.
         """
         repl = self._cmd
-        logger.info(f"Generating fabric {repl.fabulousAPI.fabric.name}")
+        logger.info(f"Generating fabric {repl.fabulous_api.fabric.name}")
         repl.onecmd_plus_hooks("gen_all_tile")
         if repl.exit_code != 0:
             raise CommandError("Tile generation failed")
-        repl.fabulousAPI.setWriterOutputFile(
-            f"{repl.projectDir}/Fabric/{repl.fabulousAPI.fabric.name}.{repl.extension}"
+        repl.fabulous_api.set_writer_output_file(
+            repl.project_dir
+            / f"Fabric/{repl.fabulous_api.fabric.name}.{repl.extension}"
         )
-        repl.fabulousAPI.genFabric()
+        repl.fabulous_api.gen_fabric()
         logger.info("Fabric generation complete")
 
     @with_annotated
@@ -269,7 +285,7 @@ class FabricGenCommandSet(ReplCommandSet):
     ) -> None:
         """Generate geometry of fabric for FABulator.
 
-        Checking if fabric is loaded, and calling 'genGeometry' and passing on padding
+        Checking if fabric is loaded, and calling 'gen_geometry' and passing on padding
         value. Default padding is '8'.
 
         Also logs geometry generation, the used padding value and any warning about
@@ -277,34 +293,38 @@ class FabricGenCommandSet(ReplCommandSet):
         padding is not within the valid range of 4 to 32.
         """
         repl = self._cmd
-        logger.info(f"Generating geometry for {repl.fabulousAPI.fabric.name}")
-        geom_file = f"{repl.projectDir}/{repl.fabulousAPI.fabric.name}_geometry.csv"
-        repl.fabulousAPI.setWriterOutputFile(geom_file)
+        logger.info(f"Generating geometry for {repl.fabulous_api.fabric.name}")
+        geom_file = repl.project_dir / f"{repl.fabulous_api.fabric.name}_geometry.csv"
+        repl.fabulous_api.set_writer_output_file(geom_file)
 
-        repl.fabulousAPI.genGeometry(padding)
+        repl.fabulous_api.gen_geometry(padding)
         logger.info("Geometry generation complete")
         logger.info(f"{geom_file} can now be imported into FABulator")
 
-    def do_gen_bitStream_spec(self, *_ignored: str) -> None:
+    def do_gen_bitstream_spec(self, *_ignored: str) -> None:
         """Generate bitstream specification of the fabric.
 
-        By calling `genBitStreamSpec` and saving the specification to a binary and CSV
+        By calling `gen_bitstream_spec` and saving the specification to a binary and CSV
         file.
 
         Also logs the paths of the output files.
         """
         repl = self._cmd
         logger.info("Generating bitstream specification")
-        spec_object = repl.fabulousAPI.genBitStreamSpec()
+        spec_object = repl.fabulous_api.gen_bitstream_spec()
 
-        logger.info(f"output file: {repl.projectDir}/{META_DATA_DIR}/bitStreamSpec.bin")
-        with Path(f"{repl.projectDir}/{META_DATA_DIR}/bitStreamSpec.bin").open(
+        logger.info(
+            f"output file: {repl.project_dir}/{META_DATA_DIR}/bitStreamSpec.bin"
+        )
+        with Path(f"{repl.project_dir}/{META_DATA_DIR}/bitStreamSpec.bin").open(
             "wb"
         ) as out_file:
             pickle.dump(spec_object, out_file)
 
-        logger.info(f"output file: {repl.projectDir}/{META_DATA_DIR}/bitStreamSpec.csv")
-        with Path(f"{repl.projectDir}/{META_DATA_DIR}/bitStreamSpec.csv").open(
+        logger.info(
+            f"output file: {repl.project_dir}/{META_DATA_DIR}/bitStreamSpec.csv"
+        )
+        with Path(f"{repl.project_dir}/{META_DATA_DIR}/bitStreamSpec.csv").open(
             "w", encoding="utf-8", newline="\n"
         ) as f:
             w = csv.writer(f)
@@ -315,13 +335,14 @@ class FabricGenCommandSet(ReplCommandSet):
         logger.info("Bitstream specification generation complete")
 
     def do_gen_top_wrapper(self, *_ignored: str) -> None:
-        """Generate top wrapper of the fabric by calling `genTopWrapper`."""
+        """Generate top wrapper of the fabric by calling `gen_top_wrapper`."""
         repl = self._cmd
         logger.info("Generating top wrapper")
-        repl.fabulousAPI.setWriterOutputFile(
-            f"{repl.projectDir}/Fabric/{repl.fabulousAPI.fabric.name}_top.{repl.extension}"
+        repl.fabulous_api.set_writer_output_file(
+            repl.project_dir
+            / f"Fabric/{repl.fabulous_api.fabric.name}_top.{repl.extension}"
         )
-        repl.fabulousAPI.genTopWrapper()
+        repl.fabulous_api.gen_top_wrapper()
         logger.info("Top wrapper generation complete")
 
     def do_run_fab(self, *_ignored: str) -> None:
@@ -336,9 +357,9 @@ class FabricGenCommandSet(ReplCommandSet):
             CommandPipeline(self._cmd)
             .add_step("gen_io_fabric")
             .add_step("gen_fabric", "Fabric generation failed")
-            .add_step("gen_bitStream_spec", "Bitstream specification generation failed")
+            .add_step("gen_bitstream_spec", "Bitstream specification generation failed")
             .add_step("gen_top_wrapper", "Top wrapper generation failed")
-            .add_step("gen_routing_model", "Nextpnr model generation failed")
+            .add_step("gen_routing_model", "Routing model generation failed")
             .add_step("gen_geometry", "Geometry generation failed")
             .execute()
         )
@@ -346,7 +367,7 @@ class FabricGenCommandSet(ReplCommandSet):
         if success:
             logger.info("FABulous fabric flow complete")
 
-    def do_run_FABulous_fabric(self, *_ignored: str) -> None:
+    def do_run_FABulous_fabric(self, *_ignored: str) -> None:  # noqa: N802
         """Generate the fabric based on the CSV file.
 
         deprecated: Use ``run_fab`` instead.
@@ -359,45 +380,33 @@ class FabricGenCommandSet(ReplCommandSet):
         if repl.exit_code != 0:
             raise CommandError("FABulous fabric flow failed")
 
-    def do_gen_routing_model(self, *_ignored: str) -> None:
-        """Generate nextpnr routing model of fabric.
+    @with_category(CMD_FABRIC_FLOW)
+    @with_annotated
+    def do_gen_routing_model(
+        self,
+        backend: Annotated[
+            str | None,
+            Option(
+                "--backend",
+                help_text="Place-and-route backend to generate the model for. "
+                "Defaults to the project's 'pnr_backend' setting.",
+            ),
+        ] = None,
+    ) -> None:
+        """Generate the place-and-route routing model of the fabric.
 
-        By parsing various required files for place and route such as `pips.txt`,
-        `bel.txt`, `bel.v2.txt` and `template.pcf`. Output files are written to the
-        directory specified by `metaDataDir` within `projectDir`.
+        The selected backend decides which files it emits; every one of them is
+        written to the directory specified by `metaDataDir` within `project_dir`.
+        For nextpnr these are `pips.txt`, `bel.txt`, `bel.v2.txt`, `bel.v3.txt`,
+        `template.pcf` and `placement_estimate.txt`.
 
         Logs output file directories.
         """
         repl = self._cmd
-        logger.info("Generating nextpnr routing model")
-        npnr_model = repl.fabulousAPI.gen_routing_model()
-        logger.info(f"output file: {repl.projectDir}/{META_DATA_DIR}/pips.txt")
-        with Path(f"{repl.projectDir}/{META_DATA_DIR}/pips.txt").open("w") as f:
-            f.write(npnr_model[0])
-
-        logger.info(f"output file: {repl.projectDir}/{META_DATA_DIR}/bel.txt")
-        with Path(f"{repl.projectDir}/{META_DATA_DIR}/bel.txt").open("w") as f:
-            f.write(npnr_model[1])
-
-        logger.info(f"output file: {repl.projectDir}/{META_DATA_DIR}/bel.v2.txt")
-        with Path(f"{repl.projectDir}/{META_DATA_DIR}/bel.v2.txt").open("w") as f:
-            f.write(npnr_model[2])
-
-        logger.info(f"output file: {repl.projectDir}/{META_DATA_DIR}/bel.v3.txt")
-        with Path(f"{repl.projectDir}/{META_DATA_DIR}/bel.v3.txt").open("w") as f:
-            f.write(npnr_model[3])
-
-        logger.info(f"output file: {repl.projectDir}/{META_DATA_DIR}/template.pcf")
-        with Path(f"{repl.projectDir}/{META_DATA_DIR}/template.pcf").open("w") as f:
-            f.write(npnr_model[4])
-
-        estimate_path = Path(
-            f"{repl.projectDir}/{META_DATA_DIR}/placement_estimate.txt"
-        )
-        logger.info(f"output file: {estimate_path}")
-        estimate_path.write_text(PLACEMENT_ESTIMATE_TEXT)
-
-        logger.info("Generated nextpnr routing model")
+        logger.info("Generating routing model")
+        artifacts = repl.fabulous_api.gen_routing_model(tool=backend)
+        write_pnr_model(artifacts, repl.project_dir / META_DATA_DIR)
+        logger.info("Generated routing model")
 
     def do_gen_model_npnr(self, *_ignored: str) -> None:
         """Run `gen_routing_model`; this name is deprecated."""
@@ -417,9 +426,12 @@ class FabricGenCommandSet(ReplCommandSet):
             list[str],
             Argument(
                 help_text="A list of tile",
-                completer=lambda self: [
-                    tile.name for tile in self._cmd.fabulousAPI.getTiles()
-                ],
+                choices_provider=lambda self: Choices(
+                    [
+                        CompletionItem(tile.name)
+                        for tile in self._cmd.fabulous_api.get_tiles()
+                    ]
+                ),
             ),
         ],
     ) -> None:
@@ -430,7 +442,7 @@ class FabricGenCommandSet(ReplCommandSet):
         """
         repl = self._cmd
         for tile in tiles:
-            repl.fabulousAPI.genIOBelForTile(tile)
+            repl.fabulous_api.gen_io_bel_for_tile(tile)
 
     def do_gen_io_fabric(self, _args: str) -> None:
         """Generate I/O BELs for the entire fabric.
@@ -445,7 +457,7 @@ class FabricGenCommandSet(ReplCommandSet):
             Command arguments (unused for this command).
         """
         repl = self._cmd
-        repl.fabulousAPI.genFabricIOBels()
+        repl.fabulous_api.gen_fabric_io_bels()
 
     @with_annotated
     def do_gen_io_pin_config(
@@ -454,7 +466,9 @@ class FabricGenCommandSet(ReplCommandSet):
             str,
             Argument(
                 help_text="A tile or supertile",
-                completer=lambda self: self._cmd.all_tile,
+                choices_provider=lambda self: Choices(
+                    [CompletionItem(name) for name in self._cmd.all_tile]
+                ),
             ),
         ],
         output: Annotated[
@@ -466,17 +480,14 @@ class FabricGenCommandSet(ReplCommandSet):
         repl = self._cmd
         logger.info(f"Generating IO pin config for {tile}")
 
-        tile_obj = repl.fabulousAPI.getTile(tile)
-        if tile_obj is None:
-            logger.error(f"Tile {tile} not found in fabric definition")
-            return
+        tile_obj = repl.fabulous_api.get_tile(tile, raises_on_miss=True)
 
         output_path = output
         if output_path is None:
-            output_path = tile_obj.tileDir.parent / "io_pin_order.yaml"
+            output_path = tile_obj.tile_dir.parent / "io_pin_order.yaml"
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        repl.fabulousAPI.gen_io_pin_order_config(tile_obj, output_path)
+        repl.fabulous_api.gen_io_pin_order_config(tile_obj, output_path)
 
         logger.info(f"Generated IO pin config at {output_path}")
         logger.info("IO pin config generation complete")
@@ -493,9 +504,9 @@ class FabricGenCommandSet(ReplCommandSet):
             Command arguments (unused for this command).
         """
         repl = self._cmd
-        for tile in repl.fabulousAPI.fabric.get_all_unique_tiles():
-            output_path = tile.tileDir.parent / "io_pin_order.yaml"
-            repl.fabulousAPI.gen_io_pin_order_config(tile, output_path)
+        for tile in repl.fabulous_api.fabric.get_all_unique_tiles():
+            output_path = tile.tile_dir.parent / "io_pin_order.yaml"
+            repl.fabulous_api.gen_io_pin_order_config(tile, output_path)
             logger.info(f"Generated IO pin config at {output_path}")
         logger.info("IO pin config generation complete")
 
@@ -514,6 +525,14 @@ class FabricGenCommandSet(ReplCommandSet):
                 help_text="Generate a Tile Switch Matrix (enabled by default)",
             ),
         ] = True,
+        overwrite: Annotated[
+            bool,
+            Option(
+                "--overwrite",
+                "-y",
+                help_text="Replace an earlier generation without asking",
+            ),
+        ] = False,
     ) -> None:
         """Generate a custom tile configuration for a given tile folder.
 
@@ -521,13 +540,80 @@ class FabricGenCommandSet(ReplCommandSet):
         be generated.
 
         The provided path may contain bel files, which will be included in the generated
-        tile .csv file as well as the generated switch matrix .list file.
+        tile .csv file as well as the generated switch matrix .list file. If an earlier
+        generation left files behind, asks before replacing them, unless --overwrite
+        is given. Use generate_switch_matrix_list to regenerate only the list after
+        editing the tile `.csv`.
         """
         if not tile_path.is_dir():
-            logger.error(f"{tile_path} is not a directory or does not exist")
+            raise NotADirectoryError(
+                f"{tile_path} is not a directory or does not exist"
+            )
+
+        # The first try checks the BELs, so the question only comes up for a
+        # regeneration that would go ahead.
+        try:
+            tile_csv = generate_custom_tile_config(
+                tile_path, switch_matrix=switch_matrix, overwrite=overwrite
+            )
+        except FileExistsError:
+            earlier = existing_tile_outputs(tile_path.absolute(), switch_matrix)
+            items = [str(p) for p in earlier]
+            items.append("the existing BEL stubs in user_design/custom_prims.v")
+            if not confirm_overwrite(self._cmd, items, overwrite):
+                return
+            tile_csv = generate_custom_tile_config(
+                tile_path, switch_matrix=switch_matrix, overwrite=True
+            )
+        # A regenerated tile may have fewer subtiles, or none, than before, or
+        # have become a supertile.
+        registered = unregister_tile_in_fabric_csv(self._cmd.csv_file, tile_path)
+        supertile = is_supertile_csv(tile_csv)
+        if supertile or registered:
+            register_tile_in_fabric_csv(self._cmd.csv_file, tile_path)
+            kind = "supertile" if supertile else "tile"
+            logger.info(
+                f"Registered {kind} {tile_path.stem} in fabric.csv. "
+                "Run load_fabric then run_fab to build it."
+            )
+
+    @with_category(CMD_TOOLS)
+    @with_annotated
+    def do_generate_switch_matrix_list(
+        self,
+        tile_path: Annotated[
+            Path, Argument(help_text="Path to the tile directory or tile .csv")
+        ],
+        overwrite: Annotated[
+            bool,
+            Option(
+                "--overwrite",
+                "-y",
+                help_text="Replace an existing list file without asking",
+            ),
+        ] = False,
+    ) -> None:
+        """Generate the switch matrix `.list` file of a tile from its tile `.csv`.
+
+        Reads the BELs, carry chains and shared ports of the tile `.csv` and writes
+        the `.list` file its MATRIX line points to. Asks before replacing an existing
+        list, unless --overwrite is given. Run it after editing the tile `.csv`, for
+        example to add BELs. FABulous never regenerates a list file on its own.
+        """
+        tile_csv = (
+            tile_path / f"{tile_path.name}.csv" if tile_path.is_dir() else tile_path
+        )
+        if not tile_csv.is_file():
+            raise CommandError(f"Tile config {tile_csv} does not exist")
+        if is_supertile_csv(tile_csv):
+            raise CommandError(
+                f"{tile_csv} is a supertile. Regenerate a generated supertile with "
+                "generate_custom_tile_config."
+            )
+        text = re.sub(r"#.*", "", tile_csv.read_text(encoding="utf-8"))
+        matrices = re.findall(r"^\s*MATRIX\s*,\s*([^,\s]+)", text, re.MULTILINE)
+        paths = [tile_csv.parent / m for m in matrices]
+        existing = [str(p) for p in paths if p.exists()]
+        if not confirm_overwrite(self._cmd, existing, overwrite):
             return
-
-        tile_csv = generateCustomTileConfig(tile_path)
-
-        if switch_matrix:
-            parseTilesCSV(tile_csv)
+        parse_tiles_csv(tile_csv, generate_matrix_list=True)

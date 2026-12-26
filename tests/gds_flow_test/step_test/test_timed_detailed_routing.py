@@ -5,7 +5,7 @@ relying on real timers or subprocesses.
 """
 
 import pytest
-from librelane.steps import openroad as OpenROAD
+from librelane.steps import OpenROAD
 from pytest_mock import MockerFixture
 
 from fabulous.fabric_generator.gds_generator.steps import timed_detailed_routing

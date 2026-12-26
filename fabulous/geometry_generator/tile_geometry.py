@@ -6,10 +6,11 @@ It handles both direct connections to neighboring tiles and complex stair-like r
 for longer-distance connections.
 """
 
-from csv import writer as csvWriter
+from _csv import Writer
+from collections import Counter
 from dataclasses import dataclass, field
 
-from fabulous.custom_exception import InvalidPortType
+from fabulous.custom_exception import InvalidPortTypeError
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.define import Direction, Side
 from fabulous.fabric_definition.tile import Tile
@@ -41,39 +42,41 @@ class TileGeometry:
         Height of the tile
     border : Border
         Border of the fabric the tile is on
-    wireConstraints : WireConstraints
+    wire_constraints : WireConstraints
         Wire constraints of the tile
-    neighbourConstraints : WireConstraints | None
+    neighbour_constraints : WireConstraints | None
         Wire constraints of neighbouring tiles
-    smGeometry : SmGeometry
+    neighbour_name : str | None
+        Name of the tile whose constraints `neighbour_constraints` holds
+    sm_geometry : SmGeometry
         Geometry of the tiles switch matrix
-    belGeomList : list[BelGeometry]
+    bel_geom_list : list[BelGeometry]
         List of the geometries of the tiles bels
-    wireGeomList : list[WireGeometry]
+    wire_geom_list : list[WireGeometry]
         List of the geometries of the tiles wires
-    stairWiresList : list[StairWires]
+    stair_wires_list : list[StairWires]
         List of the stair-like wires of the tile
-    stairWireOffset : int
+    stair_wire_offset : int
         Offset for stair wires, relative to regular wires
         Should be relatively small, to prevent generating stair wires overlapping with
         regular wires.
-    currPortGroupId : int
+    curr_port_group_id : int
         Current port group ID being processed
-    queuedAdjustmentBottom : int
+    queued_adjustment_bottom : int
         Queued adjustment for bottom positioning
-    queuedAdjustmentLeft : int
+    queued_adjustment_left : int
         Queued adjustment for left positioning
-    reserveStairSpaceBottom : bool
+    reserve_stair_space_bottom : bool
         Whether to reserve space at bottom for stair wires
-    reserveStairSpaceLeft : bool
+    reserve_stair_space_left : bool
         Whether to reserve space at left for stair wires
-    eastMiddleY : int
+    east_middle_y : int
         Middle Y coordinate for east side
-    northMiddleX : int
+    north_middle_x : int
         Middle X coordinate for north side
-    southMiddleX : int
+    south_middle_x : int
         Middle X coordinate for south side
-    westMiddleY : int
+    west_middle_y : int
         Middle Y coordinate for west side
     """
 
@@ -81,25 +84,26 @@ class TileGeometry:
     width: int = 0
     height: int = 0
     border: Border = Border.NONE
-    wireConstraints: WireConstraints = field(default_factory=WireConstraints)
-    neighbourConstraints: WireConstraints | None = None
-    smGeometry: SmGeometry = field(default_factory=SmGeometry)
-    belGeomList: list[BelGeometry] = field(default_factory=list)
-    wireGeomList: list[WireGeometry] = field(default_factory=list)
-    stairWiresList: list[StairWires] = field(default_factory=list)
-    stairWireOffset: int = 1
-    currPortGroupId: int = 0
-    queuedAdjustmentBottom: int = 0
-    queuedAdjustmentLeft: int = 0
-    reserveStairSpaceBottom: bool = False
-    reserveStairSpaceLeft: bool = False
-    eastMiddleY: int = 0
-    northMiddleX: int = 0
-    southMiddleX: int = 0
-    westMiddleY: int = 0
+    wire_constraints: WireConstraints = field(default_factory=WireConstraints)
+    neighbour_constraints: WireConstraints | None = None
+    neighbour_name: str | None = None
+    sm_geometry: SmGeometry = field(default_factory=SmGeometry)
+    bel_geom_list: list[BelGeometry] = field(default_factory=list)
+    wire_geom_list: list[WireGeometry] = field(default_factory=list)
+    stair_wires_list: list[StairWires] = field(default_factory=list)
+    stair_wire_offset: int = 1
+    curr_port_group_id: int = 0
+    queued_adjustment_bottom: int = 0
+    queued_adjustment_left: int = 0
+    reserve_stair_space_bottom: bool = False
+    reserve_stair_space_left: bool = False
+    east_middle_y: int = 0
+    north_middle_x: int = 0
+    south_middle_x: int = 0
+    west_middle_y: int = 0
 
-    def generateGeometry(
-        self, tile: Tile, padding: int, extra_bels: list[Bel] | None = None
+    def generate_geometry(
+        self, tile: Tile, padding: int, extra_bels: list[Bel]
     ) -> None:
         """Generate the geometry for a tile.
 
@@ -113,40 +117,45 @@ class TileGeometry:
             The `Tile` object to generate geometry for
         padding : int
             The padding space to add around components
-        extra_bels : list[Bel] | None
+        extra_bels : list[Bel]
             Additional BELs to draw in this tile (e.g. a supertile-level BEL
             hosted in this tile when it is the supertile's master tile).
         """
         self.name = tile.name
 
-        for bel in list(tile.bels) + list(extra_bels or []):
-            belGeom = BelGeometry()
-            belGeom.generateGeometry(bel, padding)
-            self.belGeomList.append(belGeom)
+        for bel in [*tile.bels, *extra_bels]:
+            bel_geom = BelGeometry()
+            bel_geom.generate_geometry(bel, padding)
+            self.bel_geom_list.append(bel_geom)
 
-        self.smGeometry.generateGeometry(tile, self.border, self.belGeomList, padding)
+        self.sm_geometry.generate_geometry(
+            tile, self.border, self.bel_geom_list, padding
+        )
 
-        maxBelWidth = max([belGeom.width for belGeom in self.belGeomList] + [0])
+        max_bel_width = max([bel_geom.width for bel_geom in self.bel_geom_list] + [0])
         self.width = (
-            self.smGeometry.relX + self.smGeometry.width + 2 * padding + maxBelWidth
+            self.sm_geometry.rel_x
+            + self.sm_geometry.width
+            + 2 * padding
+            + max_bel_width
         )
 
         self.height = (
-            self.smGeometry.relY
-            + self.smGeometry.height
+            self.sm_geometry.rel_y
+            + self.sm_geometry.height
             + max(
-                self.smGeometry.eastWiresReservedHeight,
-                self.smGeometry.westWiresReservedHeight,
+                self.sm_geometry.east_wires_reserved_height,
+                self.sm_geometry.west_wires_reserved_height,
             )
             + 2 * padding
         )
 
-    def adjustDimensions(
+    def adjust_dimensions(
         self,
-        maxWidthInColumn: int,
-        maxHeightInRow: int,
-        maxSmWidthInColumn: int,
-        maxSmRelXInColumn: int,
+        max_width_in_column: int,
+        max_height_in_row: int,
+        max_sm_width_in_column: int,
+        max_sm_rel_x_in_column: int,
     ) -> None:
         """Adjust tile dimensions to match maximum values in fabric grid.
 
@@ -156,24 +165,24 @@ class TileGeometry:
 
         Parameters
         ----------
-        maxWidthInColumn : int
+        max_width_in_column : int
             Maximum width among tiles in the same column
-        maxHeightInRow : int
+        max_height_in_row : int
             Maximum height among tiles in the same row
-        maxSmWidthInColumn : int
+        max_sm_width_in_column : int
             Maximum switch matrix width in the same column
-        maxSmRelXInColumn : int
+        max_sm_rel_x_in_column : int
             Maximum switch matrix relative X position in the same column
         """
-        self.width = maxWidthInColumn
-        self.height = maxHeightInRow
-        self.smGeometry.width = maxSmWidthInColumn  # TODO: needed?
-        self.smGeometry.relX = maxSmRelXInColumn
+        self.width = max_width_in_column
+        self.height = max_height_in_row
+        self.sm_geometry.width = max_sm_width_in_column  # TODO: needed?
+        self.sm_geometry.rel_x = max_sm_rel_x_in_column
 
         # TODO: dim.smWidth = dim.smWidth*2 if dim.smWidth*2 < maxSmWidths[j]
         # else dim.smWidth
 
-    def adjustSmPos(self, lowestSmYInRow: int, padding: int) -> None:
+    def adjust_sm_pos(self, lowest_sm_y_in_row: int, padding: int) -> None:
         """Ajusts the position of the switch matrix.
 
         This is done by using the lowest Y coordinate of any switch matrix in the same
@@ -182,27 +191,27 @@ class TileGeometry:
         After this step is completed for all switch matrices, their southern edge will
         be on the same Y coordinate, allowing for easier inter-tile routing.
         """
-        currentSmY = self.smGeometry.relY + self.smGeometry.height
-        additionalOffset = lowestSmYInRow - currentSmY
-        self.smGeometry.relY += additionalOffset
+        current_sm_y = self.sm_geometry.rel_y + self.sm_geometry.height
+        additional_offset = lowest_sm_y_in_row - current_sm_y
+        self.sm_geometry.rel_y += additional_offset
 
-        self.setBelPositions(padding)
+        self.set_bel_positions(padding)
 
         # Bel positions are set by now, so the bel ports
         # of the switch matrix can be generated now.
-        self.smGeometry.generateBelPorts(self.belGeomList)
+        self.sm_geometry.generate_bel_ports(self.bel_geom_list)
 
-    def setBelPositions(self, padding: int) -> None:
+    def set_bel_positions(self, padding: int) -> None:
         """Set BEL positions."""
-        belPadding = padding // 2
-        belX = self.smGeometry.relX + self.smGeometry.width + padding
-        belY = self.smGeometry.relY + belPadding
-        for belGeom in self.belGeomList:
-            belGeom.adjustPos(belX, belY)
-            belY += belGeom.height
-            belY += belPadding
+        bel_padding = padding // 2
+        bel_x = self.sm_geometry.rel_x + self.sm_geometry.width + padding
+        bel_y = self.sm_geometry.rel_y + bel_padding
+        for bel_geom in self.bel_geom_list:
+            bel_geom.adjust_pos(bel_x, bel_y)
+            bel_y += bel_geom.height
+            bel_y += bel_padding
 
-    def generateWires(self, padding: int) -> None:
+    def generate_wires(self, padding: int) -> None:
         """Generate all wire geometries for the tile.
 
         Creates wire geometries for BEL connections, direct connections to
@@ -214,42 +223,42 @@ class TileGeometry:
         padding : int
             The padding space to add around wire routing
         """
-        self.generateBelWires()
-        self.generateDirectWires(padding)
+        self.generate_bel_wires()
+        self.generate_direct_wires(padding)
 
         # This adjustment is done to ensure that wires
         # in tiles with less/more direct north than
         # south wires (and the same with east/west)
         # align, such as in some super-tiles.
-        self.northMiddleX = min(self.northMiddleX, self.southMiddleX)
-        self.southMiddleX = min(self.northMiddleX, self.southMiddleX)
-        self.eastMiddleY = max(self.eastMiddleY, self.westMiddleY)
-        self.westMiddleY = max(self.eastMiddleY, self.westMiddleY)
+        self.north_middle_x = min(self.north_middle_x, self.south_middle_x)
+        self.south_middle_x = min(self.north_middle_x, self.south_middle_x)
+        self.east_middle_y = max(self.east_middle_y, self.west_middle_y)
+        self.west_middle_y = max(self.east_middle_y, self.west_middle_y)
 
-        self.generateIndirectWires()
+        self.generate_indirect_wires()
 
-    def generateBelWires(self) -> None:
+    def generate_bel_wires(self) -> None:
         """Generate the wires between the switch matrix and its bels."""
-        for belGeom in self.belGeomList:
-            belToSmDistanceX = belGeom.relX - (
-                self.smGeometry.relX + self.smGeometry.width
+        for bel_geom in self.bel_geom_list:
+            bel_to_sm_distance_x = bel_geom.rel_x - (
+                self.sm_geometry.rel_x + self.sm_geometry.width
             )
 
-            for portGeom in belGeom.internalPortGeoms:
-                wireName = f"{portGeom.source_name} ⟶ {portGeom.destName}"
-                wireGeom = WireGeometry(wireName)
+            for port_geom in bel_geom.internal_port_geoms:
+                wire_name = f"{port_geom.source_name} ⟶ {port_geom.dest_name}"
+                wire_geom = WireGeometry(wire_name)
                 start = Location(
-                    portGeom.relX + belGeom.relX, portGeom.relY + belGeom.relY
+                    port_geom.rel_x + bel_geom.rel_x, port_geom.rel_y + bel_geom.rel_y
                 )
                 end = Location(
-                    portGeom.relX + belGeom.relX - belToSmDistanceX,
-                    portGeom.relY + belGeom.relY,
+                    port_geom.rel_x + bel_geom.rel_x - bel_to_sm_distance_x,
+                    port_geom.rel_y + bel_geom.rel_y,
                 )
-                wireGeom.addPathLoc(start)
-                wireGeom.addPathLoc(end)
-                self.wireGeomList.append(wireGeom)
+                wire_geom.add_path_loc(start)
+                wire_geom.add_path_loc(end)
+                self.wire_geom_list.append(wire_geom)
 
-    def generateDirectWires(self, padding: int) -> None:
+    def generate_direct_wires(self, padding: int) -> None:
         """Generate wires to neighbouring tiles, which are straightforward to generate.
 
         Parameters
@@ -259,133 +268,157 @@ class TileGeometry:
 
         Raises
         ------
-        InvalidPortType
+        InvalidPortTypeError
             If a port with offset 1 has no tile side defined
+        ValueError
+            If a side has more direct wires than the neighbour has positions
         """
-        self.northMiddleX = self.smGeometry.relX - padding
-        self.southMiddleX = self.smGeometry.relX - padding
-        self.eastMiddleY = self.smGeometry.relY + self.smGeometry.height + padding
-        self.westMiddleY = self.smGeometry.relY + self.smGeometry.height + padding
+        self.north_middle_x = self.sm_geometry.rel_x - padding
+        self.south_middle_x = self.sm_geometry.rel_x - padding
+        self.east_middle_y = self.sm_geometry.rel_y + self.sm_geometry.height + padding
+        self.west_middle_y = self.sm_geometry.rel_y + self.sm_geometry.height + padding
 
-        alignNorthSouth = (
-            self.border == Border.NORTHSOUTH and self.neighbourConstraints is not None
+        align_north_south = (
+            self.border == Border.NORTHSOUTH and self.neighbour_constraints is not None
         )
-        alignEastWest = (
-            self.border == Border.EASTWEST and self.neighbourConstraints is not None
+        align_east_west = (
+            self.border == Border.EASTWEST and self.neighbour_constraints is not None
         )
+        direct_wire_counts = Counter(
+            port_geom.side_of_tile
+            for port_geom in self.sm_geometry.port_geoms
+            if abs(port_geom.offset) == 1
+        )
+        aligned_positions: list[tuple[Side, list[int]]] = []
 
-        if alignNorthSouth:
-            wireNorthPositions = sorted(
-                self.neighbourConstraints.southPositions, reverse=True
+        if align_north_south:
+            wire_north_positions = sorted(
+                self.neighbour_constraints.south_positions, reverse=True
             )
-            wireSouthPositions = sorted(
-                self.neighbourConstraints.northPositions, reverse=True
+            wire_south_positions = sorted(
+                self.neighbour_constraints.north_positions, reverse=True
             )
-            northIter = iter(wireNorthPositions)
-            southIter = iter(wireSouthPositions)
-            self.northMiddleX = next(northIter, self.northMiddleX)
-            self.southMiddleX = next(southIter, self.southMiddleX)
+            aligned_positions += [
+                (Side.NORTH, wire_north_positions),
+                (Side.SOUTH, wire_south_positions),
+            ]
+            north_iter = iter(wire_north_positions)
+            south_iter = iter(wire_south_positions)
+            self.north_middle_x = next(north_iter, self.north_middle_x)
+            self.south_middle_x = next(south_iter, self.south_middle_x)
         else:
-            northIter = iter(())
-            southIter = iter(())
+            north_iter = iter(())
+            south_iter = iter(())
 
-        if alignEastWest:
-            wireEastPositions = sorted(self.neighbourConstraints.westPositions)
-            wireWestPositions = sorted(self.neighbourConstraints.eastPositions)
-            eastIter = iter(wireEastPositions)
-            westIter = iter(wireWestPositions)
-            self.eastMiddleY = next(eastIter, self.eastMiddleY)
-            self.westMiddleY = next(westIter, self.westMiddleY)
+        if align_east_west:
+            wire_east_positions = sorted(self.neighbour_constraints.west_positions)
+            wire_west_positions = sorted(self.neighbour_constraints.east_positions)
+            aligned_positions += [
+                (Side.EAST, wire_east_positions),
+                (Side.WEST, wire_west_positions),
+            ]
+            east_iter = iter(wire_east_positions)
+            west_iter = iter(wire_west_positions)
+            self.east_middle_y = next(east_iter, self.east_middle_y)
+            self.west_middle_y = next(west_iter, self.west_middle_y)
         else:
-            eastIter = iter(())
-            westIter = iter(())
+            east_iter = iter(())
+            west_iter = iter(())
 
-        for portGeom in self.smGeometry.portGeoms:
-            if abs(portGeom.offset) != 1:
-                continue
-            wireName = f"{portGeom.source_name} ⟶ {portGeom.destName}"
-            wireGeom = WireGeometry(wireName)
-
-            if portGeom.side_of_tile == Side.NORTH:
-                startX = self.smGeometry.relX
-                startY = self.smGeometry.relY + portGeom.relY
-                wireGeom.addPathLoc(Location(startX, startY))
-
-                middleY = self.smGeometry.relY + portGeom.relY
-                wireGeom.addPathLoc(Location(self.northMiddleX, middleY))
-
-                endX = self.northMiddleX
-                endY = 0
-                wireGeom.addPathLoc(Location(endX, endY))
-                self.wireConstraints.northPositions.append(self.northMiddleX)
-
-                if alignNorthSouth:
-                    self.northMiddleX = next(northIter, self.northMiddleX - 1)
-                else:
-                    self.northMiddleX -= 1
-
-            elif portGeom.side_of_tile == Side.SOUTH:
-                startX = self.smGeometry.relX
-                startY = self.smGeometry.relY + portGeom.relY
-                wireGeom.addPathLoc(Location(startX, startY))
-
-                middleY = self.smGeometry.relY + portGeom.relY
-                wireGeom.addPathLoc(Location(self.southMiddleX, middleY))
-
-                endX = self.southMiddleX
-                endY = self.height
-                wireGeom.addPathLoc(Location(endX, endY))
-                self.wireConstraints.southPositions.append(self.southMiddleX)
-
-                if alignNorthSouth:
-                    self.southMiddleX = next(southIter, self.southMiddleX - 1)
-                else:
-                    self.southMiddleX -= 1
-
-            elif portGeom.side_of_tile == Side.EAST:
-                startX = self.smGeometry.relX + portGeom.relX
-                startY = self.smGeometry.relY + self.smGeometry.height
-                wireGeom.addPathLoc(Location(startX, startY))
-
-                middleX = self.smGeometry.relX + portGeom.relX
-                wireGeom.addPathLoc(Location(middleX, self.eastMiddleY))
-
-                endX = self.width
-                endY = self.eastMiddleY
-                wireGeom.addPathLoc(Location(endX, endY))
-                self.wireConstraints.eastPositions.append(self.eastMiddleY)
-
-                if alignEastWest:
-                    self.eastMiddleY = next(eastIter, self.eastMiddleY + 1)
-                else:
-                    self.eastMiddleY += 1
-
-            elif portGeom.side_of_tile == Side.WEST:
-                startX = self.smGeometry.relX + portGeom.relX
-                startY = self.smGeometry.relY + self.smGeometry.height
-                wireGeom.addPathLoc(Location(startX, startY))
-
-                middleX = self.smGeometry.relX + portGeom.relX
-                wireGeom.addPathLoc(Location(middleX, self.westMiddleY))
-
-                endX = 0
-                endY = self.westMiddleY
-                wireGeom.addPathLoc(Location(endX, endY))
-                self.wireConstraints.westPositions.append(self.westMiddleY)
-
-                if alignEastWest:
-                    self.westMiddleY = next(westIter, self.westMiddleY + 1)
-                else:
-                    self.westMiddleY += 1
-
-            else:
-                raise InvalidPortType(
-                    f"Port with offset 1 and no tile side! {portGeom}"
+        for side, positions in aligned_positions:
+            if direct_wire_counts[side] > len(positions):
+                raise ValueError(
+                    f"{self.name} has more {side.name} direct wires than its "
+                    f"neighbour {self.neighbour_name} provides positions; geometry "
+                    "cannot align them."
                 )
 
-            self.wireGeomList.append(wireGeom)
+        for port_geom in self.sm_geometry.port_geoms:
+            if abs(port_geom.offset) != 1:
+                continue
+            wire_name = f"{port_geom.source_name} ⟶ {port_geom.dest_name}"
+            wire_geom = WireGeometry(wire_name)
 
-    def generateIndirectWires(self) -> None:
+            if port_geom.side_of_tile == Side.NORTH:
+                start_x = self.sm_geometry.rel_x
+                start_y = self.sm_geometry.rel_y + port_geom.rel_y
+                wire_geom.add_path_loc(Location(start_x, start_y))
+
+                middle_y = self.sm_geometry.rel_y + port_geom.rel_y
+                wire_geom.add_path_loc(Location(self.north_middle_x, middle_y))
+
+                end_x = self.north_middle_x
+                end_y = 0
+                wire_geom.add_path_loc(Location(end_x, end_y))
+                self.wire_constraints.north_positions.append(self.north_middle_x)
+
+                if align_north_south:
+                    self.north_middle_x = next(north_iter, self.north_middle_x - 1)
+                else:
+                    self.north_middle_x -= 1
+
+            elif port_geom.side_of_tile == Side.SOUTH:
+                start_x = self.sm_geometry.rel_x
+                start_y = self.sm_geometry.rel_y + port_geom.rel_y
+                wire_geom.add_path_loc(Location(start_x, start_y))
+
+                middle_y = self.sm_geometry.rel_y + port_geom.rel_y
+                wire_geom.add_path_loc(Location(self.south_middle_x, middle_y))
+
+                end_x = self.south_middle_x
+                end_y = self.height
+                wire_geom.add_path_loc(Location(end_x, end_y))
+                self.wire_constraints.south_positions.append(self.south_middle_x)
+
+                if align_north_south:
+                    self.south_middle_x = next(south_iter, self.south_middle_x - 1)
+                else:
+                    self.south_middle_x -= 1
+
+            elif port_geom.side_of_tile == Side.EAST:
+                start_x = self.sm_geometry.rel_x + port_geom.rel_x
+                start_y = self.sm_geometry.rel_y + self.sm_geometry.height
+                wire_geom.add_path_loc(Location(start_x, start_y))
+
+                middle_x = self.sm_geometry.rel_x + port_geom.rel_x
+                wire_geom.add_path_loc(Location(middle_x, self.east_middle_y))
+
+                end_x = self.width
+                end_y = self.east_middle_y
+                wire_geom.add_path_loc(Location(end_x, end_y))
+                self.wire_constraints.east_positions.append(self.east_middle_y)
+
+                if align_east_west:
+                    self.east_middle_y = next(east_iter, self.east_middle_y + 1)
+                else:
+                    self.east_middle_y += 1
+
+            elif port_geom.side_of_tile == Side.WEST:
+                start_x = self.sm_geometry.rel_x + port_geom.rel_x
+                start_y = self.sm_geometry.rel_y + self.sm_geometry.height
+                wire_geom.add_path_loc(Location(start_x, start_y))
+
+                middle_x = self.sm_geometry.rel_x + port_geom.rel_x
+                wire_geom.add_path_loc(Location(middle_x, self.west_middle_y))
+
+                end_x = 0
+                end_y = self.west_middle_y
+                wire_geom.add_path_loc(Location(end_x, end_y))
+                self.wire_constraints.west_positions.append(self.west_middle_y)
+
+                if align_east_west:
+                    self.west_middle_y = next(west_iter, self.west_middle_y + 1)
+                else:
+                    self.west_middle_y += 1
+
+            else:
+                raise InvalidPortTypeError(
+                    f"Port with offset 1 and no tile side! {port_geom}"
+                )
+
+            self.wire_geom_list.append(wire_geom)
+
+    def generate_indirect_wires(self) -> None:
         """Generate wires to non-neighbouring tiles.
 
         These wires require staircase-like routing patterns to reach tiles
@@ -394,27 +427,27 @@ class TileGeometry:
 
         Raises
         ------
-        InvalidPortType
+        InvalidPortTypeError
             If a port has abs(offset) > 1 but no tile side assigned.
         """
-        for portGeom in self.smGeometry.portGeoms:
-            if abs(portGeom.offset) < 2:
+        for port_geom in self.sm_geometry.port_geoms:
+            if abs(port_geom.offset) < 2:
                 continue
 
-            if portGeom.side_of_tile == Side.NORTH:
-                self.indirectNorthSideWire(portGeom)
-            elif portGeom.side_of_tile == Side.SOUTH:
-                self.indirectSouthSideWire(portGeom)
-            elif portGeom.side_of_tile == Side.EAST:
-                self.indirectEastSideWire(portGeom)
-            elif portGeom.side_of_tile == Side.WEST:
-                self.indirectWestSideWire(portGeom)
+            if port_geom.side_of_tile == Side.NORTH:
+                self.indirect_north_side_wire(port_geom)
+            elif port_geom.side_of_tile == Side.SOUTH:
+                self.indirect_south_side_wire(port_geom)
+            elif port_geom.side_of_tile == Side.EAST:
+                self.indirect_east_side_wire(port_geom)
+            elif port_geom.side_of_tile == Side.WEST:
+                self.indirect_west_side_wire(port_geom)
             else:
-                raise InvalidPortType(
-                    f"Port with abs(offset) > 1 and no tile side! {portGeom}"
+                raise InvalidPortTypeError(
+                    f"Port with abs(offset) > 1 and no tile side! {port_geom}"
                 )
 
-    def indirectNorthSideWire(self, portGeom: PortGeometry) -> None:
+    def indirect_north_side_wire(self, port_geom: PortGeometry) -> None:
         """Generate indirect wires with stair-like routing.
 
         Creates staircase-shaped wire routing for connections that span multiple tiles
@@ -423,62 +456,67 @@ class TileGeometry:
 
         Parameters
         ----------
-        portGeom : PortGeometry
+        port_geom : PortGeometry
             The port geometry defining the wire characteristics
         """
-        generateNorthSouthStairWire = (
+        generate_north_south_stair_wire = (
             self.border != Border.NORTHSOUTH and self.border != Border.CORNER
         )
 
         # with a new group of ports, there will be the
         # need for a new stair-like wire for that group
-        if generateNorthSouthStairWire and self.currPortGroupId != portGeom.groupId:
-            self.currPortGroupId = portGeom.groupId
+        if (
+            generate_north_south_stair_wire
+            and self.curr_port_group_id != port_geom.group_id
+        ):
+            self.curr_port_group_id = port_geom.group_id
 
-            if self.reserveStairSpaceLeft:
-                self.reserveStairSpaceLeft = False
-                lastStair = self.stairWiresList[-1]
-                lastStairWidth = lastStair.groupWires * (abs(lastStair.offset) - 1)
-                self.northMiddleX -= lastStairWidth
+            if self.reserve_stair_space_left:
+                self.reserve_stair_space_left = False
+                last_stair = self.stair_wires_list[-1]
+                last_stair_width = last_stair.group_wires * (abs(last_stair.offset) - 1)
+                self.north_middle_x -= last_stair_width
 
             x_offset = 0
-            if portGeom.wire_direction == Direction.SOUTH:
-                self.reserveStairSpaceLeft = True
-                x_offset = portGeom.groupWires * abs(portGeom.offset) - 1
+            if port_geom.wire_direction == Direction.SOUTH:
+                self.reserve_stair_space_left = True
+                x_offset = port_geom.group_wires * abs(port_geom.offset) - 1
 
-            stairWiresName = f"({portGeom.source_name} ⟶ {portGeom.destName})"
-            stairWires = StairWires(stairWiresName)
-            stairWires.generateGeometry(
-                self.northMiddleX - x_offset,
-                self.smGeometry.southPortsTopY
-                + self.smGeometry.relY
-                - self.stairWireOffset,
-                portGeom.offset,
-                portGeom.wire_direction,
-                portGeom.groupWires,
+            stair_wires_name = f"({port_geom.source_name} ⟶ {port_geom.dest_name})"
+            stair_wires = StairWires(stair_wires_name)
+            stair_wires.generate_geometry(
+                self.north_middle_x - x_offset,
+                self.sm_geometry.south_ports_top_y
+                + self.sm_geometry.rel_y
+                - self.stair_wire_offset,
+                port_geom.offset,
+                port_geom.wire_direction,
+                port_geom.group_wires,
                 self.width,
                 self.height,
             )
-            self.stairWiresList.append(stairWires)
-            self.wireConstraints.addConstraintsOf(stairWires)
+            self.stair_wires_list.append(stair_wires)
+            self.wire_constraints.add_constraints_of(stair_wires)
 
-            if portGeom.wire_direction == Direction.NORTH:
-                stairReservedWidth = portGeom.groupWires * (abs(portGeom.offset) - 1)
-                self.northMiddleX -= stairReservedWidth
+            if port_geom.wire_direction == Direction.NORTH:
+                stair_reserved_width = port_geom.group_wires * (
+                    abs(port_geom.offset) - 1
+                )
+                self.north_middle_x -= stair_reserved_width
 
-        wireName = f"{portGeom.source_name} ⟶ {portGeom.destName}"
-        wireGeom = WireGeometry(wireName)
-        start = Location(self.northMiddleX, 0)
-        middle = Location(self.northMiddleX, self.smGeometry.relY + portGeom.relY)
-        end = Location(self.smGeometry.relX, self.smGeometry.relY + portGeom.relY)
-        wireGeom.addPathLoc(start)
-        wireGeom.addPathLoc(middle)
-        wireGeom.addPathLoc(end)
-        self.wireGeomList.append(wireGeom)
-        self.wireConstraints.northPositions.append(self.northMiddleX)
-        self.northMiddleX -= 1
+        wire_name = f"{port_geom.source_name} ⟶ {port_geom.dest_name}"
+        wire_geom = WireGeometry(wire_name)
+        start = Location(self.north_middle_x, 0)
+        middle = Location(self.north_middle_x, self.sm_geometry.rel_y + port_geom.rel_y)
+        end = Location(self.sm_geometry.rel_x, self.sm_geometry.rel_y + port_geom.rel_y)
+        wire_geom.add_path_loc(start)
+        wire_geom.add_path_loc(middle)
+        wire_geom.add_path_loc(end)
+        self.wire_geom_list.append(wire_geom)
+        self.wire_constraints.north_positions.append(self.north_middle_x)
+        self.north_middle_x -= 1
 
-    def indirectSouthSideWire(self, portGeom: PortGeometry) -> None:
+    def indirect_south_side_wire(self, port_geom: PortGeometry) -> None:
         """Generate indirect wires on the south side without creating stair-like wires.
 
         Creates L-shaped wire routing for southward connections. Unlike north side
@@ -487,44 +525,47 @@ class TileGeometry:
 
         Parameters
         ----------
-        portGeom : PortGeometry
+        port_geom : PortGeometry
             The port geometry defining the wire characteristics
         """
-        generateNorthSouthStairWire = (
+        generate_north_south_stair_wire = (
             self.border != Border.NORTHSOUTH and self.border != Border.CORNER
         )
 
         # with a new group of ports, there will be the
         # need for space for the generated stair-like wire
-        if generateNorthSouthStairWire and self.currPortGroupId != portGeom.groupId:
-            self.currPortGroupId = portGeom.groupId
+        if (
+            generate_north_south_stair_wire
+            and self.curr_port_group_id != port_geom.group_id
+        ):
+            self.curr_port_group_id = port_geom.group_id
 
-            self.southMiddleX -= self.queuedAdjustmentLeft
-            stairReservedWidth = portGeom.groupWires * (abs(portGeom.offset) - 1)
+            self.south_middle_x -= self.queued_adjustment_left
+            stair_reserved_width = port_geom.group_wires * (abs(port_geom.offset) - 1)
 
             # depending on the direction, do the adjustment
             # now, or queue it - taking the different "bending"
             # of the stair-like wire into account.
-            if portGeom.wire_direction == Direction.NORTH:
-                self.queuedAdjustmentLeft = stairReservedWidth
+            if port_geom.wire_direction == Direction.NORTH:
+                self.queued_adjustment_left = stair_reserved_width
 
-            if portGeom.wire_direction == Direction.SOUTH:
-                self.southMiddleX -= stairReservedWidth
-                self.queuedAdjustmentLeft = 0
+            if port_geom.wire_direction == Direction.SOUTH:
+                self.south_middle_x -= stair_reserved_width
+                self.queued_adjustment_left = 0
 
-        wireName = f"{portGeom.source_name} ⟶ {portGeom.destName}"
-        wireGeom = WireGeometry(wireName)
-        start = Location(self.southMiddleX, self.height)
-        middle = Location(self.southMiddleX, self.smGeometry.relY + portGeom.relY)
-        end = Location(self.smGeometry.relX, self.smGeometry.relY + portGeom.relY)
-        wireGeom.addPathLoc(start)
-        wireGeom.addPathLoc(middle)
-        wireGeom.addPathLoc(end)
-        self.wireGeomList.append(wireGeom)
-        self.wireConstraints.southPositions.append(self.southMiddleX)
-        self.southMiddleX -= 1
+        wire_name = f"{port_geom.source_name} ⟶ {port_geom.dest_name}"
+        wire_geom = WireGeometry(wire_name)
+        start = Location(self.south_middle_x, self.height)
+        middle = Location(self.south_middle_x, self.sm_geometry.rel_y + port_geom.rel_y)
+        end = Location(self.sm_geometry.rel_x, self.sm_geometry.rel_y + port_geom.rel_y)
+        wire_geom.add_path_loc(start)
+        wire_geom.add_path_loc(middle)
+        wire_geom.add_path_loc(end)
+        self.wire_geom_list.append(wire_geom)
+        self.wire_constraints.south_positions.append(self.south_middle_x)
+        self.south_middle_x -= 1
 
-    def indirectEastSideWire(self, portGeom: PortGeometry) -> None:
+    def indirect_east_side_wire(self, port_geom: PortGeometry) -> None:
         """Generate indirect wires on the east side of the tile with stair-like routing.
 
         Creates staircase-shaped wire routing for connections that span multiple tiles
@@ -533,64 +574,70 @@ class TileGeometry:
 
         Parameters
         ----------
-        portGeom : PortGeometry
+        port_geom : PortGeometry
             The port geometry defining the wire characteristics
         """
-        generateEastWestStairWire = (
+        generate_east_west_stair_wire = (
             self.border != Border.EASTWEST and self.border != Border.CORNER
         )
 
         # with a new group of ports, there will be the
         # need for a new stair-like wire for that group
-        if generateEastWestStairWire and self.currPortGroupId != portGeom.groupId:
-            self.currPortGroupId = portGeom.groupId
+        if (
+            generate_east_west_stair_wire
+            and self.curr_port_group_id != port_geom.group_id
+        ):
+            self.curr_port_group_id = port_geom.group_id
 
-            if self.reserveStairSpaceBottom:
-                self.reserveStairSpaceBottom = False
-                lastStair = self.stairWiresList[-1]
-                lastStairWidth = lastStair.groupWires * (abs(lastStair.offset) - 1)
-                self.eastMiddleY += lastStairWidth
+            if self.reserve_stair_space_bottom:
+                self.reserve_stair_space_bottom = False
+                last_stair = self.stair_wires_list[-1]
+                last_stair_width = last_stair.group_wires * (abs(last_stair.offset) - 1)
+                self.east_middle_y += last_stair_width
 
             y_offset = 0
-            if portGeom.wire_direction == Direction.WEST:
-                self.reserveStairSpaceBottom = True
-                y_offset = portGeom.groupWires * abs(portGeom.offset) - 1
+            if port_geom.wire_direction == Direction.WEST:
+                self.reserve_stair_space_bottom = True
+                y_offset = port_geom.group_wires * abs(port_geom.offset) - 1
 
-            stairWiresName = f"({portGeom.source_name} ⟶ {portGeom.destName})"
-            stairWires = StairWires(stairWiresName)
-            stairWires.generateGeometry(
-                self.smGeometry.westPortsRightX
-                + self.smGeometry.relX
-                + self.stairWireOffset,
-                self.eastMiddleY + y_offset,
-                portGeom.offset,
-                portGeom.wire_direction,
-                portGeom.groupWires,
+            stair_wires_name = f"({port_geom.source_name} ⟶ {port_geom.dest_name})"
+            stair_wires = StairWires(stair_wires_name)
+            stair_wires.generate_geometry(
+                self.sm_geometry.west_ports_right_x
+                + self.sm_geometry.rel_x
+                + self.stair_wire_offset,
+                self.east_middle_y + y_offset,
+                port_geom.offset,
+                port_geom.wire_direction,
+                port_geom.group_wires,
                 self.width,
                 self.height,
             )
-            self.stairWiresList.append(stairWires)
-            self.wireConstraints.addConstraintsOf(stairWires)
+            self.stair_wires_list.append(stair_wires)
+            self.wire_constraints.add_constraints_of(stair_wires)
 
-            if portGeom.wire_direction == Direction.EAST:
-                stairReservedWidth = portGeom.groupWires * (abs(portGeom.offset) - 1)
-                self.eastMiddleY += stairReservedWidth
+            if port_geom.wire_direction == Direction.EAST:
+                stair_reserved_width = port_geom.group_wires * (
+                    abs(port_geom.offset) - 1
+                )
+                self.east_middle_y += stair_reserved_width
 
-        wireName = f"{portGeom.source_name} ⟶ {portGeom.destName}"
-        wireGeom = WireGeometry(wireName)
+        wire_name = f"{port_geom.source_name} ⟶ {port_geom.dest_name}"
+        wire_geom = WireGeometry(wire_name)
         start = Location(
-            self.smGeometry.relX + portGeom.relX, self.smGeometry.relY + portGeom.relY
+            self.sm_geometry.rel_x + port_geom.rel_x,
+            self.sm_geometry.rel_y + port_geom.rel_y,
         )
-        middle = Location(self.smGeometry.relX + portGeom.relX, self.eastMiddleY)
-        end = Location(self.width, self.eastMiddleY)
-        wireGeom.addPathLoc(start)
-        wireGeom.addPathLoc(middle)
-        wireGeom.addPathLoc(end)
-        self.wireGeomList.append(wireGeom)
-        self.wireConstraints.eastPositions.append(self.eastMiddleY)
-        self.eastMiddleY += 1
+        middle = Location(self.sm_geometry.rel_x + port_geom.rel_x, self.east_middle_y)
+        end = Location(self.width, self.east_middle_y)
+        wire_geom.add_path_loc(start)
+        wire_geom.add_path_loc(middle)
+        wire_geom.add_path_loc(end)
+        self.wire_geom_list.append(wire_geom)
+        self.wire_constraints.east_positions.append(self.east_middle_y)
+        self.east_middle_y += 1
 
-    def indirectWestSideWire(self, portGeom: PortGeometry) -> None:
+    def indirect_west_side_wire(self, port_geom: PortGeometry) -> None:
         """Generate indirect wires on the west side without creating stair-like wires.
 
         Creates L-shaped wire routing for westward connections. Unlike east side
@@ -599,61 +646,65 @@ class TileGeometry:
 
         Parameters
         ----------
-        portGeom : PortGeometry
+        port_geom : PortGeometry
             The port geometry defining the wire characteristics
         """
-        generateEastWestStairWire = (
+        generate_east_west_stair_wire = (
             self.border != Border.EASTWEST and self.border != Border.CORNER
         )
 
         # with a new group of ports, there will be the
         # need for space for the generated stair-like wire
-        if generateEastWestStairWire and self.currPortGroupId != portGeom.groupId:
-            self.currPortGroupId = portGeom.groupId
+        if (
+            generate_east_west_stair_wire
+            and self.curr_port_group_id != port_geom.group_id
+        ):
+            self.curr_port_group_id = port_geom.group_id
 
-            self.westMiddleY += self.queuedAdjustmentBottom
-            stairReservedHeight = portGeom.groupWires * (abs(portGeom.offset) - 1)
+            self.west_middle_y += self.queued_adjustment_bottom
+            stair_reserved_height = port_geom.group_wires * (abs(port_geom.offset) - 1)
 
             # depending on the direction, do the adjustment
             # now, or queue it - taking the different "bending"
             # of the stair-like wire into account.
-            if portGeom.wire_direction == Direction.EAST:
-                self.queuedAdjustmentBottom = stairReservedHeight
+            if port_geom.wire_direction == Direction.EAST:
+                self.queued_adjustment_bottom = stair_reserved_height
 
-            if portGeom.wire_direction == Direction.WEST:
-                self.westMiddleY += stairReservedHeight
-                self.queuedAdjustmentBottom = 0
+            if port_geom.wire_direction == Direction.WEST:
+                self.west_middle_y += stair_reserved_height
+                self.queued_adjustment_bottom = 0
 
-        wireName = f"{portGeom.source_name} ⟶ {portGeom.destName}"
-        wireGeom = WireGeometry(wireName)
-        start = Location(0, self.westMiddleY)
-        middle = Location(self.smGeometry.relX + portGeom.relX, self.westMiddleY)
+        wire_name = f"{port_geom.source_name} ⟶ {port_geom.dest_name}"
+        wire_geom = WireGeometry(wire_name)
+        start = Location(0, self.west_middle_y)
+        middle = Location(self.sm_geometry.rel_x + port_geom.rel_x, self.west_middle_y)
         end = Location(
-            self.smGeometry.relX + portGeom.relX, self.smGeometry.relY + portGeom.relY
+            self.sm_geometry.rel_x + port_geom.rel_x,
+            self.sm_geometry.rel_y + port_geom.rel_y,
         )
-        wireGeom.addPathLoc(start)
-        wireGeom.addPathLoc(middle)
-        wireGeom.addPathLoc(end)
-        self.wireGeomList.append(wireGeom)
-        self.wireConstraints.westPositions.append(self.westMiddleY)
-        self.westMiddleY += 1
+        wire_geom.add_path_loc(start)
+        wire_geom.add_path_loc(middle)
+        wire_geom.add_path_loc(end)
+        self.wire_geom_list.append(wire_geom)
+        self.wire_constraints.west_positions.append(self.west_middle_y)
+        self.west_middle_y += 1
 
-    def totalWireLines(self) -> int:
+    def total_wire_lines(self) -> int:
         """Return the total amount of lines (segments) of wires of the tiles routing."""
-        totalWireLines = 0
+        total_wire_lines = 0
 
-        for wireGeom in self.wireGeomList:
-            lines = len(wireGeom.path) - 1
-            totalWireLines += lines
+        for wire_geom in self.wire_geom_list:
+            lines = len(wire_geom.path) - 1
+            total_wire_lines += lines
 
-        for stairWires in self.stairWiresList:
-            for wireGeom in stairWires.wireGeoms:
-                lines = len(wireGeom.path) - 1
-                totalWireLines += lines
+        for stair_wires in self.stair_wires_list:
+            for wire_geom in stair_wires.wire_geoms:
+                lines = len(wire_geom.path) - 1
+                total_wire_lines += lines
 
-        return totalWireLines
+        return total_wire_lines
 
-    def saveToCSV(self, writer: csvWriter) -> None:
+    def save_to_csv(self, writer: "Writer") -> None:
         """Save tile geometry data to CSV format.
 
         Writes the tile geometry information including dimensions and all
@@ -662,7 +713,7 @@ class TileGeometry:
 
         Parameters
         ----------
-        writer : csvWriter
+        writer : Writer
             The CSV writer object to use for output
         """
         writer.writerows(
@@ -674,16 +725,16 @@ class TileGeometry:
                 [],
             ]
         )
-        self.smGeometry.saveToCSV(writer)
+        self.sm_geometry.save_to_csv(writer)
 
-        for belGeometry in self.belGeomList:
-            belGeometry.saveToCSV(writer)
+        for bel_geometry in self.bel_geom_list:
+            bel_geometry.save_to_csv(writer)
 
-        for wireGeometry in self.wireGeomList:
-            wireGeometry.saveToCSV(writer)
+        for wire_geometry in self.wire_geom_list:
+            wire_geometry.save_to_csv(writer)
 
-        for stairWires in self.stairWiresList:
-            stairWires.saveToCSV(writer)
+        for stair_wires in self.stair_wires_list:
+            stair_wires.save_to_csv(writer)
 
     def __repr__(self) -> str:
         """Return string representation of the tile geometry.

@@ -2,21 +2,24 @@
 
 from importlib import resources
 
-from librelane.steps import pyosys as pyYosys
-from librelane.steps.pyosys import JsonHeader, PyosysStep, verilog_rtl_cfg_vars
-from librelane.steps.step import Step
+from librelane.steps.pyosys import (
+    JsonHeader,
+    PyosysStep,
+    VHDLSynthesis,
+    verilog_rtl_cfg_vars,
+)
+
+from fabulous.fabric_generator.gds_generator.registry import register_step
 
 # Reuse the exact `VHDL_FILES` / `GHDL_ARGUMENTS` Variable objects declared by
 # `Yosys.VHDLSynthesis` so the shared config keys have identical definitions across
 # both VHDL steps in a flow.
 _vhdl_synth_vars = [
-    v
-    for v in pyYosys.VHDLSynthesis.config_vars
-    if v.name in {"VHDL_FILES", "GHDL_ARGUMENTS"}
+    v for v in VHDLSynthesis.config_vars if v.name in {"VHDL_FILES", "GHDL_ARGUMENTS"}
 ]
 
 
-@Step.factory.register()
+@register_step
 class FABulousVHDLJsonHeader(JsonHeader):
     """Generate the JSON header for a VHDL design using GHDL.
 

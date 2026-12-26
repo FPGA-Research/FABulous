@@ -1,14 +1,16 @@
 """Defines the standard flow for generating GDS from RTL."""
 
-from librelane.steps import checker as Checker
-from librelane.steps import klayout as KLayout
-from librelane.steps import magic as Magic
-from librelane.steps import misc as Misc
-from librelane.steps import netgen as Netgen
-from librelane.steps import odb as Odb
-from librelane.steps import openroad as OpenROAD
-from librelane.steps import pyosys as pyYosys
-from librelane.steps import verilator as Verilator
+from librelane.steps import (
+    Checker,
+    KLayout,
+    Magic,
+    Misc,
+    Netgen,
+    Odb,
+    OpenROAD,
+    Verilator,
+    pyosys,
+)
 from librelane.steps.step import Step
 
 from fabulous.fabric_generator.gds_generator.steps.condition_magic_drc import (
@@ -35,8 +37,8 @@ prep_steps: list[type[Step]] = [
     Checker.LintTimingConstructs,
     Checker.LintErrors,
     Checker.LintWarnings,
-    pyYosys.JsonHeader,
-    pyYosys.Synthesis,
+    pyosys.JsonHeader,
+    pyosys.Synthesis,
     Checker.YosysUnmappedCells,
     Checker.YosysSynthChecks,
     Checker.NetlistAssignStatements,
@@ -51,7 +53,7 @@ prep_steps: list[type[Step]] = [
 # `FABulousVHDLJsonHeader` so the `JSON_HEADER` view is still produced.
 vhdl_prep_steps: list[type[Step]] = [
     FABulousVHDLJsonHeader,
-    pyYosys.VHDLSynthesis,
+    pyosys.VHDLSynthesis,
     Checker.YosysUnmappedCells,
     Checker.YosysSynthChecks,
     Checker.NetlistAssignStatements,

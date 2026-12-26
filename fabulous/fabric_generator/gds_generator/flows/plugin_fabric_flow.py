@@ -4,9 +4,9 @@ from pathlib import Path
 from typing import Self
 
 from librelane.config.variable import Variable
-from librelane.flows.flow import Flow, FlowException
+from librelane.flows.flow import FlowException
 
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
 from fabulous.fabric_generator.gds_generator.flows.fabric_macro_flow import (
@@ -14,8 +14,9 @@ from fabulous.fabric_generator.gds_generator.flows.fabric_macro_flow import (
     _build_macros,
     _collect_fabric_verilog,
 )
-from fabulous.fabric_generator.gen_fabric.gen_fabric import generateFabric
-from fabulous.fabric_generator.parser.parse_csv import parseFabricCSV
+from fabulous.fabric_generator.gds_generator.registry import register_flow
+from fabulous.fabric_generator.gen_fabric.gen_fabric import generate_fabric
+from fabulous.fabric_generator.parser.parse_csv import parse_fabric_csv
 
 
 def _discover_tile_macros(
@@ -47,7 +48,7 @@ def _discover_tile_macros(
     return discovered
 
 
-@Flow.factory.register()
+@register_flow
 class FABulousFabric(FABulousFabricMacroFlow):
     """Drop-in replacement for `librelane_plugin_fabulous.FABulousFabric`."""
 
@@ -117,14 +118,14 @@ class FABulousFabric(FABulousFabricMacroFlow):
         fabric_csv = Path(fabric_csv_entries[0])
         if not fabric_csv.is_file():
             raise FlowException(f"FABULOUS_FABRIC_CONFIG={fabric_csv} does not exist")
-        self.fabric = parseFabricCSV(fabric_csv)
+        self.fabric = parse_fabric_csv(fabric_csv)
         design_name = self.config.get("DESIGN_NAME")
         if design_name is not None:
             self.fabric.name = design_name
 
         writer = VerilogCodeGenerator()
-        writer.outFileName = fabric_csv.parent / "fabric.v"
-        generateFabric(writer, self.fabric)
+        writer.out_file_name = fabric_csv.parent / "fabric.v"
+        generate_fabric(writer, self.fabric)
 
         # todo: use yaml instead of csv
         tile_macros_cfg = self.config.get("FABULOUS_TILE_MACROS") or {}
@@ -136,9 +137,11 @@ class FABulousFabric(FABulousFabricMacroFlow):
                 Path(p) for p in self.config.get("FABULOUS_TILE_LIBRARY") or []
             ]
             macro_names = [
-                t.name for t in self.fabric.tileDic.values() if not t.partOfSuperTile
+                t.name
+                for t in self.fabric.tile_dic.values()
+                if not t.part_of_super_tile
             ]
-            macro_names += list(self.fabric.superTileDic)
+            macro_names += list(self.fabric.super_tile_dic)
             tile_macro_dirs = _discover_tile_macros(macro_names, tile_lib_paths)
         if not tile_macro_dirs:
             raise FlowException(

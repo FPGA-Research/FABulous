@@ -16,11 +16,15 @@ class TestAutoEcoDiodeInsertion:
     """Test suite for AutoEcoDiodeInsertion step."""
 
     def test_parse_diodes(
-        self, mock_config: Config, mock_state: State, mock_antenna_report: str
+        self,
+        mock_config: Config,
+        mock_state: State,
+        mock_antenna_report: str,
+        tmp_path: Path,
     ) -> None:
         """Test parsing diodes in 'all' mode."""
         step = AutoEcoDiodeInsertion(mock_config, mock_state)
-        step.step_dir = "/tmp/test"
+        step.step_dir = str(tmp_path)
         step.config = mock_config
         diodes = step.parse_diodes(mock_antenna_report)
 
@@ -28,11 +32,11 @@ class TestAutoEcoDiodeInsertion:
         assert all(hasattr(d, "target") for d in diodes)
 
     def test_parse_diodes_empty_report(
-        self, mock_config: Config, mock_state: State
+        self, mock_config: Config, mock_state: State, tmp_path: Path
     ) -> None:
         """Test parsing empty antenna report."""
         step = AutoEcoDiodeInsertion(mock_config, mock_state)
-        step.step_dir = "/tmp/test"
+        step.step_dir = str(tmp_path)
 
         empty_report = """"""
         diodes = step.parse_diodes(empty_report)

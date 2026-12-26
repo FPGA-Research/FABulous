@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 from pytest_mock import MockerFixture
 
-from fabulous.custom_exception import InvalidFabricDefinition
+from fabulous.custom_exception import InvalidFabricDefinitionError
+from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.define import (
     IO,
     USER_CLK_PREDECESSOR,
@@ -15,21 +16,21 @@ from fabulous.fabric_definition.define import (
     Side,
 )
 from fabulous.fabric_definition.fabric import Fabric
-from fabulous.fabric_definition.port import Port
+from fabulous.fabric_definition.port import TilePort
 from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
 from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.code_generator.code_generator import CodeGenerator
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
 from fabulous.fabric_generator.gen_fabric.gen_fabric import (
-    generateFabric,
+    generate_fabric,
     iter_super_tile_anchors,
 )
 from fabulous.fabric_generator.gen_fabric.gen_tile import (
-    generateSuperTile,
-    generateTile,
+    generate_super_tile,
+    generate_tile,
 )
 from fabulous.fabric_generator.parser.parse_csv import parse_port_line
 from tests.conftest import (
@@ -46,17 +47,17 @@ def test_generate_fabric_uses_fabric_name(mocker: MockerFixture) -> None:
     fabric = mocker.create_autospec(Fabric)
     fabric.name = "test_fabric"
     fabric.tile = []
-    fabric.configBitMode = ConfigBitMode.FLIPFLOP_CHAIN
-    fabric.maxFramesPerCol = 20
-    fabric.frameBitsPerRow = 32
-    fabric.numberOfRows = 0
-    fabric.numberOfColumns = 0
+    fabric.config_bit_mode = ConfigBitMode.FLIPFLOP_CHAIN
+    fabric.max_frames_per_col = 20
+    fabric.frame_bits_per_row = 32
+    fabric.number_of_rows = 0
+    fabric.number_of_columns = 0
 
     writer = mocker.create_autospec(CodeGenerator)
 
-    generateFabric(writer, fabric)
+    generate_fabric(writer, fabric)
 
-    writer.addHeader.assert_called_once_with("test_fabric")
+    writer.add_header.assert_called_once_with("test_fabric")
 
 
 def _supertile(tmp_path: Path) -> SuperTile:
@@ -64,14 +65,14 @@ def _supertile(tmp_path: Path) -> SuperTile:
     mat = tmp_path / "supertile_matrix.list"
     create_switchmatrix_list(mat, [("{2}SUPER_A0", "[DSP_bot_A0|DSP_bot_A1]")])
 
-    def mk(name: str, ports: list[Port]) -> Tile:
+    def mk(name: str, ports: list[TilePort]) -> Tile:
         """Build a minimal child tile rooted at `tmp_path`."""
         return make_empty_tile(
             name,
             ports,
-            tileDir=tmp_path,
-            matrixDir=tmp_path / f"{name}_switch_matrix.list",
-            pinOrderConfig={},
+            tile_dir=tmp_path,
+            matrix_dir=tmp_path / f"{name}_switch_matrix.list",
+            pin_order_config={},
         )
 
     top = mk("DSP_top", [sjump_port("top2bot", IO.OUTPUT)])
@@ -79,11 +80,12 @@ def _supertile(tmp_path: Path) -> SuperTile:
     bel = make_muladd_bel([("SUPER_A0", IO.INPUT)])
     return SuperTile(
         name="DSP",
-        tileDir=tmp_path,
+        tile_dir=tmp_path,
         tiles=[top, bot],
-        tileMap=[[top], [bot]],
+        tile_map=[[top], [bot]],
         bels=[bel],
         switch_matrix=SwitchMatrix.from_file(mat, "DSP"),
+        config_mem=empty_config_mem(Path("ConfigMem.csv")),
     )
 
 
@@ -99,8 +101,8 @@ def test_supertile_configmem_preloaded_from_master_bitstream(
     and the emulated DSP misroutes its operands (`make emu_dsp` fails).
     """
     writer = code_generator_factory(".v", "DSP")
-    generateSuperTile(writer, _supertile(tmp_path))
-    rtl = writer.outFileName.read_text()
+    generate_super_tile(writer, _supertile(tmp_path))
+    rtl = writer.out_file_name.read_text()
 
     inst = re.search(r"DSP_ConfigMem.*?Inst_DSP_ConfigMem", rtl, re.DOTALL)
     assert inst is not None, "supertile ConfigMem not instantiated"
@@ -111,7 +113,7 @@ def test_supertile_configmem_preloaded_from_master_bitstream(
 
 
 def _stub_entity(path: Path, name: str) -> None:
-    """Write a minimal VHDL entity so `addComponentDeclarationForFile` can read it."""
+    """Write a minimal VHDL entity for `add_component_declaration_for_file`."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"entity {name} is\nend entity {name};\n")
 
@@ -126,14 +128,14 @@ def _vhdl_supertile(tmp_path: Path) -> SuperTile:
     mat = tmp_path / "supertile_matrix.list"
     create_switchmatrix_list(mat, [("{2}SUPER_A0", "[DSP_bot_A0|DSP_bot_A1]")])
 
-    def mk(name: str, ports: list[Port]) -> Tile:
+    def mk(name: str, ports: list[TilePort]) -> Tile:
         """Build a minimal child tile rooted at `tmp_path`."""
         return make_empty_tile(
             name,
             ports,
-            tileDir=tmp_path,
-            matrixDir=tmp_path / f"{name}_switch_matrix.list",
-            pinOrderConfig={},
+            tile_dir=tmp_path,
+            matrix_dir=tmp_path / f"{name}_switch_matrix.list",
+            pin_order_config={},
         )
 
     top = mk("DSP_top", [sjump_port("top2bot", IO.OUTPUT)])
@@ -149,11 +151,12 @@ def _vhdl_supertile(tmp_path: Path) -> SuperTile:
 
     return SuperTile(
         name="DSP",
-        tileDir=tmp_path,
+        tile_dir=tmp_path,
         tiles=[top, bot],
-        tileMap=[[top], [bot]],
+        tile_map=[[top], [bot]],
         bels=[bel],
         switch_matrix=SwitchMatrix.from_file(mat, "DSP"),
+        config_mem=empty_config_mem(Path("ConfigMem.csv")),
     )
 
 
@@ -169,8 +172,8 @@ def test_supertile_vhdl_declares_all_instantiated_components(
     GHDL left the DSP tiles unbound (all-X output).
     """
     writer = code_generator_factory(".vhd", "DSP")
-    generateSuperTile(writer, _vhdl_supertile(tmp_path))
-    rtl = writer.outFileName.read_text()
+    generate_super_tile(writer, _vhdl_supertile(tmp_path))
+    rtl = writer.out_file_name.read_text()
 
     for entity in (
         "DSP_switch_matrix",
@@ -191,35 +194,35 @@ def test_vhdl_chain_tile_declares_no_config_mem_component(
         "T",
         [sjump_port("A", IO.OUTPUT)],
         config_bits=4,
-        tileDir=tmp_path / "T.csv",
-        matrixDir=tmp_path / "T_switch_matrix.list",
-        pinOrderConfig={},
+        tile_dir=tmp_path / "T.csv",
+        matrix_dir=tmp_path / "T_switch_matrix.list",
+        pin_order_config={},
     )
     _stub_entity(tmp_path / "T_switch_matrix.vhdl", "T_switch_matrix")
 
     writer = code_generator_factory(".vhd", "T")
-    generateTile(writer, tile, config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN)
+    generate_tile(writer, tile, config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN)
 
-    assert "component T_ConfigMem" not in writer.outFileName.read_text()
+    assert "component T_ConfigMem" not in writer.out_file_name.read_text()
 
 
 def test_iter_supertile_anchors_yields_top_left_anchor(tmp_path: Path) -> None:
     """Each supertile placement yields one anchor at its top-left child tile.
 
-    `generateFabric` names a supertile's top-level EXTERNAL ports at this
+    `generate_fabric` names a supertile's top-level EXTERNAL ports at this
     anchor (matching the wrapper instance `Tile_X{x}Y{y}_DSP`), so the helper
     must return the top-left child (DSP_top), not the master (DSP_bot below it).
     """
     supertile = _supertile(tmp_path)
     top, bot = supertile.tiles
-    top.partOfSuperTile = True
-    bot.partOfSuperTile = True
+    top.part_of_super_tile = True
+    bot.part_of_super_tile = True
     fabric = Fabric(
         fabric_dir=tmp_path,
         tile=[[top], [bot]],
-        numberOfRows=2,
-        numberOfColumns=1,
-        superTileDic={"DSP": supertile},
+        number_of_rows=2,
+        number_of_columns=1,
+        super_tile_dic={"DSP": supertile},
     )
 
     anchors = list(iter_super_tile_anchors(fabric))
@@ -235,15 +238,15 @@ def test_flipflop_chain_declares_chain_ports(
     """FF-chain mode must expose CONFin/CONFout/CONF_CLK and no Frame ports."""
     tile = mk_tile("T")
     fabric = Fabric(
-        fabric_dir=tile.tileDir,
+        fabric_dir=tile.tile_dir,
         tile=[[tile]],
-        numberOfRows=1,
-        numberOfColumns=1,
-        configBitMode=ConfigBitMode.FLIPFLOP_CHAIN,
+        number_of_rows=1,
+        number_of_columns=1,
+        config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN,
     )
     writer = code_generator_factory(".v", "eFPGA")
-    generateFabric(writer, fabric)
-    rtl = writer.outFileName.read_text()
+    generate_fabric(writer, fabric)
+    rtl = writer.out_file_name.read_text()
 
     assert "CONFin" in rtl
     assert "CONFout" in rtl
@@ -266,17 +269,17 @@ def test_flipflop_chain_conf_data_width_matches_tile_count(
     """
     t = mk_tile("T")
     # 2x3 grid with one NULL hole -> 5 instantiated tiles.
-    grid = [[t, t, None], [t, t, t]]
+    grid: list[list[Tile | None]] = [[t, t, None], [t, t, t]]
     fabric = Fabric(
-        fabric_dir=t.tileDir,
+        fabric_dir=t.tile_dir,
         tile=grid,
-        numberOfRows=2,
-        numberOfColumns=3,
-        configBitMode=ConfigBitMode.FLIPFLOP_CHAIN,
+        number_of_rows=2,
+        number_of_columns=3,
+        config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN,
     )
     writer = code_generator_factory(".v", "eFPGA")
-    generateFabric(writer, fabric)
-    rtl = writer.outFileName.read_text()
+    generate_fabric(writer, fabric)
+    rtl = writer.out_file_name.read_text()
 
     # 5 tiles -> 6 nets -> wire[5:0] conf_data;
     assert re.search(r"wire\s*\[\s*5\s*:\s*0\s*\]\s*conf_data\b", rtl), rtl[:400]
@@ -298,15 +301,15 @@ def test_flipflop_chain_links_consecutive_tiles(
     """
     t = mk_tile("T")
     fabric = Fabric(
-        fabric_dir=t.tileDir,
+        fabric_dir=t.tile_dir,
         tile=[[t, t, t]],
-        numberOfRows=1,
-        numberOfColumns=3,
-        configBitMode=ConfigBitMode.FLIPFLOP_CHAIN,
+        number_of_rows=1,
+        number_of_columns=3,
+        config_bit_mode=ConfigBitMode.FLIPFLOP_CHAIN,
     )
     writer = code_generator_factory(".v", "eFPGA")
-    generateFabric(writer, fabric)
-    rtl = writer.outFileName.read_text()
+    generate_fabric(writer, fabric)
+    rtl = writer.out_file_name.read_text()
 
     # Head: fabric-level CONFin drives conf_data[0], which is the first
     # tile's CONFin. (Generator uses the inter-tile net convention, not a
@@ -337,22 +340,22 @@ def test_user_clk_chains_from_side(
     mk_tile: Callable[[str], Tile],
     code_generator_factory: Callable[[str, str], CodeGenerator],
 ) -> None:
-    """`Fabric.userCLKSide` selects the neighbour that feeds each tile's UserCLK.
+    """`Fabric.user_clk_side` selects the neighbour that feeds each tile's UserCLK.
 
     On a 3x3 grid the centre tile chains from its `side` neighbour and the
     tile on the far edge in that direction takes the global clock.
     """
     tile = mk_tile("T")
     fabric = Fabric(
-        fabric_dir=tile.tileDir,
+        fabric_dir=tile.tile_dir,
         tile=[[tile] * 3 for _ in range(3)],
-        numberOfRows=3,
-        numberOfColumns=3,
-        userCLKSide=side,
+        number_of_rows=3,
+        number_of_columns=3,
+        user_clk_side=side,
     )
     writer = code_generator_factory(".v", "eFPGA")
-    generateFabric(writer, fabric)
-    rtl = writer.outFileName.read_text()
+    generate_fabric(writer, fabric)
+    rtl = writer.out_file_name.read_text()
 
     dx, dy = USER_CLK_PREDECESSOR[side]
     centre = rtl[rtl.index("Tile_X1Y1_T") :]
@@ -364,40 +367,64 @@ def test_user_clk_chains_from_side(
     assert ".UserCLK(UserCLK)" in edge[: edge.index(".UserCLKo(")]
 
 
-def test_holed_supertile_wires_the_cells_it_occupies(tmp_path: Path) -> None:
-    """Child offsets count from the placement base, not the anchor at (1, 0)."""
-    a, b, c = (
-        make_empty_tile(name, tileDir=tmp_path, pinOrderConfig={})
-        for name in ("A", "B", "C")
-    )
-    for tile in (a, b, c):
-        tile.partOfSuperTile = True
-    tileMap: list[list[Tile | None]] = [[None, a], [b, c]]
+@pytest.mark.parametrize(
+    "layout",
+    [
+        pytest.param([".#", "##"], id="L-hole-at-anchor-row"),
+        pytest.param(["###", "#.#", "###"], id="O-ring"),
+    ],
+)
+def test_holed_supertile_wires_the_cells_it_occupies(
+    tmp_path: Path, layout: list[str]
+) -> None:
+    """A NULL fabric cell in a supertile hole is skipped, not an error."""
+    tile_map: list[list[Tile | None]] = [
+        [
+            make_empty_tile(f"T{x}{y}", tile_dir=tmp_path, pin_order_config={})
+            if cell == "#"
+            else None
+            for x, cell in enumerate(row)
+        ]
+        for y, row in enumerate(layout)
+    ]
+    tiles = [tile for row in tile_map for tile in row if tile is not None]
+    for tile in tiles:
+        tile.part_of_super_tile = True
     supertile = SuperTile(
-        name="Holed", tileDir=tmp_path, tiles=[a, b, c], tileMap=tileMap
+        name="Holed",
+        tile_dir=tmp_path,
+        tiles=tiles,
+        tile_map=tile_map,
+        config_mem=empty_config_mem(Path("ConfigMem.csv")),
     )
     fabric = Fabric(
         fabric_dir=tmp_path,
-        tile=tileMap,
-        numberOfRows=2,
-        numberOfColumns=2,
-        superTileDic={"Holed": supertile},
-        configBitMode=ConfigBitMode.FRAME_BASED,
+        tile=tile_map,
+        number_of_rows=len(layout),
+        number_of_columns=len(layout[0]),
+        super_tile_dic={"Holed": supertile},
+        config_bit_mode=ConfigBitMode.FRAME_BASED,
     )
 
     writer = VerilogCodeGenerator()
-    writer.outFileName = tmp_path / "fabric.v"
-    generateFabric(writer, fabric)
+    writer.out_file_name = tmp_path / "fabric.v"
+    generate_fabric(writer, fabric)
 
     instantiation = re.search(
-        r"Holed Tile_X\dY\d_Holed \(.*?\n\);", writer.outFileName.read_text(), re.DOTALL
+        r"Tile_X\dY\d_Holed\s*\(.*?\n\);", writer.out_file_name.read_text(), re.DOTALL
     )
     assert instantiation is not None, "supertile wrapper not instantiated"
     named = {
         (int(x), int(y))
         for x, y in re.findall(r"Tile_X(\d+)Y(\d+)_", instantiation.group(0))
     }
-    assert named == {(1, 0), (0, 1), (1, 1)}
+    occupied = {
+        (x, y)
+        for y, row in enumerate(layout)
+        for x, cell in enumerate(row)
+        if cell == "#"
+    }
+    assert named == occupied
 
 
 def _tile_from_rows(name: str, rows: list[str]) -> Tile:
@@ -424,14 +451,16 @@ _TERM_ROWS = [
 def test_neighbour_inputs_wired_by_channel_regardless_of_csv_row_order(
     rows: list[str],
     code_generator_factory: Callable[[str, str], CodeGenerator],
+    tmp_path: Path,
 ) -> None:
     """Each input is driven by the neighbour output of the same channel."""
     fabric = make_fabric_from_grid(
-        [[_tile_from_rows("N_term", _TERM_ROWS)], [_tile_from_rows("Body", rows)]]
+        [[_tile_from_rows("N_term", _TERM_ROWS)], [_tile_from_rows("Body", rows)]],
+        fabric_dir=tmp_path,
     )
     writer = code_generator_factory(".v", "eFPGA")
-    generateFabric(writer, fabric)
-    rtl = writer.outFileName.read_text()
+    generate_fabric(writer, fabric)
+    rtl = writer.out_file_name.read_text()
 
     term = rtl[rtl.index("Tile_X0Y0_N_term") : rtl.index("Tile_X0Y1_Body (")]
     assert ".N1END(Tile_X0Y1_N1BEG)" in term
@@ -442,13 +471,15 @@ def test_neighbour_inputs_wired_by_channel_regardless_of_csv_row_order(
 
 def test_neighbour_input_without_matching_output_raises(
     code_generator_factory: Callable[[str, str], CodeGenerator],
+    tmp_path: Path,
 ) -> None:
     """An input whose channel the neighbour does not drive is an error."""
     body_rows = ["NORTH,N1BEG,0,-1,N1END,4", "SOUTH,S1BEG,0,1,S1END,4"]
     fabric = make_fabric_from_grid(
-        [[_tile_from_rows("N_term", _TERM_ROWS)], [_tile_from_rows("Body", body_rows)]]
+        [[_tile_from_rows("N_term", _TERM_ROWS)], [_tile_from_rows("Body", body_rows)]],
+        fabric_dir=tmp_path,
     )
     writer = code_generator_factory(".v", "eFPGA")
 
-    with pytest.raises(InvalidFabricDefinition, match="Ci"):
-        generateFabric(writer, fabric)
+    with pytest.raises(InvalidFabricDefinitionError, match="Ci"):
+        generate_fabric(writer, fabric)

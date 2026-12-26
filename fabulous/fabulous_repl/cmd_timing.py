@@ -16,6 +16,7 @@ from fabulous.fabric_cad.timing_model.models import (
     TimingModelTarget,
     TimingModelTileSourceFiles,
 )
+from fabulous.fabric_definition.define import PnRTool
 from fabulous.fabulous_repl.command_set_base import (
     CMD_TIMING_MODEL,
     ReplCommandSet,
@@ -95,10 +96,21 @@ class TimingCommandSet(ReplCommandSet):
         is provided, it will be used for timing model generation instead of command
         arguments. This allows for more complex configurations like different PDK
         support. If `emit-config-template` is specified, a config template will be
-        output and no timing model will be generated.
+        output and no timing model will be generated. Relative paths are taken
+        from the project directory.
         """
         repl = self._cmd
         manual_config: TimingModelConfig | None = None
+
+        # Like the other REPL commands, relative paths are read from the project
+        # directory, not from wherever FABulous was launched.
+        proj_dir = get_context().proj_dir
+        if outfile is not None and not outfile.is_absolute():
+            outfile = proj_dir / outfile
+        if bel_outfile is not None and not bel_outfile.is_absolute():
+            bel_outfile = proj_dir / bel_outfile
+        if with_config_file is not None and not with_config_file.is_absolute():
+            with_config_file = proj_dir / with_config_file
 
         # If a config file is provided, use it to generate the timing model
         # instead of command arguments This allows for more complex configurations
@@ -161,30 +173,35 @@ class TimingCommandSet(ReplCommandSet):
         ):
             raise ValueError("Pip and BEL timing output paths must be different.")
 
-        selected_outputs = []
+        artifact_name_by_output: dict[Path, str] = {}
         if resolved_target in (TimingModelTarget.PIPS, TimingModelTarget.BOTH):
-            selected_outputs.append(resolved_outfile)
+            artifact_name_by_output[resolved_outfile] = "pips.txt"
         if resolved_target in (TimingModelTarget.BELS, TimingModelTarget.BOTH):
-            selected_outputs.append(resolved_bel_outfile)
+            artifact_name_by_output[resolved_bel_outfile] = "bel.v3.txt"
 
-        for output_path in selected_outputs:
+        for output_path in artifact_name_by_output:
             if output_path.exists():
                 backup_path = output_path.with_suffix(".backup.txt")
                 logger.info(f"Backing up {output_path.name} to {backup_path}")
                 output_path.rename(backup_path)
 
         logger.info(f"Timing model target: {resolved_target}")
-        for output_path in selected_outputs:
+        for output_path in artifact_name_by_output:
             logger.info(f"Output timing model file: {output_path}")
 
-        tm_config_resolved: TimingModelConfig = repl.fabulousAPI.timing_model_interface(
+        tm_config_resolved, artifacts = repl.fabulous_api.timing_model_interface(
             mode=mode,
-            output_file=resolved_outfile,
             debug=repl.debug,
             manual_config=manual_config,
+            tool=PnRTool.NEXTPNR,
             target=resolved_target,
-            bel_output_file=resolved_bel_outfile,
         )
+        for output_path, artifact_name in artifact_name_by_output.items():
+            match artifacts[artifact_name]:
+                case str() as text:
+                    output_path.write_text(text, encoding="utf-8")
+                case bytes() as data:
+                    output_path.write_bytes(data)
 
         resolved_path: Path = (
             get_context().proj_dir / ".FABulous" / "timing_model_config_resolved.json"

@@ -8,23 +8,20 @@ control.
 
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from loguru import logger
 
 from fabulous.fabric_definition.configmem import ConfigMem
 from fabulous.fabric_definition.define import IO, ConfigBitMode
+from fabulous.fabric_definition.supertile import SuperTile
+from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.code_generator.code_generator import CodeGenerator
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
-from fabulous.fabric_generator.code_generator.code_generator_VHDL import (
+from fabulous.fabric_generator.code_generator.code_generator_vhdl import (
     VHDLCodeGenerator,
 )
-
-if TYPE_CHECKING:
-    from fabulous.fabric_definition.supertile import SuperTile
-    from fabulous.fabric_definition.tile import Tile
 
 
 def generate_config_mem(
@@ -47,81 +44,90 @@ def generate_config_mem(
     name : str
         The tile the memory belongs to.
     memory : ConfigMem
-        The mapping the module implements. A mapping holding no bits gets no
-        module, since `ConfigBits[-1:0]` is not a vector.
+        The mapping the module implements.
     config_bit_mode : ConfigBitMode
         The storage the module instantiates.
+
+    Raises
+    ------
+    ValueError
+        If the mapping holds no bits, since `ConfigBits[-1:0]` is not a vector.
     """
     if memory.config_bits == 0:
-        logger.info(f"{name} maps no configuration bits, so it gets no module")
-        return
+        raise ValueError(
+            f"{name} maps no configuration bits, so it cannot have a module."
+        )
     logger.info(
         f"{name} maps {memory.config_bits} configuration bits over "
         f"{len(memory.used_frames)} frames"
     )
-    logger.info(f"Generating {writer.outFileName} for {name}")
-    writer.addHeader(f"{name}_ConfigMem")
-    writer.addParameterStart(indentLevel=1)
+    logger.info(f"Generating {writer.out_file_name} for {name}")
+    writer.add_header(f"{name}_ConfigMem")
+    writer.add_parameter_start(indent_level=1)
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
-        maxBits = memory.frame_bits_per_row * memory.max_frames_per_col
-        writer.addPreprocIfDef("EMULATION")
-        writer.addParameter(
+        max_bits = memory.frame_bits_per_row * memory.max_frames_per_col
+        writer.add_preproc_if_def("EMULATION")
+        writer.add_parameter(
             "Emulate_Bitstream",
-            f"[{maxBits - 1}:0]",
-            f"{maxBits}'b0",
-            indentLevel=2,
+            f"[{max_bits - 1}:0]",
+            f"{max_bits}'b0",
+            indent_level=2,
         )
-        writer.addPreprocEndif()
+        writer.add_preproc_endif()
     if config_bit_mode is ConfigBitMode.FRAME_BASED:
         if memory.max_frames_per_col != 0:
-            writer.addParameter(
-                "MaxFramesPerCol", "integer", memory.max_frames_per_col, indentLevel=2
+            writer.add_parameter(
+                "MaxFramesPerCol", "integer", memory.max_frames_per_col, indent_level=2
             )
         if memory.frame_bits_per_row != 0:
-            writer.addParameter(
-                "FrameBitsPerRow", "integer", memory.frame_bits_per_row, indentLevel=2
+            writer.add_parameter(
+                "FrameBitsPerRow", "integer", memory.frame_bits_per_row, indent_level=2
             )
-    writer.addParameter("NoConfigBits", "integer", memory.config_bits, indentLevel=2)
-    writer.addParameterEnd(indentLevel=1)
-    writer.addPortStart(indentLevel=1)
+    writer.add_parameter("NoConfigBits", "integer", memory.config_bits, indent_level=2)
+    writer.add_parameter_end(indent_level=1)
+    writer.add_port_start(indent_level=1)
     match config_bit_mode:
         case ConfigBitMode.FRAME_BASED:
-            writer.addPortVector(
-                "FrameData", IO.INPUT, "FrameBitsPerRow - 1", indentLevel=2
+            writer.add_port_vector(
+                "FrameData", IO.INPUT, "FrameBitsPerRow - 1", indent_level=2
             )
-            writer.addPortVector(
-                "FrameStrobe", IO.INPUT, "MaxFramesPerCol - 1", indentLevel=2
+            writer.add_port_vector(
+                "FrameStrobe", IO.INPUT, "MaxFramesPerCol - 1", indent_level=2
             )
         case ConfigBitMode.FLIPFLOP_CHAIN:
-            writer.addPortScalar("CONF_CLK", IO.INPUT, indentLevel=2)
-            writer.addPortScalar("CONFin", IO.INPUT, indentLevel=2)
-            writer.addPortScalar("CONFout", IO.OUTPUT, indentLevel=2)
-    writer.addPortVector("ConfigBits", IO.OUTPUT, "NoConfigBits - 1", indentLevel=2)
-    writer.addPortVector("ConfigBits_N", IO.OUTPUT, "NoConfigBits - 1", indentLevel=2)
-    writer.addPortEnd(indentLevel=1)
-    writer.addHeaderEnd(f"{name}_ConfigMem")
-    writer.addNewLine()
+            writer.add_port_scalar("CONF_CLK", IO.INPUT, indent_level=2)
+            writer.add_port_scalar("CONFin", IO.INPUT, indent_level=2)
+            writer.add_port_scalar("CONFout", IO.OUTPUT, indent_level=2)
+    writer.add_port_vector("ConfigBits", IO.OUTPUT, "NoConfigBits - 1", indent_level=2)
+    writer.add_port_vector(
+        "ConfigBits_N", IO.OUTPUT, "NoConfigBits - 1", indent_level=2
+    )
+    writer.add_port_end(indent_level=1)
+    writer.add_header_end(f"{name}_ConfigMem")
+    writer.add_new_line()
     # declare architecture
-    writer.addDesignDescriptionStart(f"{name}_ConfigMem")
+    writer.add_design_description_start(f"{name}_ConfigMem")
 
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
-        writer.addPreprocIfDef("EMULATION")
+        writer.add_preproc_if_def("EMULATION")
         for crosspoint, bit in memory.bit_at.items():
             index = crosspoint.frame * memory.frame_bits_per_row + crosspoint.data_bit
-            writer.addAssignScalar(f"ConfigBits[{bit}]", f"Emulate_Bitstream[{index}]")
-        writer.addPreprocElse()
-    writer.addNewLine()
-    writer.addNewLine()
-    writer.addLogicStart()
+            writer.add_assign_scalar(
+                f"ConfigBits[{bit}]", f"Emulate_Bitstream[{index}]"
+            )
+        writer.add_preproc_else()
+    writer.add_new_line()
+    writer.add_new_line()
+    writer.add_logic_start()
     match config_bit_mode:
         case ConfigBitMode.FRAME_BASED:
-            writer.addComment("instantiate frame latches", end="")
+            writer.add_comment("instantiate frame latches", end="")
             for crosspoint, bit in memory.bit_at.items():
                 frame_name = memory.frame_names[crosspoint.frame]
-                writer.addInstantiation(
-                    compName="config_latch",
-                    compInsName=f"Inst_{frame_name}_bit{crosspoint.data_bit}",
-                    portsPairs=[
+                writer.add_instantiation(
+                    comp_name="config_latch",
+                    comp_ins_name=f"Inst_{frame_name}_bit{crosspoint.data_bit}",
+                    ports_pairs=[
                         ("D", f"FrameData[{crosspoint.data_bit}]"),
                         ("E", f"FrameStrobe[{crosspoint.frame}]"),
                         ("Q", f"ConfigBits[{bit}]"),
@@ -129,14 +135,14 @@ def generate_config_mem(
                     ],
                 )
         case ConfigBitMode.FLIPFLOP_CHAIN:
-            writer.addComment("instantiate shift registers", end="")
+            writer.add_comment("instantiate shift registers", end="")
             chain = list(memory.bit_at.values())
             d_source = "CONFin"
             for bit in chain:
-                writer.addInstantiation(
-                    compName="config_dff",
-                    compInsName=f"Inst_ConfigBit_FF{bit}",
-                    portsPairs=[
+                writer.add_instantiation(
+                    comp_name="config_dff",
+                    comp_ins_name=f"Inst_ConfigBit_FF{bit}",
+                    ports_pairs=[
                         ("D", d_source),
                         ("CLK", "CONF_CLK"),
                         ("Q", f"ConfigBits[{bit}]"),
@@ -144,11 +150,11 @@ def generate_config_mem(
                     ],
                 )
                 d_source = f"ConfigBits[{bit}]"
-            writer.addAssignScalar("CONFout", f"ConfigBits[{chain[-1]}]")
+            writer.add_assign_scalar("CONFout", f"ConfigBits[{chain[-1]}]")
     if isinstance(writer, VerilogCodeGenerator):  # emulation only in Verilog
-        writer.addPreprocEndif()
-    writer.addDesignDescriptionEnd()
-    writer.writeToFile()
+        writer.add_preproc_endif()
+    writer.add_design_description_end()
+    writer.write_to_file()
 
 
 def _module_path(writer: CodeGenerator, name: str, tile_dir: Path) -> Path:
@@ -185,7 +191,7 @@ def generate_tile_config_mem(
         If the tile's mapping, or an existing empty file, holds a different
         number of bits than the tile.
     """
-    if tile.globalConfigBits == 0:
+    if tile.global_config_bits == 0:
         logger.info(f"{tile.name} has no configuration bits to map")
         return
     memory = tile.config_mem
@@ -194,10 +200,10 @@ def generate_tile_config_mem(
         if memory.source.is_file():
             raise ValueError(
                 f"{memory.source} maps no configuration bits but {tile.name} "
-                f"has {tile.globalConfigBits}. Delete the file to regenerate it."
+                f"has {tile.global_config_bits}. Delete the file to regenerate it."
             )
         tile.config_mem = ConfigMem.default(
-            tile.globalConfigBits,
+            tile.global_config_bits,
             frame_bits_per_row=memory.frame_bits_per_row,
             max_frames_per_col=memory.max_frames_per_col,
             source=memory.source,
@@ -205,12 +211,12 @@ def generate_tile_config_mem(
         memory = tile.config_mem
         memory.to_csv()
         logger.info(f"Wrote the default mapping to {memory.source}")
-    elif memory.config_bits != tile.globalConfigBits:
+    elif memory.config_bits != tile.global_config_bits:
         raise ValueError(
             f"{memory} maps {memory.config_bits} bits but {tile.name} has "
-            f"{tile.globalConfigBits}. Delete the file to regenerate it."
+            f"{tile.global_config_bits}. Delete the file to regenerate it."
         )
-    writer.outFileName = _module_path(writer, tile.name, tile.directory)
+    writer.out_file_name = _module_path(writer, tile.name, tile.directory)
     generate_config_mem(writer, tile.name, memory, config_bit_mode=config_bit_mode)
 
 
@@ -325,8 +331,7 @@ def generate_super_tile_config_mem(
     Raises
     ------
     ValueError
-        If the supertile was built without a configuration memory, or if a
-        mapping already on disk holds no bits.
+        If a mapping already on disk holds no bits.
     """
     config_bits = super_tile.total_config_bits
     if config_bits <= 0:
@@ -334,10 +339,9 @@ def generate_super_tile_config_mem(
         return
 
     existing = super_tile.config_mem
-    if existing is None:
-        raise ValueError(f"{super_tile.name} was built without a configuration memory.")
     if existing.config_bits > 0:
         validate_super_tile_config_mem(existing, master, config_bits)
+        config_mem = existing
     elif existing.source.is_file():
         # An existing empty file is stale; refuse rather than overwrite it.
         raise ValueError(
@@ -346,15 +350,16 @@ def generate_super_tile_config_mem(
             "regenerate it."
         )
     else:
-        super_tile.config_mem = build_super_tile_config_mem(
+        config_mem = build_super_tile_config_mem(
             master, config_bits, source=existing.source
         )
-        super_tile.config_mem.to_csv()
+        config_mem.to_csv()
+        super_tile.config_mem = config_mem
 
-    writer.outFileName = _module_path(writer, super_tile.name, super_tile.directory)
+    writer.out_file_name = _module_path(writer, super_tile.name, super_tile.directory)
     generate_config_mem(
         writer,
         super_tile.name,
-        super_tile.config_mem,
+        config_mem,
         config_bit_mode=config_bit_mode,
     )

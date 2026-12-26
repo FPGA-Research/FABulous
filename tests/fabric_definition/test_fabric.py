@@ -6,6 +6,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from fabulous.custom_exception import InvalidFabricDefinitionError
+from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.fabric import Fabric, resolve_wire_pair
 from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.tile import Tile
@@ -21,10 +23,10 @@ class TestFabricValidation:
         "overrides",
         [
             pytest.param({}, id="defaults"),
-            pytest.param({"numberOfRows": 32}, id="rows_at_boundary"),
-            pytest.param({"numberOfColumns": 32}, id="columns_at_boundary"),
+            pytest.param({"number_of_rows": 32}, id="rows_at_boundary"),
+            pytest.param({"number_of_columns": 32}, id="columns_at_boundary"),
             pytest.param(
-                {"numberOfRows": 32, "numberOfColumns": 32},
+                {"number_of_rows": 32, "number_of_columns": 32},
                 id="both_at_boundary",
             ),
         ],
@@ -42,48 +44,48 @@ class TestFabricValidation:
         ("overrides", "error_match"),
         [
             pytest.param(
-                {"numberOfRows": 33},
-                "numberOfRows must be less than or equal to 32",
+                {"number_of_rows": 33},
+                "number_of_rows must be less than or equal to 32",
                 id="rows_exceed_32",
             ),
             pytest.param(
-                {"numberOfRows": 64},
-                "numberOfRows must be less than or equal to 32",
+                {"number_of_rows": 64},
+                "number_of_rows must be less than or equal to 32",
                 id="rows_far_exceed_32",
             ),
             pytest.param(
-                {"numberOfColumns": 33},
-                "numberOfColumns must be less than or equal to 32",
+                {"number_of_columns": 33},
+                "number_of_columns must be less than or equal to 32",
                 id="columns_exceed_32",
             ),
             pytest.param(
-                {"numberOfColumns": 64},
-                "numberOfColumns must be less than or equal to 32",
+                {"number_of_columns": 64},
+                "number_of_columns must be less than or equal to 32",
                 id="columns_far_exceed_32",
             ),
             pytest.param(
-                {"frameBitsPerRow": 16},
-                "frameBitsPerRow must be 32",
+                {"frame_bits_per_row": 16},
+                "frame_bits_per_row must be 32",
                 id="frame_bits_per_row_wrong",
             ),
             pytest.param(
-                {"maxFramesPerCol": 19},
-                "maxFramesPerCol must be 20",
+                {"max_frames_per_col": 19},
+                "max_frames_per_col must be 20",
                 id="max_frames_below_20",
             ),
             pytest.param(
-                {"maxFramesPerCol": 21},
-                "maxFramesPerCol must be 20",
+                {"max_frames_per_col": 21},
+                "max_frames_per_col must be 20",
                 id="max_frames_above_20",
             ),
             pytest.param(
-                {"frameSelectWidth": 4},
-                "frameSelectWidth must be 5",
+                {"frame_select_width": 4},
+                "frame_select_width must be 5",
                 id="frame_select_width_wrong",
             ),
             pytest.param(
-                {"rowSelectWidth": 3},
-                "rowSelectWidth must be 5",
+                {"row_select_width": 3},
+                "row_select_width must be 5",
                 id="row_select_width_wrong",
             ),
             pytest.param(
@@ -117,15 +119,15 @@ class TestFabricValidation:
         should_raise: bool,
     ) -> None:
         tile = MagicMock(spec=Tile)
-        tile.portsInfo = []
+        tile.ports_info = []
         tile.name = "test_tile"
         tile.bels = [MagicMock() for _ in range(num_bels)]
         if should_raise:
             with pytest.raises(ValueError, match="cannot have more than 26 BELs"):
-                make_fabric(tileDic={"test_tile": tile})
+                make_fabric(tile_dic={"test_tile": tile})
         else:
-            fabric = make_fabric(tileDic={"test_tile": tile})
-            assert len(fabric.tileDic["test_tile"].bels) == num_bels
+            fabric = make_fabric(tile_dic={"test_tile": tile})
+            assert len(fabric.tile_dic["test_tile"].bels) == num_bels
 
 
 class TestGetSuperTileContaining:
@@ -134,18 +136,20 @@ class TestGetSuperTileContaining:
     @staticmethod
     def _make_super_tile(name: str, tile_names: list[str]) -> SuperTile:
         tiles = [make_empty_tile(tile_name) for tile_name in tile_names]
+        tile_map: list[list[Tile | None]] = [list(tiles)]
         return SuperTile(
             name=name,
-            tileDir=Path(),
+            tile_dir=Path(),
             tiles=tiles,
-            tileMap=[tiles],
+            tile_map=tile_map,
+            config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
 
     def test_returns_supertile_for_member_tile(
         self, make_fabric: Callable[..., Fabric]
     ) -> None:
         super_tile = self._make_super_tile("SUPER_X", ["SUB_A", "SUB_B"])
-        fabric = make_fabric(superTileDic={"SUPER_X": super_tile})
+        fabric = make_fabric(super_tile_dic={"SUPER_X": super_tile})
 
         assert fabric.get_super_tile_containing("SUB_A") is super_tile
         assert fabric.get_super_tile_containing("SUB_B") is super_tile
@@ -154,7 +158,7 @@ class TestGetSuperTileContaining:
         self, make_fabric: Callable[..., Fabric]
     ) -> None:
         super_tile = self._make_super_tile("SUPER_X", ["SUB_A"])
-        fabric = make_fabric(superTileDic={"SUPER_X": super_tile})
+        fabric = make_fabric(super_tile_dic={"SUPER_X": super_tile})
 
         assert fabric.get_super_tile_containing("OTHER") is None
 
@@ -184,7 +188,7 @@ def test_resolve_wire_pair(
     assert resolve_wire_pair(pairs, source, destination) == expected
 
 
-def test_fabric_puts_tile_ports_in_channel_order() -> None:
+def test_fabric_puts_tile_ports_in_channel_order(tmp_path: Path) -> None:
     """Constructing a fabric sorts each tile's ports by direction, then channel."""
 
     def tile(name: str, rows: list[str]) -> Tile:
@@ -205,10 +209,10 @@ def test_fabric_puts_tile_ports_in_channel_order() -> None:
         ],
     )
 
-    make_fabric_from_grid([[upper], [middle], [tile("V", [])]])
+    make_fabric_from_grid([[upper], [middle], [tile("V", [])]], fabric_dir=tmp_path)
 
     # S2MID and S2END sort as their sources S2BEG and S2BEGb, not by own name.
-    assert [p.name for p in middle.portsInfo if not p.name_is_null] == [
+    assert [p.name for p in middle.ports_info if not p.name_is_null] == [
         "Co",
         "Ci",
         "N1BEG",
@@ -218,3 +222,95 @@ def test_fabric_puts_tile_ports_in_channel_order() -> None:
         "S2MID",
         "S2END",
     ]
+
+
+class TestTileLookup:
+    """Resolve names to tiles, supertiles, or a clear failure."""
+
+    @staticmethod
+    def _make_super_tile(name: str) -> SuperTile:
+        tiles = [make_empty_tile("SUB_A")]
+        tile_map: list[list[Tile | None]] = [list(tiles)]
+        return SuperTile(
+            name=name,
+            tile_dir=Path(),
+            tiles=tiles,
+            tile_map=tile_map,
+            config_mem=empty_config_mem(Path("ConfigMem.csv")),
+        )
+
+    @pytest.mark.parametrize("dict_name", ["tile_dic", "unused_tile_dic"])
+    def test_finds_tile_in_used_and_unused(
+        self, make_fabric: Callable[..., Fabric], dict_name: str
+    ) -> None:
+        tile = make_empty_tile("LUT")
+        fabric = make_fabric(**{dict_name: {"LUT": tile}})
+
+        assert fabric.get_tile_by_name("LUT") is tile
+
+    def test_finds_supertile(self, make_fabric: Callable[..., Fabric]) -> None:
+        super_tile = self._make_super_tile("SUPER_X")
+        fabric = make_fabric(super_tile_dic={"SUPER_X": super_tile})
+
+        assert fabric.get_tile_by_name("SUPER_X") is super_tile
+
+    def test_missing_name_reports_the_tile_not_the_supertile(
+        self, make_fabric: Callable[..., Fabric]
+    ) -> None:
+        """A name that is neither must not surface as a missing supertile."""
+        fabric = make_fabric(tile_dic={"LUT": make_empty_tile("LUT")})
+
+        with pytest.raises(KeyError, match="Tile NOPE not found in fabric"):
+            fabric.get_tile_by_name("NOPE")
+
+
+@pytest.mark.parametrize(
+    ("tile_map", "grid", "match"),
+    [
+        pytest.param(
+            [["A"], ["B"]],
+            [["A", "A"], ["B", "C"]],
+            "Tile A at X1Y0 belongs to a supertile",
+            id="unrelated_tile_below",
+        ),
+        pytest.param(
+            [["A"], ["B"]],
+            [["A"], ["B"], ["B"]],
+            "Tile B at X0Y2 belongs to a supertile",
+            id="lone_subtile",
+        ),
+        pytest.param(
+            [["A"], ["A"]],
+            [["A"], ["A"], ["A"]],
+            "Tile A at X0Y1 is inside 2 overlapping",
+            id="overlapping_placements",
+        ),
+    ],
+)
+def test_supertile_cells_need_exactly_one_complete_placement(
+    make_fabric: Callable[..., Fabric],
+    tile_map: list[list[str]],
+    grid: list[list[str]],
+    match: str,
+) -> None:
+    """Each supertile cell lies in exactly one placement that matches its map."""
+    sub_names = {name for row in tile_map for name in row}
+    tiles = {name: make_empty_tile(name) for row in grid for name in row}
+    for name in sub_names:
+        tiles[name].part_of_super_tile = True
+    super_tile = SuperTile(
+        name="ST",
+        tile_dir=Path(),
+        tiles=[tiles[name] for name in sorted(sub_names)],
+        tile_map=[[tiles[name] for name in row] for row in tile_map],
+        config_mem=empty_config_mem(Path("ConfigMem.csv")),
+    )
+
+    with pytest.raises(InvalidFabricDefinitionError, match=match):
+        make_fabric(
+            tile=[[tiles[name] for name in row] for row in grid],
+            number_of_rows=len(grid),
+            number_of_columns=len(grid[0]),
+            tile_dic=tiles,
+            super_tile_dic={"ST": super_tile},
+        )

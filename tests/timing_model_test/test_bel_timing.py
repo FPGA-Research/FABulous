@@ -1,14 +1,15 @@
 """BEL timing regression tests using real netlist and SDF parsers."""
 
 from pathlib import Path
-from types import SimpleNamespace
 
 import networkx as nx
 import pytest
 
-from fabulous.fabric_cad.timing_model.FABulous_timing_model import (
+from fabulous.fabric_cad.gen_npnr_model import bel_lines
+from fabulous.fabric_cad.timing_model.fabulous_timing_model import (
     FABulousTileTimingModel,
 )
+from fabulous.fabric_cad.timing_model.hdlnx.hdlnx_timing_model import HdlnxTimingModel
 from fabulous.fabric_cad.timing_model.hdlnx.sdfnx.sdf_to_graph import SDFTimingGraph
 from fabulous.fabric_cad.timing_model.hdlnx.verilog_gate_level import (
     VerilogGateLevelTimingGraph,
@@ -19,10 +20,13 @@ from fabulous.fabric_cad.timing_model.models import (
     BelDelayTiming,
     BelSetupHoldTiming,
     SDFPathType,
+    TimingModelConfig,
     TimingModelMode,
 )
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.define import IO
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def make_graph(
@@ -30,7 +34,7 @@ def make_graph(
     netlist: str,
     cells: list[str],
     interconnects: list[tuple[str, str]],
-) -> VerilogGateLevelTimingGraph:
+) -> HdlnxTimingModel:
     """Build the real SDF graph and attach its matching structural netlist."""
     sdf = tmp_path / "demo.sdf"
     sdf.write_text(
@@ -45,7 +49,7 @@ def make_graph(
         + " ".join(cells)
         + ")"
     )
-    graph = VerilogGateLevelTimingGraph.__new__(VerilogGateLevelTimingGraph)
+    graph = HdlnxTimingModel.__new__(HdlnxTimingModel)
     SDFTimingGraph.__init__(graph, sdf)
     graph.top_name = "Top"
     graph.verilog_netlist_content = netlist
@@ -84,24 +88,30 @@ def make_bel(
         module_name=name,
         internal=[(f"A_{pin}", direction) for pin, (direction, _) in internal.items()],
         external=[(f"A_{pin}", direction) for pin, (direction, _) in external.items()],
-        configPort=[],
-        sharedPort=[(pin, direction) for pin, (direction, _) in shared.items()],
-        configBit=len(features),
-        belMap={feature: {} for feature in features},
-        userCLK="UserCLK" in shared,
+        config_port=[],
+        shared_port=[(pin, direction) for pin, (direction, _) in shared.items()],
+        config_bit=len(features),
+        bel_map={feature: {} for feature in features},
+        user_clk="UserCLK" in shared,
         ports_vectors={"internal": internal, "external": external, "shared": shared},
         carry={},
-        localShared={},
+        local_shared={},
     )
 
 
-def make_model(graph: VerilogGateLevelTimingGraph) -> FABulousTileTimingModel:
+def make_model(graph: HdlnxTimingModel) -> FABulousTileTimingModel:
     """Attach a prebuilt graph without invoking external EDA tools."""
     model = FABulousTileTimingModel.__new__(FABulousTileTimingModel)
     model.tile_name = "demo_tile"
     model.hdlnx_tm_synth = graph
-    model.tm_config = SimpleNamespace(
-        mode=TimingModelMode.STRUCTURAL, delay_scaling_factor=1.0
+    model.tm_config = TimingModelConfig(
+        project_dir=FIXTURES,
+        liberty_files=[],
+        min_buf_cell_and_ports="BUF A Y",
+        synth_executable="yosys",
+        sta_executable="opensta",
+        mode=TimingModelMode.STRUCTURAL,
+        delay_scaling_factor=1.0,
     )
     return model
 
@@ -166,6 +176,7 @@ def test_clock_lookup_follows_internal_shared_and_buffered_clocks(
     )[0]
     assert complete.effective_setup
     assert complete.effective_hold
+    assert complete.clock_to_output_rise is not None
     assert complete.clock_to_output_rise.maximum == pytest.approx(
         0.9 if buffered else 0.8
     )
@@ -223,6 +234,7 @@ def test_iobuf_characterizes_registers_across_external_ports(tmp_path: Path) -> 
         )[0]
         assert complete.effective_setup
         assert complete.effective_hold
+        assert complete.clock_to_output_rise is not None
         assert complete.clock_to_output_rise.maximum == pytest.approx(0.8)
     for channel in ("in", "en"):
         with pytest.raises(nx.NetworkXNoPath):
@@ -233,6 +245,7 @@ def test_iobuf_characterizes_registers_across_external_ports(tmp_path: Path) -> 
     assert clock_path.path_type == SDFPathType.SEQUENTIAL
     assert clock_path.rise.maximum == pytest.approx(0.8)
     assert clock_path.register_clock_pin == prefix + "out_ff/CLK"
+    assert clock_path.clock_to_output_rise is not None
     assert clock_path.clock_to_output_rise.maximum == pytest.approx(0.8)
     assert make_model(graph).bel_timing(bel).arcs == (
         BelClockTiming("CLK"),
@@ -327,13 +340,6 @@ def test_bel_timing_does_not_require_a_physical_model(tmp_path: Path) -> None:
     assert model.bel_timing(bel) == expected
 
 
-def test_bel_timing_requires_a_synthesis_model(tmp_path: Path) -> None:
-    bel, model = registered_bel(tmp_path, "CLK")
-    model.hdlnx_tm_synth = None
-    with pytest.raises(RuntimeError, match="synthesis timing model is not initialized"):
-        model.bel_timing(bel)
-
-
 def test_missing_bel_reports_the_instance_and_tile(tmp_path: Path) -> None:
     bel, model = registered_bel(tmp_path, "CLK")
     bel.prefix = "missing_"
@@ -376,8 +382,8 @@ def test_lc_clock_to_output_uses_nextpnr_q(tmp_path: Path, name: str) -> None:
     )
 
 
-def test_sky130_lc_and_iobuf_from_yosys_opensta() -> None:
-    """Exercise real clock gating, escaped parameter modules, and external I/O.
+def sky130_lc_and_iobuf() -> tuple[FABulousTileTimingModel, Bel, Bel]:
+    """Build the Sky130 fixture model with its FABULOUS_LC and IOBUF BELs.
 
     Fixtures were generated from fabulous-tiles commit
     53cc215ce5f7bdba3375d2cad7a0fc1ce35c1f7d's FABULOUS_LC and IOBUF, using
@@ -386,11 +392,10 @@ def test_sky130_lc_and_iobuf_from_yosys_opensta() -> None:
     Synthesis uses the timing model's hierarchical synth/renames/clockgate/
     dfflibmap/splitnets/insbuf/abc sequence, followed by OpenSTA write_sdf.
     """
-    fixtures = Path(__file__).parent / "fixtures"
-    graph = VerilogGateLevelTimingGraph.__new__(VerilogGateLevelTimingGraph)
-    SDFTimingGraph.__init__(graph, fixtures / "sky130_lc_iobuf.sdf")
+    graph = HdlnxTimingModel.__new__(HdlnxTimingModel)
+    SDFTimingGraph.__init__(graph, FIXTURES / "sky130_lc_iobuf.sdf")
     graph.top_name = "Top"
-    graph.verilog_netlist_content = (fixtures / "sky130_lc_iobuf.v").read_text()
+    graph.verilog_netlist_content = (FIXTURES / "sky130_lc_iobuf.v").read_text()
     model = make_model(graph)
     lc = make_bel(
         "FABULOUS_LC",
@@ -406,6 +411,27 @@ def test_sky130_lc_and_iobuf_from_yosys_opensta() -> None:
         features=("FF",),
     )
     lc.prefix = "LA_"
+    io = make_bel(
+        "IOBUF",
+        {
+            "CLK": (IO.INPUT, 1),
+            "IN": (IO.INPUT, 1),
+            "EN": (IO.INPUT, 1),
+            "OUT": (IO.OUTPUT, 1),
+        },
+        external={
+            "IN_top": (IO.OUTPUT, 1),
+            "EN_top": (IO.OUTPUT, 1),
+            "OUT_top": (IO.INPUT, 1),
+        },
+        features=("IN_REG", "EN_REG", "OUT_REG"),
+    )
+    return model, lc, io
+
+
+def test_sky130_lc_and_iobuf_from_yosys_opensta() -> None:
+    """Exercise real clock gating, escaped parameter modules, and external I/O."""
+    model, lc, io = sky130_lc_and_iobuf()
     arcs = model.bel_timing(lc).arcs
     assert {arc.port for arc in arcs if isinstance(arc, BelSetupHoldTiming)} == {
         "I0",
@@ -423,21 +449,6 @@ def test_sky130_lc_and_iobuf_from_yosys_opensta() -> None:
         for arc in arcs
         if isinstance(arc, BelDelayTiming) and arc.sink == "Co"
     )
-    io = make_bel(
-        "IOBUF",
-        {
-            "CLK": (IO.INPUT, 1),
-            "IN": (IO.INPUT, 1),
-            "EN": (IO.INPUT, 1),
-            "OUT": (IO.OUTPUT, 1),
-        },
-        external={
-            "IN_top": (IO.OUTPUT, 1),
-            "EN_top": (IO.OUTPUT, 1),
-            "OUT_top": (IO.INPUT, 1),
-        },
-        features=("IN_REG", "EN_REG", "OUT_REG"),
-    )
     io_arcs = model.bel_timing(io).arcs
     assert {arc.port for arc in io_arcs if isinstance(arc, BelSetupHoldTiming)} == {
         "IN",
@@ -452,6 +463,17 @@ def test_sky130_lc_and_iobuf_from_yosys_opensta() -> None:
         "EN_REG=1",
         "OUT_REG=1",
     }
+
+
+def test_sky130_lc_and_iobuf_bel_v3_matches_golden() -> None:
+    """Pin the characterised `bel.v3` blocks of the Sky130 LC and IOBUF."""
+    model, lc, io = sky130_lc_and_iobuf()
+    lines: list[str] = []
+    for letter, bel in zip("AB", (lc, io), strict=True):
+        _, _, v3_lines, _ = bel_lines(bel, letter, 0, 0, model.bel_timing(bel))
+        lines.extend(v3_lines)
+    golden = (FIXTURES / "sky130_lc_iobuf.bel.v3.txt").read_text()
+    assert "\n".join(lines) + "\n" == golden
 
 
 def test_input_only_bel_aggregates_register_constraints(tmp_path: Path) -> None:

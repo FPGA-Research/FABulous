@@ -2,14 +2,18 @@
 
 import os
 from collections.abc import Callable, Generator
+from functools import partial
 from pathlib import Path
 
+import ciel
 import pytest
+from ciel.common import get_ciel_dir
 from dotenv import set_key
 from packaging.version import Version
 from pydantic import ValidationError
 from pytest_mock import MockerFixture
 
+from fabulous.fabulous_api import _resolve_pdk
 from fabulous.fabulous_settings import (
     MODELS_PACK_REQUIRED_MODULES,
     FABulousSettings,
@@ -55,9 +59,6 @@ class TestFABulousSettings:
 
         settings = init_context(project)
 
-        # user_config_dir should be created and exist
-        assert settings.user_config_dir.exists()
-        assert settings.user_config_dir.is_dir()
         assert settings.yosys_path == "yosys"
         assert settings.nextpnr_path == "nextpnr-generic"
         assert settings.iverilog_path == "iverilog"
@@ -94,9 +95,6 @@ class TestFABulousSettings:
 
         settings = init_context()
 
-        # user_config_dir should be created and exist
-        assert settings.user_config_dir.exists()
-        assert settings.user_config_dir.is_dir()
         assert settings.proj_dir == project
         assert settings.proj_lang == "vhdl"
         assert settings.switch_matrix_debug_signal is True
@@ -256,6 +254,13 @@ class TestFABulousSettings:
 class TestFieldValidators:
     """Test cases for field validators in FABulousSettings."""
 
+    def test_parse_oss_cad_suite_path_rejects_a_missing_directory(
+        self, tmp_path: Path
+    ) -> None:
+        """Test parse_oss_cad_suite_path raises for a path that is not a directory."""
+        with pytest.raises(ValueError, match="is not a directory"):
+            FABulousSettings.parse_oss_cad_suite_path(tmp_path / "missing")
+
     def test_parse_version_str_with_string(self) -> None:
         """Test parse_version validator with string input."""
         result = FABulousSettings.parse_version_str("3.4.5")
@@ -284,35 +289,6 @@ class TestFieldValidators:
         with pytest.raises(ValueError, match="Invalid project language"):
             FABulousSettings.validate_proj_lang("python")
 
-    def test_ensure_user_config_dir_creates_directory(self, tmp_path: Path) -> None:
-        """Test ensure_user_config_dir creates directory if it doesn't exist."""
-        config_dir = tmp_path / "config" / "nested"
-        assert not config_dir.exists()
-
-        result = FABulousSettings.ensure_user_config_dir(config_dir)
-
-        assert result == config_dir
-        assert config_dir.exists()
-        assert config_dir.is_dir()
-
-    def test_ensure_user_config_dir_handles_existing_directory(
-        self, tmp_path: Path
-    ) -> None:
-        """Test ensure_user_config_dir validator with existing directory."""
-        config_dir = tmp_path / "existing_config"
-        config_dir.mkdir()
-
-        result = FABulousSettings.ensure_user_config_dir(config_dir)
-
-        assert result == config_dir
-        assert config_dir.exists()
-        assert config_dir.is_dir()
-
-    def test_ensure_user_config_dir_handles_none(self) -> None:
-        """Test ensure_user_config_dir validator correctly handles None values."""
-        result = FABulousSettings.ensure_user_config_dir(None)
-        assert result is None
-
     def test_is_valid_project_dir_with_fabulous_directory(self, tmp_path: Path) -> None:
         """Test is_valid_project_dir validator with valid FABulous project."""
         project_dir = tmp_path / "valid_project"
@@ -332,11 +308,6 @@ class TestFieldValidators:
 
         with pytest.raises(ValueError, match="is not a FABulous project"):
             FABulousSettings.is_valid_project_dir(project_dir)
-
-    def test_is_valid_project_dir_with_none(self) -> None:
-        """Test is_valid_project_dir validator with None value."""
-        with pytest.raises(ValueError, match="Project directory is not set"):
-            FABulousSettings.is_valid_project_dir(None)
 
 
 class TestToolPathResolution:
@@ -362,7 +333,7 @@ class TestToolPathResolution:
             "fabulous.fabulous_settings.which", return_value="/usr/bin/yosys"
         )
 
-        result = FABulousSettings.resolve_tool_paths(None, mock_info)
+        result = FABulousSettings.resolve_tool_paths("", mock_info)
 
         assert result == Path("/usr/bin/yosys").resolve()
         mock_which.assert_called_once_with("yosys")
@@ -374,7 +345,7 @@ class TestToolPathResolution:
 
         mock_which = mocker.patch("fabulous.fabulous_settings.which", return_value=None)
 
-        result = FABulousSettings.resolve_tool_paths(None, mock_info)
+        result = FABulousSettings.resolve_tool_paths("", mock_info)
 
         assert result == "yosys"
         mock_which.assert_called_once_with("yosys")
@@ -670,17 +641,21 @@ class TestContextMethods:
         # .env file should be loaded
         assert settings.proj_lang == "system_verilog"  # From fabulous .env
 
-    def test_init_context_missing_env_file_warning(
-        self, project: Path, tmp_path: Path
+    @pytest.mark.parametrize("api_mode", [False, True])
+    @pytest.mark.parametrize("env_kind", ["global_dot_env", "project_dot_env"])
+    def test_init_context_missing_env_file_raises(
+        self, project: Path, tmp_path: Path, env_kind: str, api_mode: bool
     ) -> None:
-        """Test that missing global .env file produces warning but doesn't fail."""
+        """Test that an explicit .env file that does not exist raises in any mode."""
         nonexistent_env = tmp_path / "nonexistent.env"
+        init = (
+            partial(init_context, global_dot_env=nonexistent_env)
+            if env_kind == "global_dot_env"
+            else partial(init_context, project_dot_env=nonexistent_env)
+        )
 
-        # This should work without raising an exception
-        settings = init_context(project_dir=project, global_dot_env=nonexistent_env)
-
-        assert isinstance(settings, FABulousSettings)
-        assert settings.proj_dir == project
+        with pytest.raises(FileNotFoundError, match="does not exist"):
+            init(project_dir=project, api_mode=api_mode)
 
     def test_init_context_overwrites_existing(
         self, project: Path, tmp_path: Path
@@ -880,6 +855,8 @@ class TestContextMethods:
         global_env.touch()
         set_key(global_env, "FAB_YOSYS_PATH", str(tmp_path / "yosys"))
         set_key(global_env, "FAB_OSS_CAD_SUITE", str(tmp_path / "oss-cad-suite"))
+        (tmp_path / "oss-cad-suite").mkdir()
+        monkeypatch.setenv("PATH", os.environ["PATH"])
         (tmp_path / "yosys").touch()
 
         project_env = project / ".FABulous" / ".env"
@@ -977,7 +954,16 @@ class TestIntegration:
 
 
 class TestCheckPdkAutoResolution:
-    """Test cases for PDK auto-resolution in check_pdk validator."""
+    """Test cases for PDK auto-resolution in resolve_pdk validator."""
+
+    @staticmethod
+    def _fake_enable(pdk_root: str, pdk: str, version: str, **_kwargs: object) -> None:
+        """Do what `ciel.manage.enable` leaves behind: variant dirs, `current`."""
+        for variant in ciel.families.Family.by_name[pdk].variants:
+            (Path(pdk_root) / variant).mkdir(parents=True, exist_ok=True)
+        ciel_dir = get_ciel_dir(pdk_root, pdk)
+        ciel_dir.mkdir(parents=True, exist_ok=True)
+        (ciel_dir / "current").write_text(version)
 
     @staticmethod
     def _clear_project_env_file(project: Path) -> None:
@@ -1035,7 +1021,7 @@ class TestCheckPdkAutoResolution:
         mocker.patch("fabulous.fabulous_settings.which", return_value=None)
 
         if mock_ciel_enable:
-            mocker.patch("ciel.manage.enable")
+            mocker.patch("ciel.manage.enable", side_effect=self._fake_enable)
 
         if set_pdk_root_env:
             if pdk_root is None:
@@ -1075,6 +1061,7 @@ class TestCheckPdkAutoResolution:
         monkeypatch.setenv("FAB_PDK_HASH", configured_hash)
 
         settings = init_context(project)
+        settings.check_pdk()
         assert settings.pdk_hash == configured_hash
         has_mismatch_warning = any(
             "PDK hash mismatch" in r.message for r in caplog.records
@@ -1084,15 +1071,16 @@ class TestCheckPdkAutoResolution:
     def test_error_from_get_ciel_pdk_hash_propagates(
         self, project: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
     ) -> None:
-        """A family with no librelane-validated PDK hash fails settings validation."""
+        """A family with no librelane-validated PDK hash fails the install."""
         self._setup_pdk_env(project, monkeypatch, mocker)
         mocker.patch(
             "librelane.common.misc.get_ciel_pdk_hash",
             side_effect=ValueError("no validated version"),
         )
 
-        with pytest.raises(ValidationError, match="no validated version"):
-            init_context(project)
+        settings = init_context(project)
+        with pytest.raises(ValueError, match="no validated version"):
+            settings.check_pdk()
 
     @pytest.mark.parametrize(
         ("pdk_name", "expected_family"),
@@ -1129,9 +1117,13 @@ class TestCheckPdkAutoResolution:
             "librelane.common.misc.get_ciel_pdk_hash",
             return_value=expected_hash,
         )
-        mock_enable = mocker.patch("ciel.manage.enable")
+        mock_enable = mocker.patch("ciel.manage.enable", side_effect=self._fake_enable)
 
         settings = init_context(project)
+        # Starting FABulous must not download a PDK.
+        mock_get_hash.assert_not_called()
+        mock_enable.assert_not_called()
+        settings.check_pdk()
 
         if is_known_family:
             assert settings.pdk_hash == expected_hash
@@ -1143,6 +1135,42 @@ class TestCheckPdkAutoResolution:
             assert settings.pdk_hash is None
             mock_get_hash.assert_not_called()
             mock_enable.assert_not_called()
+
+    def test_already_active_version_skips_enable(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
+    ) -> None:
+        """An already active PDK version is not relinked by ciel."""
+        pdk_root = self._setup_pdk_env(
+            project, monkeypatch, mocker, mock_ciel_enable=False
+        )
+        assert pdk_root is not None
+        mocker.patch(
+            "librelane.common.misc.get_ciel_pdk_hash", return_value="active_hash"
+        )
+        mock_enable = mocker.patch("ciel.manage.enable")
+        (pdk_root / "ihp-sg13g2").mkdir()
+        ciel_dir = get_ciel_dir(str(pdk_root), "ihp-sg13")
+        ciel_dir.mkdir(parents=True)
+        (ciel_dir / "current").write_text("active_hash")
+
+        init_context(project).check_pdk()
+
+        mock_enable.assert_not_called()
+
+    def test_check_pdk_installs_once(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
+    ) -> None:
+        """Startup installs nothing; check_pdk installs on first use only."""
+        self._setup_pdk_env(project, monkeypatch, mocker, mock_ciel_enable=False)
+        mocker.patch("librelane.common.misc.get_ciel_pdk_hash", return_value="h")
+        mock_enable = mocker.patch("ciel.manage.enable", side_effect=self._fake_enable)
+
+        settings = init_context(project)
+        mock_enable.assert_not_called()
+
+        settings.check_pdk()
+        settings.check_pdk()
+        mock_enable.assert_called_once()
 
     def test_ciel_enable_failure_raises(
         self, project: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
@@ -1163,24 +1191,25 @@ class TestCheckPdkAutoResolution:
             side_effect=ValueError("Manifest not found"),
         )
 
+        settings = init_context(project)
         with pytest.raises(ValueError, match="Manifest not found"):
-            init_context(project)
+            settings.check_pdk()
 
     def test_pdk_path_not_exists_raises(
         self, project: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
     ) -> None:
-        """Test that a non-existent pdk_path raises ValueError after enable."""
-        pdk_root = project.parent / "nonexistent_pdk_root"
-        self._setup_pdk_env(project, monkeypatch, mocker, pdk_root=pdk_root)
+        """A variant directory missing after enable raises ValueError."""
+        self._setup_pdk_env(project, monkeypatch, mocker, mock_ciel_enable=False)
         mocker.patch(
             "librelane.common.misc.get_ciel_pdk_hash",
             return_value="some_hash_abc",
         )
-        # _setup_pdk_env creates pdk_root; remove it so the exists() check fails
-        pdk_root.rmdir()
+        # An enable that links nothing leaves the variant directory missing.
+        mocker.patch("ciel.manage.enable")
 
+        settings = init_context(project)
         with pytest.raises(ValueError, match="does not exist"):
-            init_context(project)
+            settings.check_pdk()
 
     def test_auto_resolve_pdk_root_from_ciel_home(
         self,
@@ -1211,6 +1240,7 @@ class TestCheckPdkAutoResolution:
         )
 
         settings = init_context(project)
+        settings.check_pdk()
         assert settings.pdk_root == ciel_home / "ihp-sg13"
         assert settings.pdk_hash == "auto_hash"
 
@@ -1284,3 +1314,37 @@ class TestCheckPdkAutoResolution:
         assert settings.pdk_root is None
         assert settings.pdk is None
         assert any("PDK_root or PDK is not set" in r.message for r in caplog.records)
+
+
+@pytest.mark.parametrize(
+    ("pdk", "pdk_root", "expect_check"),
+    [
+        (None, None, True),
+        ("my-pdk", Path("/opt/pdk"), False),
+    ],
+    ids=["project-pdk", "explicit-pdk"],
+)
+def test_resolve_pdk_installs_only_project_pdk(
+    mocker: MockerFixture, pdk: str | None, pdk_root: Path | None, expect_check: bool
+) -> None:
+    """Only the project PDK goes through `check_pdk`; an explicit one is used as is."""
+    ctx = mocker.Mock(pdk="ihp-sg13g2", pdk_root=Path("/ciel/ihp"))
+    mocker.patch("fabulous.fabulous_api.get_context", return_value=ctx)
+
+    result = _resolve_pdk(pdk, pdk_root)
+
+    assert ctx.check_pdk.called is expect_check
+    assert result == (
+        ("ihp-sg13g2", Path("/ciel/ihp")) if expect_check else (pdk, pdk_root)
+    )
+
+
+@pytest.mark.parametrize(
+    ("pdk", "pdk_root"), [("my-pdk", None), (None, Path("/opt/pdk"))]
+)
+def test_resolve_pdk_rejects_half_specified(
+    pdk: str | None, pdk_root: Path | None
+) -> None:
+    """Passing only one of `pdk` and `pdk_root` raises instead of mixing PDKs."""
+    with pytest.raises(ValueError, match="Pass both pdk and pdk_root"):
+        _resolve_pdk(pdk, pdk_root)

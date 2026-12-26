@@ -11,13 +11,15 @@ This flow uses non-Linear Programming (NLP) to optimize tile dimensions:
 import json
 import shutil
 import traceback
+from concurrent.futures import Future
 from decimal import Decimal
 from itertools import product
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from librelane.common.misc import get_latest_file
-from librelane.config.config import AnyConfigs
+from librelane.common.types import Path as LibrelanePath
+from librelane.config.config import AnyConfigs, Config
 from librelane.config.flow import flow_common_variables
 from librelane.config.variable import Variable
 from librelane.flows.classic import Classic
@@ -42,8 +44,9 @@ from fabulous.fabric_generator.gds_generator.flows.tile_macro_flow import (
     FABulousTileVHDLMacroFlow,
 )
 from fabulous.fabric_generator.gds_generator.gen_io_pin_config_yaml import (
-    generate_IO_pin_order_config,
+    generate_io_pin_order_config,
 )
+from fabulous.fabric_generator.gds_generator.registry import register_flow
 from fabulous.fabric_generator.gds_generator.steps.extract_pdk_info import (
     ExtractPDKInfo,
 )
@@ -53,11 +56,6 @@ from fabulous.fabric_generator.gds_generator.steps.fabric_area_opt import (
 from fabulous.fabric_generator.gds_generator.steps.tile_area_opt import OptMode
 from fabulous.fabulous_settings import get_context
 from fabulous.processpool import DillProcessPoolExecutor
-
-if TYPE_CHECKING:
-    from concurrent.futures import Future
-
-    from librelane.config.config import Config
 
 configs = (
     Classic.config_vars
@@ -96,7 +94,7 @@ def _run_tile_flow_worker(
     models_pack: Path | None,
     hdl_type: HDLType,
     design_dir: Path | None = None,
-    **custom_config_overrides: dict,
+    **custom_config_overrides: object,
 ) -> WorkerResult:
     """Worker function to run a tile flow in a separate process.
 
@@ -128,7 +126,7 @@ def _run_tile_flow_worker(
     design_dir : Path | None
         Override the flow's design directory. When `None`, the default
         `<tile>/macro/<opt_mode>` location is used.
-    **custom_config_overrides : dict
+    **custom_config_overrides : object
         Any software overrides for the flow configuration.
 
     Returns
@@ -170,7 +168,7 @@ def _run_tile_flow_worker(
         return state, None, _extract_pin_min(flow)
 
 
-@Flow.factory.register()
+@register_flow
 class FABulousFabricOptimisationFlow(Flow):
     """Full automatic fabric flow with LP-optimized tile dimensions.
 
@@ -288,13 +286,13 @@ class FABulousFabricOptimisationFlow(Flow):
         # Build set of all subtile names that are part of SuperTiles
         # Subtiles don't need their own directories
         subtile_names: set[str] = set()
-        for supertile in fabric.superTileDic.values():
+        for supertile in fabric.super_tile_dic.values():
             for subtile in supertile.tiles:
                 subtile_names.add(subtile.name)
 
         # Validate regular tile directories
         # Skip tiles that are sub-components of SuperTiles
-        for tile_name in fabric.tileDic:
+        for tile_name in fabric.tile_dic:
             if tile_name in subtile_names:
                 # This tile is part of a supertile, skip directory check
                 continue
@@ -306,7 +304,7 @@ class FABulousFabricOptimisationFlow(Flow):
 
         # Validate SuperTile directories
         # Note: Supertiles should have their own directories with compiled output
-        for supertile_name in fabric.superTileDic:
+        for supertile_name in fabric.super_tile_dic:
             supertile_dir: Path = tile_dir_base / supertile_name
             if not supertile_dir.exists():
                 missing_tiles.append(f"{supertile_name} (SuperTile)")
@@ -341,18 +339,21 @@ class FABulousFabricOptimisationFlow(Flow):
             OptMode.FIND_MIN_WIDTH,
         ]
 
+        pdk: str = self.config["PDK"]
+        pdk_root = Path(self.config["PDK_ROOT"])
+
         handlers: list[tuple[Future[WorkerResult], OptMode, Tile | SuperTile]] = []
         with DillProcessPoolExecutor(max_workers=get_context().max_worker) as executor:
             for opt_mode, tile_type in product(
                 opt_modes, fabric.get_all_unique_tiles()
             ):
-                io_config_path: Path = tile_type.tileDir.parent / "io_pin_order.yaml"
-                generate_IO_pin_order_config(tile_type, io_config_path, fabric=fabric)
+                io_config_path: Path = tile_type.tile_dir.parent / "io_pin_order.yaml"
+                generate_io_pin_order_config(tile_type, io_config_path, fabric=fabric)
                 base_config_path: Path = (
                     proj_dir / "Tile" / "include" / "gds_config.yaml"
                 )
                 override_config_path: Path = (
-                    tile_type.tileDir.parent / "gds_config.yaml"
+                    tile_type.tile_dir.parent / "gds_config.yaml"
                 )
 
                 result: Future[WorkerResult] = executor.submit(
@@ -362,8 +363,8 @@ class FABulousFabricOptimisationFlow(Flow):
                     opt_mode,
                     base_config_path,
                     override_config_path,
-                    get_context().pdk,
-                    get_context().pdk_root,
+                    pdk,
+                    pdk_root,
                     get_context().models_pack,
                     get_context().proj_lang,
                     FABULOUS_IGNORE_DEFAULT_DIE_AREA=True,
@@ -417,6 +418,8 @@ class FABulousFabricOptimisationFlow(Flow):
                 return float(obj)
             return obj
 
+        if self.run_dir is None:
+            raise FlowException("Flow run directory is not set.")
         out_summary_path: Path = Path(self.run_dir) / "tile_optimisation_summary.json"
         out_summary_path.write_text(
             json.dumps(result_summary, indent=4, default=custom_serializer)
@@ -499,26 +502,29 @@ class FABulousFabricOptimisationFlow(Flow):
         # Step 1 may have been skipped via --tile-opt-info, leaving the config
         # missing or stale; the generator keeps user-edited files.
         for tile_type in fabric.get_all_unique_tiles():
-            io_config_path: Path = tile_type.tileDir.parent / "io_pin_order.yaml"
-            generate_IO_pin_order_config(tile_type, io_config_path, fabric=fabric)
+            io_config_path: Path = tile_type.tile_dir.parent / "io_pin_order.yaml"
+            generate_io_pin_order_config(tile_type, io_config_path, fabric=fabric)
 
         # Compile tiles with optimal dimensions in parallel
+        pdk: str = self.config["PDK"]
+        pdk_root = Path(self.config["PDK_ROOT"])
+
         handlers: list[tuple[Future[WorkerResult], Tile | SuperTile]] = []
         with DillProcessPoolExecutor(max_workers=get_context().max_worker) as executor:
             for tile_type in fabric.get_all_unique_tiles():
-                io_config_path = tile_type.tileDir.parent / "io_pin_order.yaml"
+                io_config_path = tile_type.tile_dir.parent / "io_pin_order.yaml"
                 base_config_path: Path = (
                     proj_dir / "Tile" / "include" / "gds_config.yaml"
                 )
                 override_config_path: Path = (
-                    tile_type.tileDir.parent / "gds_config.yaml"
+                    tile_type.tile_dir.parent / "gds_config.yaml"
                 )
 
                 die_area: tuple[int, int, Decimal, Decimal] = nlp_state.metrics[
                     "nlp__tile__area"
                 ][tile_type.name]
                 optimised_design_dir: Path = (
-                    tile_type.tileDir.parent / "macro" / "fabric_optimised"
+                    tile_type.tile_dir.parent / "macro" / "fabric_optimised"
                 )
                 # Submit tile compilation with optimal dimensions
                 result: Future[WorkerResult] = executor.submit(
@@ -528,8 +534,8 @@ class FABulousFabricOptimisationFlow(Flow):
                     OptMode.NO_OPT,
                     base_config_path,
                     override_config_path,
-                    get_context().pdk,
-                    get_context().pdk_root,
+                    pdk,
+                    pdk_root,
                     get_context().models_pack,
                     get_context().proj_lang,
                     design_dir=optimised_design_dir,
@@ -569,7 +575,13 @@ class FABulousFabricOptimisationFlow(Flow):
         # Step 4: Create final_views symlinks for each tile so the
         # fabric stitching flow can find them at the standard path.
         for tile_name, tile_state in tile_type_states.items():
-            gds_path: Path | None = tile_state.get(DesignFormat.GDS)
+            gds_output = tile_state.get(DesignFormat.GDS)
+            if gds_output is not None and not isinstance(gds_output, LibrelanePath):
+                raise RuntimeError(
+                    f"Tile {tile_name} has a GDS output of unexpected shape: "
+                    f"{gds_output!r}"
+                )
+            gds_path = Path(str(gds_output)) if gds_output is not None else None
             if gds_path is None:
                 raise RuntimeError(
                     f"Tile {tile_name} has no GDS output after recompilation"
@@ -621,8 +633,8 @@ class FABulousFabricOptimisationFlow(Flow):
             },
             base_config_path=proj_dir / "Fabric" / "gds_config.yaml",
             design_dir=proj_dir / "Fabric" / "macro",
-            pdk=get_context().pdk,
-            pdk_root=get_context().pdk_root,
+            pdk=self.config["PDK"],
+            pdk_root=Path(self.config["PDK_ROOT"]),
         )
 
         final_state: State = stitching_flow.start()

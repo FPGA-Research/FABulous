@@ -5,8 +5,6 @@ Downloads the pinned svlint archive into a user cache on first call, then execs
 svlint with the original arguments.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import platform
@@ -16,14 +14,12 @@ import tarfile
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
 
 if platform.system() != "Windows":
     import fcntl
@@ -91,7 +87,7 @@ def pick_asset(assets: list[dict[str, object]]) -> str:
 
 
 @contextmanager
-def file_lock(path: Path) -> Iterator[None]:
+def file_lock(path: Path) -> Generator[None]:
     """Serialize concurrent callers (e.g. parallel pre-commit hooks)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     if fcntl is None:
@@ -115,7 +111,7 @@ def fetch_json(url: str) -> dict[str, object]:
         msg += f"(attempt {attempt}/{DOWNLOAD_ATTEMPTS})\n"
         sys.stderr.write(msg)
         try:
-            with urllib.request.urlopen(url, timeout=60) as resp:
+            with urllib.request.urlopen(url, timeout=60) as resp:  # noqa: S310
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             last_exc = e
@@ -139,7 +135,7 @@ def fetch_archive(url: str, dest_dir: Path) -> Path:
         sys.stderr.write(msg)
         try:
             with (
-                urllib.request.urlopen(url, timeout=60) as resp,
+                urllib.request.urlopen(url, timeout=60) as resp,  # noqa: S310
                 tempfile.NamedTemporaryFile(
                     delete=False, dir=dest_dir, suffix=suffix
                 ) as tmp,
@@ -163,7 +159,7 @@ def extract_archive(archive: Path, dest: Path) -> None:
     """Extract a release archive into ``dest``."""
     if archive.suffix == ".zip":
         with zipfile.ZipFile(archive) as zf:
-            zf.extractall(dest)
+            zf.extractall(dest)  # noqa: S202
     else:
         with tarfile.open(archive) as tar:
             tar.extractall(dest, filter="data")
@@ -176,6 +172,8 @@ def download(dest: Path) -> None:
     if not isinstance(assets, list):
         sys.exit("svlint_wrapper: release response does not contain assets")
     url = pick_asset(assets)
+    if urllib.parse.urlsplit(url).scheme != "https":
+        sys.exit(f"svlint_wrapper: release asset URL is not https: {url}")
     dest.parent.mkdir(parents=True, exist_ok=True)
     archive = fetch_archive(url, dest.parent)
     staging = Path(tempfile.mkdtemp(dir=dest.parent, prefix=".staging-"))
@@ -228,7 +226,7 @@ def ensure_bin() -> Path:
 def main() -> None:
     """Resolve svlint then exec it with the original argv."""
     binary = ensure_bin()
-    os.execv(str(binary), [str(binary), *sys.argv[1:]])
+    os.execv(str(binary), [str(binary), *sys.argv[1:]])  # noqa: S606
 
 
 if __name__ == "__main__":

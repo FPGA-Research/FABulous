@@ -19,6 +19,33 @@ from fabulous.fabric_definition.switch_matrix import SwitchMatrix
 from fabulous.fabric_definition.tile import Tile
 
 
+def super_tile_directory(name: str, tile_dir: Path, tiles: list[Tile]) -> Path:
+    """Return the directory a supertile's wrapper and its child tiles sit in.
+
+    A supertile declared inside `fabric.csv` has no CSV of its own, so its
+    directory is the parent of its first child's, where `generate_super_tile`
+    expects it. A free function because the parser needs it before the
+    `SuperTile` exists.
+
+    Parameters
+    ----------
+    name : str
+        The supertile's name.
+    tile_dir : Path
+        The CSV the supertile is defined in, which `SuperTile.tile_dir` holds.
+    tiles : list[Tile]
+        The supertile's child tiles.
+
+    Returns
+    -------
+    Path
+        The supertile's directory.
+    """
+    if tile_dir.stem == name:
+        return tile_dir.parent
+    return tiles[0].directory.parent
+
+
 @dataclass
 class SuperTile:
     """Store the information about a super tile.
@@ -27,16 +54,16 @@ class SuperTile:
     ----------
     name : str
         The name of the super tile.
-    tileDir : Path
+    tile_dir : Path
         Path to the tile directory.
     tiles : list[Tile]
         The list of tiles that make up the super tile.
-    tileMap : list[list[Tile | None]]
+    tile_map : list[list[Tile | None]]
         The map of the tiles that make up the super tile. A `None` cell is a
         hole in the supertile's bounding box.
     bels : list[Bel]
         The list of bels of that the super tile contains
-    withUserCLK : bool
+    with_user_clk : bool
         Whether the super tile has a userCLK port. Default is False.
     switch_matrix : SwitchMatrix | None
         The supertile switch matrix (source file, connectivity, config bits), or
@@ -46,31 +73,60 @@ class SuperTile:
         in the supertile CSV, or computed as the last non-None tile in row-major
         order if no MASTER is present.  All supertile config bits and BELs are
         anchored to this tile.
-    config_mem : ConfigMem | None
+    config_mem : ConfigMem
         The supertile's own bits, placed in the crosspoints its master tile
-        leaves free. The parser always sets it; None only on direct construction.
+        leaves free.
     """
 
     name: str
-    tileDir: Path
+    tile_dir: Path
     tiles: list[Tile]
-    tileMap: list[list[Tile | None]]
+    tile_map: list[list[Tile | None]]
     bels: list[Bel] = field(default_factory=list)
-    withUserCLK: bool = False
+    with_user_clk: bool = False
     switch_matrix: SwitchMatrix | None = None
     master_tile_coords: tuple[int, int] | None = None
-    config_mem: ConfigMem | None = None
+    config_mem: ConfigMem = field(kw_only=True)
 
     def __post_init__(self) -> None:
-        """Reject a `tileMap` with no tile, which has neither anchor nor master.
+        """Reject a `tile_map` with no tile, which has neither anchor nor master.
 
         Raises
         ------
         ValueError
-            If `tileMap` holds no tile.
+            If `tile_map` holds no tile.
         """
-        if not any(tile is not None for row in self.tileMap for tile in row):
+        if not any(tile is not None for row in self.tile_map for tile in row):
             raise ValueError(f"SuperTile '{self.name}' has no tiles")
+
+    def tile_at(self, x: int, y: int) -> Tile:
+        """Return the sub-tile at local `(x, y)`, which must be occupied.
+
+        `tile_map` has holes for non-rectangular supertiles. Use this where the
+        coordinates come from the supertile itself and an empty cell would mean
+        the map is inconsistent.
+
+        Parameters
+        ----------
+        x : int
+            Column within the supertile.
+        y : int
+            Row within the supertile.
+
+        Returns
+        -------
+        Tile
+            The sub-tile at that position.
+
+        Raises
+        ------
+        ValueError
+            If the position holds no tile.
+        """
+        tile = self.tile_map[y][x]
+        if tile is None:
+            raise ValueError(f"SuperTile {self.name} has no tile at ({x}, {y}).")
+        return tile
 
     def get_ports_around_tile(self) -> dict[str, list[list[TilePort]]]:
         """Return all the ports that are around the supertile.
@@ -86,24 +142,24 @@ class SuperTile:
             The dictionary of the ports around the super tile.
         """
         ports = {}
-        for y, row in enumerate(self.tileMap):
+        for y, row in enumerate(self.tile_map):
             for x, tile in enumerate(row):
                 if tile is None:
                     continue
                 ports[f"{x},{y}"] = []
-                if y - 1 < 0 or self.tileMap[y - 1][x] is None:
-                    ports[f"{x},{y}"].append(tile.getNorthSidePorts())
-                if x + 1 >= len(self.tileMap[y]) or self.tileMap[y][x + 1] is None:
-                    ports[f"{x},{y}"].append(tile.getEastSidePorts())
-                if y + 1 >= len(self.tileMap) or self.tileMap[y + 1][x] is None:
-                    ports[f"{x},{y}"].append(tile.getSouthSidePorts())
-                if x - 1 < 0 or self.tileMap[y][x - 1] is None:
-                    ports[f"{x},{y}"].append(tile.getWestSidePorts())
+                if y - 1 < 0 or self.tile_map[y - 1][x] is None:
+                    ports[f"{x},{y}"].append(tile.get_north_side_ports())
+                if x + 1 >= len(self.tile_map[y]) or self.tile_map[y][x + 1] is None:
+                    ports[f"{x},{y}"].append(tile.get_east_side_ports())
+                if y + 1 >= len(self.tile_map) or self.tile_map[y + 1][x] is None:
+                    ports[f"{x},{y}"].append(tile.get_south_side_ports())
+                if x - 1 < 0 or self.tile_map[y][x - 1] is None:
+                    ports[f"{x},{y}"].append(tile.get_west_side_ports())
         return ports
 
     def __iter__(self) -> Generator[tuple[tuple[int, int], Tile], None, None]:
         """Iterate over all sub-tiles in the supertile."""
-        for x, row in enumerate(self.tileMap):
+        for x, row in enumerate(self.tile_map):
             for y, tile in enumerate(row):
                 if tile is not None:
                     yield (x, y), tile
@@ -117,37 +173,37 @@ class SuperTile:
             A list of tuples which contains the internal connected port
             and the x and y coordinate of the tile.
         """
-        internalConnections = []
-        for y, row in enumerate(self.tileMap):
+        internal_connections = []
+        for y, row in enumerate(self.tile_map):
             for x, tile in enumerate(row):
                 if tile is None:
                     continue
                 if (
-                    0 <= y - 1 < len(self.tileMap)
-                    and self.tileMap[y - 1][x] is not None
+                    0 <= y - 1 < len(self.tile_map)
+                    and self.tile_map[y - 1][x] is not None
                 ):
-                    internalConnections.append((tile.getNorthSidePorts(), x, y))
+                    internal_connections.append((tile.get_north_side_ports(), x, y))
                 if (
-                    0 <= x + 1 < len(self.tileMap[0])
-                    and self.tileMap[y][x + 1] is not None
+                    0 <= x + 1 < len(self.tile_map[0])
+                    and self.tile_map[y][x + 1] is not None
                 ):
-                    internalConnections.append((tile.getEastSidePorts(), x, y))
+                    internal_connections.append((tile.get_east_side_ports(), x, y))
                 if (
-                    0 <= y + 1 < len(self.tileMap)
-                    and self.tileMap[y + 1][x] is not None
+                    0 <= y + 1 < len(self.tile_map)
+                    and self.tile_map[y + 1][x] is not None
                 ):
-                    internalConnections.append((tile.getSouthSidePorts(), x, y))
+                    internal_connections.append((tile.get_south_side_ports(), x, y))
                 if (
-                    0 <= x - 1 < len(self.tileMap[0])
-                    and self.tileMap[y][x - 1] is not None
+                    0 <= x - 1 < len(self.tile_map[0])
+                    and self.tile_map[y][x - 1] is not None
                 ):
-                    internalConnections.append((tile.getWestSidePorts(), x, y))
-        return internalConnections
+                    internal_connections.append((tile.get_west_side_ports(), x, y))
+        return internal_connections
 
     def get_anchor_tile_coords(self) -> tuple[int, int]:
         """Return the local (x, y) of the first non-None tile in row-major order.
 
-        `generateFabric` scans the grid in the same order, so the anchor is the
+        `generate_fabric` scans the grid in the same order, so the anchor is the
         child it meets first and where it instantiates the supertile wrapper.
 
         Returns
@@ -160,7 +216,7 @@ class SuperTile:
         ValueError
             If the supertile contains no tiles.
         """
-        for y, row in enumerate(self.tileMap):
+        for y, row in enumerate(self.tile_map):
             for x, tile in enumerate(row):
                 if tile is not None:
                     return x, y
@@ -195,7 +251,7 @@ class SuperTile:
             return self.master_tile_coords
         mx, my = 0, 0
         found = False
-        for y, row in enumerate(self.tileMap):
+        for y, row in enumerate(self.tile_map):
             for x, tile in enumerate(row):
                 if tile is not None:
                     mx, my = x, y
@@ -216,7 +272,7 @@ class SuperTile:
             with `wire_direction == Direction.SJUMP` in any child tile.
         """
         result = []
-        for y, row in enumerate(self.tileMap):
+        for y, row in enumerate(self.tile_map):
             for x, tile in enumerate(row):
                 if tile is None:
                     continue
@@ -235,7 +291,7 @@ class SuperTile:
             with `wire_direction == Direction.SJUMP` in any child tile.
         """
         result = []
-        for y, row in enumerate(self.tileMap):
+        for y, row in enumerate(self.tile_map):
             for x, tile in enumerate(row):
                 if tile is None:
                     continue
@@ -262,7 +318,7 @@ class SuperTile:
         valid_sources: set[str] = set()
         valid_sinks: set[str] = set()
 
-        for row in self.tileMap:
+        for row in self.tile_map:
             for tile in row:
                 if tile is None:
                     continue
@@ -274,8 +330,8 @@ class SuperTile:
                         valid_sinks |= names
 
         for bel in self.bels:
-            valid_sinks.update(bel.inputs)
-            valid_sources.update(bel.outputs)
+            valid_sinks.update(p.name for p in bel.input_ports)
+            valid_sources.update(p.name for p in bel.output_ports)
 
         return valid_sources, valid_sinks
 
@@ -283,23 +339,17 @@ class SuperTile:
     def directory(self) -> Path:
         """The directory the supertile's wrapper and its child tiles sit in.
 
-        A supertile declared inside `fabric.csv` has no CSV of its own, so its
-        directory is the parent of its first child's, where `generateSuperTile`
-        expects it.
-
         Returns
         -------
         Path
-            The supertile's directory.
+            What `super_tile_directory` returns for this supertile.
         """
-        if self.tileDir.stem == self.name:
-            return self.tileDir.parent
-        return self.tiles[0].directory.parent
+        return super_tile_directory(self.name, self.tile_dir, self.tiles)
 
     @property
     def total_config_bits(self) -> int:
         """Return the supertile's config bits: switch matrix bits plus BEL bits."""
-        return self.supertile_matrix_config_bits + sum(b.configBit for b in self.bels)
+        return self.supertile_matrix_config_bits + sum(b.config_bit for b in self.bels)
 
     @property
     def supertile_matrix_dir(self) -> Path | None:
@@ -314,12 +364,12 @@ class SuperTile:
     @property
     def max_width(self) -> int:
         """Return the maximum width of the supertile."""
-        return max(len(i) for i in self.tileMap)
+        return max(len(i) for i in self.tile_map)
 
     @property
     def max_height(self) -> int:
         """Return the maximum height of the supertile."""
-        return len(self.tileMap)
+        return len(self.tile_map)
 
     def get_min_die_area(
         self,

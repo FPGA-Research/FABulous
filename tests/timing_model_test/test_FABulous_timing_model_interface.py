@@ -3,7 +3,7 @@
 import pytest
 from pytest_mock import MockerFixture
 
-from fabulous.fabric_cad.timing_model.FABulous_timing_model_interface import (
+from fabulous.fabric_cad.timing_model.fabulous_timing_model_interface import (
     FABulousTimingModelInterface,
 )
 from fabulous.fabric_cad.timing_model.models import (
@@ -40,8 +40,8 @@ def _bel(prefix: str = "LA_") -> Bel:
         },
         "shared": {"UserCLK": (IO.INPUT, 1)},
     }
-    bel.withUserCLK = True
-    bel.belFeatureMap = {"INIT": {}, "INIT[1]": {}, "FF": {}, "IOmux": {}}
+    bel.with_user_clk = True
+    bel.bel_feature_map = {"INIT": {}, "INIT[1]": {}, "FF": {}, "IOmux": {}}
     bel.carry = {
         "C0": {
             IO.INPUT: f"{prefix}Ci",

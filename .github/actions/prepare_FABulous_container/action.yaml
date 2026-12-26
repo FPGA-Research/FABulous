@@ -62,12 +62,12 @@ runs:
           # Fallback to a fixed version if API call fails
           if [ "$VERSION" = "unknown" ] || [ "$VERSION" = "null" ] || [ -z "$VERSION" ]; then
             echo "Warning: Failed to get OSS CAD Suite version from API, using fallback"
-            VERSION="2026-06-29"  # Yosys master broke FABulous; last known-good release
+            VERSION="2026-10-14"
           fi
 
         else
           echo "Get latest known working OSS CAD Suite version."
-          VERSION="2026-06-29"  # Yosys master broke FABulous; last known-good release
+          VERSION="2026-10-14"
         fi
 
         echo "Using OSS CAD Suite version: $VERSION"
@@ -95,7 +95,7 @@ runs:
     - name: Install NVC VHDL simulator
       uses: nickg/setup-nvc@v1
       if: ${{ inputs.install_nvc != 'false' }}
-    - name: Install GHDL mcode nightly
+    - name: Install GHDL mcode
       # GHDL mcode is required to test our fabric.
       # The oss-cad-suite action installs GHDL, but with the LLVM backend, which is much slower for our simulation
       uses: ghdl/setup-ghdl@v1

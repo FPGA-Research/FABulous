@@ -4,10 +4,11 @@ This module defines various enumerations used throughout FABulous for fabric def
 including I/O types, directions, sides, and configuration modes.
 """
 
+from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import Enum, StrEnum
 from functools import total_ordering
-from typing import NamedTuple
+from typing import NamedTuple, Self
 
 
 class IO(Enum):
@@ -53,7 +54,7 @@ class Direction(Enum):
         """Return `True` if `self` precedes `other` in definition order."""
         if not isinstance(other, Direction):
             return NotImplemented
-        members = list(type(self))
+        members = list(Direction)
         return members.index(self) < members.index(other)
 
 
@@ -106,7 +107,7 @@ def grid_at[T](grid: list[list[T | None]], x: int, y: int) -> T | None:
     Parameters
     ----------
     grid : list[list[T | None]]
-        Row-major tile grid (fabric tiles or a supertile tileMap).
+        Row-major tile grid (fabric tiles or a supertile tile_map).
     x : int
         Column index.
     y : int
@@ -162,6 +163,20 @@ class HDLType(StrEnum):
     SYSTEM_VERILOG = "system_verilog"
 
 
+class PnRTool(StrEnum):
+    """Enumeration for the place-and-route tools FABulous can model.
+
+    Names of the built-in place-and-route model backends. The plugin registry
+    is keyed by plain `str`, so a plugin may register a backend whose name is
+    not listed here.
+
+    This enumeration includes the following values:
+    - NEXTPNR: nextpnr's generic/viaduct FABulous architecture
+    """
+
+    NEXTPNR = "nextpnr"
+
+
 class FABulousAttribute(StrEnum):
     """Enumeration for FABulous attributes in the HDL.
 
@@ -186,6 +201,48 @@ class PinSortMode(StrEnum):
     BUS_MAJOR = "bus_major"
     BIT_MINOR = "bit_minor"
     CUSTOM = "custom"
+
+
+class ExpandMode(StrEnum):
+    """Wire range and naming that `Port.expand_port_info` produces."""
+
+    ALL = "all"
+    ALL_INDEXED = "allIndexed"
+    TOP = "Top"
+    TOP_INDEXED = "TopIndexed"
+    AUTO_TOP = "AutoTop"
+    AUTO_TOP_INDEXED = "AutoTopIndexed"
+    SWITCH_MATRIX = "SwitchMatrix"
+    SWITCH_MATRIX_INDEXED = "SwitchMatrixIndexed"
+    AUTO_SWITCH_MATRIX = "AutoSwitchMatrix"
+    AUTO_SWITCH_MATRIX_INDEXED = "AutoSwitchMatrixIndexed"
+
+
+@dataclass
+class PinOrderConfig:
+    """Container describing pin ordering constraints for a segment."""
+
+    min_distance: int | None = None
+    max_distance: int | None = None
+    pins: list[str | int] = field(default_factory=list)
+    sort_mode: PinSortMode = PinSortMode.BUS_MAJOR
+    reverse_result: bool = False
+
+    def __call__(self, pins: list[str | int]) -> Self:
+        """Bind a concrete pin list to this configuration instance."""
+        self.pins = pins
+        return self
+
+    def to_dict(self) -> dict:
+        """Return a serialisable dictionary representation."""
+        pins = list(self.pins)
+        return {
+            "min_distance": self.min_distance,
+            "max_distance": self.max_distance,
+            "pins": pins,
+            "sort_mode": str(self.sort_mode),
+            "reverse_result": self.reverse_result,
+        }
 
 
 class FeatureType(StrEnum):

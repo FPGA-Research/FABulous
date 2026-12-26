@@ -2,17 +2,24 @@
 
 import abc
 from pathlib import Path
+from typing import ClassVar
 
 from loguru import logger
 
-from fabulous.fabric_definition.define import IO
+from fabulous.fabric_definition.define import IO, HDLType
 
 
 class CodeGenerator(abc.ABC):
     """The base class for all code generators."""
 
+    hdl_type: ClassVar[HDLType]
+    """The HDL this generator emits; flows that differ per language dispatch on it."""
+
+    file_extension: ClassVar[str]
+    """Suffix of the files this generator emits, including the dot."""
+
     @property
-    def outFileName(self) -> Path:
+    def out_file_name(self) -> Path:
         """Get the output file path.
 
         Returns
@@ -37,47 +44,46 @@ class CodeGenerator(abc.ABC):
         self._content = []
         self._outFileName = Path()
 
-    def writeToFile(self) -> None:
+    def write_to_file(self) -> None:
         """Write the content to the output file.
 
-        Writes all content strings to the specified output file,
-        filtering out `None` values. Clears content after writing.
+        Writes all content strings to the specified output file.
+        Clears content after writing.
         """
         if self._outFileName == Path():
             logger.critical("OutFileName is not set")
             exit(-1)
         with Path(self._outFileName).open("w") as f:
-            self._content = [i for i in self._content if i is not None]
             f.write("\n".join(self._content))
         self._content = []
 
-    @outFileName.setter
-    def outFileName(self, outFileName: Path) -> None:
+    @out_file_name.setter
+    def out_file_name(self, out_file_name: Path) -> None:
         """Set the output file path.
 
         Parameters
         ----------
-        outFileName : Path
+        out_file_name : Path
             The output file path to set.
         """
-        self._outFileName = outFileName
+        self._outFileName = out_file_name
 
-    def _add(self, line: str, indentLevel: int = 0) -> None:
+    def _add(self, line: str, indent_level: int = 0) -> None:
         """Add a line to the content with optional indentation.
 
         Parameters
         ----------
         line : str
             The line of code to add.
-        indentLevel : int
+        indent_level : int
             The indentation level (each level = 4 spaces). Defaults to 0.
         """
-        if indentLevel == 0:
+        if indent_level == 0:
             self._content.append(line)
         else:
-            self._content.append(f"{' ':<{4 * indentLevel}}" + line)
+            self._content.append(f"{' ':<{4 * indent_level}}" + line)
 
-    def popLastLine(self) -> str:
+    def pop_last_line(self) -> str:
         """Remove and return the last line from content.
 
         Returns
@@ -87,13 +93,17 @@ class CodeGenerator(abc.ABC):
         """
         return self._content.pop()
 
-    def addNewLine(self) -> None:
+    def add_new_line(self) -> None:
         """Add an empty line to the content."""
         self._add("")
 
     @abc.abstractmethod
-    def addComment(
-        self, comment: str, onNewLine: bool = False, end: str = "", indentLevel: int = 0
+    def add_comment(
+        self,
+        comment: str,
+        on_new_line: bool = False,
+        end: str = "",
+        indent_level: int = 0,
     ) -> None:
         """Add a comment to the code.
 
@@ -101,11 +111,11 @@ class CodeGenerator(abc.ABC):
         ----------
         comment : str
             The comment text to add.
-        onNewLine : bool
+        on_new_line : bool
             If True, put the comment on a new line. Defaults to False.
         end : str
             The end token of the comment. Defaults to an empty string "".
-        indentLevel : int
+        indent_level : int
             The level of indentation for the comment. Defaults to 0.
 
         Examples
@@ -118,7 +128,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addHeader(self, name: str, package: str = "", indentLevel: int = 0) -> None:
+    def add_header(self, name: str, package: str = "", indent_level: int = 0) -> None:
         """Add a header to the code.
 
         Parameters
@@ -128,7 +138,7 @@ class CodeGenerator(abc.ABC):
         package : str
             The package used by VHDL. Only useful with VHDL.
             Defaults to an empty string ''.
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -146,14 +156,14 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addHeaderEnd(self, name: str, indentLevel: int = 0) -> None:
+    def add_header_end(self, name: str, indent_level: int = 0) -> None:
         """Add end to header. Only useful with VHDL.
 
         Parameters
         ----------
         name : str
             Name of the module.
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -163,12 +173,12 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addParameterStart(self, indentLevel: int = 0) -> None:
+    def add_parameter_start(self, indent_level: int = 0) -> None:
         """Add start of parameters.
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -181,12 +191,12 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addParameterEnd(self, indentLevel: int = 0) -> None:
+    def add_parameter_end(self, indent_level: int = 0) -> None:
         """Add end of parameters.
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -199,8 +209,8 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addParameter(
-        self, name: str, storageType: str, value: str, indentLevel: int = 0
+    def add_parameter(
+        self, name: str, storage_type: str, value: int | str, indent_level: int = 0
     ) -> None:
         """Add a parameter.
 
@@ -208,11 +218,12 @@ class CodeGenerator(abc.ABC):
         ----------
         name : str
             Name of the parameter.
-        storageType : str
+        storage_type : str
             Type of the parameter. Only useful with VHDL.
-        value : str
-            Value of the parameter.
-        indentLevel : int
+        value : int | str
+            Value of the parameter; a bare integer, or a sized literal such as
+            `"8'b0"` for a vector parameter.
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -225,12 +236,12 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPortStart(self, indentLevel: int = 0) -> None:
+    def add_port_start(self, indent_level: int = 0) -> None:
         """Add start of ports.
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -243,12 +254,12 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPortEnd(self, indentLevel: int = 0) -> None:
+    def add_port_end(self, indent_level: int = 0) -> None:
         """Add end of ports.
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -261,13 +272,13 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPortScalar(
+    def add_port_scalar(
         self,
         name: str,
         io: IO,
         reg: bool = False,
         attribute: str = "",
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a scalar port.
 
@@ -281,7 +292,7 @@ class CodeGenerator(abc.ABC):
             port is a register. Only useful with Verilog.
         attribute: str
             Add a FABulous ATTRIBUTE to the port.
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -294,14 +305,14 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPortVector(
+    def add_port_vector(
         self,
         name: str,
         io: IO,
-        msbIndex: str | int,
+        msb_index: str | int,
         reg: bool = False,
         attribute: str = "",
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a vector port.
 
@@ -311,33 +322,33 @@ class CodeGenerator(abc.ABC):
             Name of the port.
         io : IO
             Direction of the port (input, output, inout).
-        msbIndex : str | int
+        msb_index : str | int
             Index of the MSB of the vector. Can be a string.
         reg : bool
             port is a register. Only useful with Verilog.
         attribute : str
             Add a FABulous ATTRIBUTE to the port.
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
         --------
         Verilog
-            **(* FABulous, ATTRIBUTE *)** **io** **reg** [**msbIndex**:0] **name**
+            **(* FABulous, ATTRIBUTE *)** **io** **reg** [**msb_index**:0] **name**
 
         VHDL
-            **name** : **io** STD_LOGIC_VECTOR(**msbIndex** downto 0); **-- ATTRIBUTE**
+            **name** : **io** STD_LOGIC_VECTOR(**msb_index** downto 0); **-- ATTRIBUTE**
         """
 
     @abc.abstractmethod
-    def addDesignDescriptionStart(self, name: str, indentLevel: int = 0) -> None:
+    def add_design_description_start(self, name: str, indent_level: int = 0) -> None:
         """Add start of design description. Only useful with VHDL.
 
         Parameters
         ----------
         name : str
             Name of the module.
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -347,12 +358,12 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addDesignDescriptionEnd(self, indentLevel: int = 0) -> None:
+    def add_design_description_end(self, indent_level: int = 0) -> None:
         """Add end of design description.
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -365,7 +376,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addConstant(self, name: str, value: str, indentLevel: int = 0) -> None:
+    def add_constant(self, name: str, value: str, indent_level: int = 0) -> None:
         """Add a constant.
 
         Parameters
@@ -374,7 +385,7 @@ class CodeGenerator(abc.ABC):
             Name of the constant.
         value : str
             The value of the constant.
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -387,8 +398,8 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addConnectionScalar(
-        self, name: str, reg: bool = False, indentLevel: int = 0
+    def add_connection_scalar(
+        self, name: str, reg: bool = False, indent_level: int = 0
     ) -> None:
         """Add a scalar connection.
 
@@ -398,7 +409,7 @@ class CodeGenerator(abc.ABC):
             Name of the connection
         reg : bool
             Connection is a register. Only useful with Verilog.
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples
@@ -410,13 +421,13 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addConnectionVector(
+    def add_connection_vector(
         self,
         name: str,
-        startIndex: str | int,
-        endIndex: str | int = 0,
+        start_index: str | int,
+        end_index: str | int = 0,
         reg: bool = False,
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a vector connection.
 
@@ -424,30 +435,30 @@ class CodeGenerator(abc.ABC):
         ----------
         name : str
             Name of the connection
-        startIndex : str | int
+        start_index : str | int
             Start index of the vector.
-        endIndex : str | int
+        end_index : str | int
             End index of the vector. Defaults to 0.
         reg : bool
             Connection is a register. Only useful with Verilog.
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples
         --------
         Verilog:
-            wire/reg [**startIndex**:**end**] **name**;
+            wire/reg [**start_index**:**end**] **name**;
         VHDL:
-            signal **name** : STD_LOGIC_VECTOR( **startIndex** downto **endIndex** );
+            signal **name** : STD_LOGIC_VECTOR( **start_index** downto **end_index** );
         """
 
     @abc.abstractmethod
-    def addLogicStart(self, indentLevel: int = 0) -> None:
+    def add_logic_start(self, indent_level: int = 0) -> None:
         """Add start of logic. Only useful with VHDL.
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples
@@ -459,7 +470,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addLogicEnd(self, indentLevel: int = 0) -> None:
+    def add_logic_end(self, indent_level: int = 0) -> None:
         """Add end of logic. Only useful with VHDL.
 
         Examples
@@ -469,20 +480,20 @@ class CodeGenerator(abc.ABC):
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
         """
 
     @abc.abstractmethod
-    def addInstantiation(
+    def add_instantiation(
         self,
-        compName: str,
-        compInsName: str,
-        portsPairs: list[tuple[str, str]],
-        paramPairs: list[tuple[str, str]] | None = None,
-        emulateParamPairs: list[tuple[str, str]] | None = None,
+        comp_name: str,
+        comp_ins_name: str,
+        ports_pairs: list[tuple[str, str]],
+        param_pairs: list[tuple[str, str]] | None = None,
+        emulate_param_pairs: list[tuple[str, str]] | None = None,
         add_keep: bool = False,
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add an instantiation.
 
@@ -493,32 +504,32 @@ class CodeGenerator(abc.ABC):
 
         Parameters
         ----------
-        compName : str
+        comp_name : str
             Name of the component.
-        compInsName : str
+        comp_ins_name : str
             Name of the component instance.
-        portsPairs : list[tuple[str, str]]
+        ports_pairs : list[tuple[str, str]]
             List of tuples pairing component ports with signals.
-        paramPairs : list[tuple[str, str]] | None
+        param_pairs : list[tuple[str, str]] | None
             List of tuples pairing parameter ports with parameter signals.
             Defaults to None.
-        emulateParamPairs : list[tuple[str, str]] | None
+        emulate_param_pairs : list[tuple[str, str]] | None
             List of parameter signals of the component in emulation mode only.
             Defaults to None.
         add_keep : bool
             Whether to add a FABulous "keep" attribute to the instance.
             Defaults to False.
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
         --------
         Verilog:
-            **compName** **compInsName** # (
-                . **paramPairs[0]** (**paramSignals[0]**),
-                . **paramPairs[1]** (**paramSignals[1]**),
+            **comp_name** **comp_ins_name** # (
+                . **param_pairs[0]** (**paramSignals[0]**),
+                . **param_pairs[1]** (**paramSignals[1]**),
                 ...
-                . **paramPairs[n]** (**paramSignals[n]**)
+                . **param_pairs[n]** (**paramSignals[n]**)
                 ) (
                 . **compPorts[0]** (**signals[0]**),
                 . **compPorts[1]** (**signals[1]**),
@@ -527,12 +538,12 @@ class CodeGenerator(abc.ABC):
             );
 
         VHDL:
-            **compInsName** : **compName**
+            **comp_ins_name** : **comp_name**
                 generic map (
-                    **paramPairs[0]** => **paramSignals[0]**,
-                    **paramPairs[1]** => **paramSignals[1]**,
+                    **param_pairs[0]** => **paramSignals[0]**,
+                    **param_pairs[1]** => **paramSignals[1]**,
                     ...
-                    **paramPairs[i]** => **paramSignals[i]**
+                    **param_pairs[i]** => **paramSignals[i]**
                 )
                 port map (
                     **compPorts[i]** => **signals[i]**,
@@ -542,7 +553,7 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addComponentDeclarationForFile(self, fileName: str) -> int:
+    def add_component_declaration_for_file(self, file_name: str) -> int:
         """Add a component declaration for a file.
 
         Only usefull for VHDL. It copies the entity declaration
@@ -551,7 +562,7 @@ class CodeGenerator(abc.ABC):
 
         Parameters
         ----------
-        fileName : str
+        file_name : str
             Name of the VHDL file.
 
         Returns
@@ -561,13 +572,13 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addRegister(
+    def add_register(
         self,
         reg: str,
-        regIn: str,
+        reg_in: str,
         clk: str = "CLK",
         inverted: bool = False,
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         r"""Add a register.
 
@@ -575,13 +586,13 @@ class CodeGenerator(abc.ABC):
         ----------
         reg : str
             The name of the register.
-        regIn : str
+        reg_in : str
             The input signal of the register.
         clk : str
             The clock signal of the register. Defaults to "UserCLK".
         inverted : bool
             Invert the input signal. Defaults to False.
-        indentLevel : int
+        indent_level : int
             The level of indentation. Defaults to 0.
 
         Examples
@@ -591,7 +602,7 @@ class CodeGenerator(abc.ABC):
 
             always @ (posedge **clk**)
             begin
-                **reg** <= **inv** **regIn**;
+                **reg** <= **inv** **reg_in**;
             end
 
         VHDL:
@@ -600,18 +611,18 @@ class CodeGenerator(abc.ABC):
             process(**clk**)
             begin
                 if **clk**'event and **clk**='1' then
-                        **reg** <= **inv** **regIn**;
+                        **reg** <= **inv** **reg_in**;
                 end if;
             end process;
         """
 
     @abc.abstractmethod
-    def addAssignScalar(
+    def add_assign_scalar(
         self,
         left: str,
-        right: str,
+        right: str | list[str],
         delay: int = 0,
-        indentLevel: int = 0,
+        indent_level: int = 0,
         inverted: bool = False,
     ) -> None:
         """Add a scalar assign statement.
@@ -622,11 +633,12 @@ class CodeGenerator(abc.ABC):
         ----------
         left : str
             The left hand side of the assign statement.
-        right : str
-            The right hand side of the assign statement.
+        right : str | list[str]
+            The right hand side of the assign statement; a list is
+            concatenated in the target language.
         delay : int
             Delay in the assignment. Defaults to 0.
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
         inverted : bool
             Invert **right**. Default False.
@@ -641,13 +653,13 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addAssignVector(
+    def add_assign_vector(
         self,
         left: str,
         right: str,
-        widthL: str | int,
-        widthR: str | int,
-        indentLevel: int = 0,
+        width_l: str | int,
+        width_r: str | int,
+        indent_level: int = 0,
         inverted: bool = False,
     ) -> None:
         """Add a vector assign statement.
@@ -658,11 +670,11 @@ class CodeGenerator(abc.ABC):
             The left hand side of the assign statement.
         right : str
             The right hand side of the assign statement.
-        widthL : str | int
+        width_l : str | int
             The start index of the vector.
-        widthR : str | int
+        width_r : str | int
             The end index of the vector.
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
         inverted : bool
             Invert **right**. Default False.
@@ -670,66 +682,66 @@ class CodeGenerator(abc.ABC):
         Examples
         --------
         Verilog:
-            assign **left** = **right** [**widthL**:**widthR**];
+            assign **left** = **right** [**width_l**:**width_r**];
 
         VHDL:
-            **left** <= **right** ( **widthL** downto *widthR* );
+            **left** <= **right** ( **width_l** downto *width_r* );
         """
 
     @abc.abstractmethod
-    def addMuxAssign(
+    def add_mux_assign(
         self,
         output: str,
-        inputVector: str,
-        selectVector: str,
-        selectLow: int,
-        selectWidth: int,
+        input_vector: str,
+        select_vector: str,
+        select_low: int,
+        select_width: int,
         delay: int = 0,
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Assign a behavioral multiplexer output from a select slice.
 
-        Drives **output** with the element of **inputVector** chosen by the
-        ``selectWidth``-bit slice of **selectVector** starting at bit
-        **selectLow**. Each backend emits the indexing in its own syntax: a
+        Drives **output** with the element of **input_vector** chosen by the
+        ``select_width``-bit slice of **select_vector** starting at bit
+        **select_low**. Each backend emits the indexing in its own syntax: a
         Verilog vector index, a VHDL ``to_integer(unsigned(...))`` conversion.
 
         Parameters
         ----------
         output : str
             The signal driven with the selected input.
-        inputVector : str
+        input_vector : str
             The concatenated mux inputs being indexed.
-        selectVector : str
+        select_vector : str
             The vector holding the select bits (e.g. ``ConfigBits``).
-        selectLow : int
-            Index of the lowest select bit within **selectVector**.
-        selectWidth : int
+        select_low : int
+            Index of the lowest select bit within **select_vector**.
+        select_width : int
             Number of select bits.
         delay : int
             Delay in the assignment. Defaults to 0.
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples
         --------
         Verilog:
-            assign **output** = **inputVector**[**selectVector**[high:low]];
+            assign **output** = **input_vector**[**select_vector**[high:low]];
 
         VHDL:
-            **output** <= **inputVector**(to_integer(unsigned(
-            **selectVector**(high downto low)))) after **delay** ps;
+            **output** <= **input_vector**(to_integer(unsigned(
+            **select_vector**(high downto low)))) after **delay** ps;
         """
 
     @abc.abstractmethod
-    def addPreprocIfDef(self, macro: str, indentLevel: int = 0) -> None:
+    def add_preproc_if_def(self, macro: str, indent_level: int = 0) -> None:
         r"""Add a preprocessor "ifdef".
 
         Parameters
         ----------
         macro : str
             The macro to check for.
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples
@@ -742,14 +754,14 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPreprocIfNotDef(self, macro: str, indentLevel: int = 0) -> None:
+    def add_preproc_if_not_def(self, macro: str, indent_level: int = 0) -> None:
         r"""Add a preprocessor "ifndef".
 
         Parameters
         ----------
         macro : str
             The macro to check for.
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples
@@ -762,12 +774,12 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPreprocElse(self, indentLevel: int = 0) -> None:
+    def add_preproc_else(self, indent_level: int = 0) -> None:
         r"""Add a preprocessor "else".
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples
@@ -780,12 +792,12 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addPreprocEndif(self, indentLevel: int = 0) -> None:
+    def add_preproc_endif(self, indent_level: int = 0) -> None:
         r"""Add a preprocessor "endif".
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples
@@ -798,19 +810,19 @@ class CodeGenerator(abc.ABC):
         """
 
     @abc.abstractmethod
-    def addBelMapAttribute(
-        self, configBitValues: list[tuple[str, int]], indentLevel: int = 0
+    def add_bel_map_attribute(
+        self, config_bit_values: list[tuple[str, int]], indent_level: int = 0
     ) -> None:
         r"""Add a BelMap.
 
         Parameters
         ----------
-        configBitValues : list[tuple[str, int]]
+        config_bit_values : list[tuple[str, int]]
             The list of config bit value information.
             Each config bit should have a name and number of bits
             Should be sorted by number list is equal to NoConfigBits map.
 
-        indentLevel : int
+        indent_level : int
             The indentation Level. Defaults to 0.
 
         Examples

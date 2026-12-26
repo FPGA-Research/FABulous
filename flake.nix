@@ -37,18 +37,6 @@
       url = "https://github.com/ghdl/ghdl/releases/download/v6.0.0/ghdl-llvm-jit-6.0.0-macos15-aarch64.tar.gz";
       flake = false;
     };
-    yosys-src = {
-      url = "git+https://github.com/YosysHQ/yosys?submodules=1";
-      flake = false;
-    };
-    # ghdl-yosys-plugin tracks ghdl master and has no GitHub releases, only a
-    # `ghdl-v<X>` tag that lines up with each ghdl release. Pin to the tag
-    # matching our ghdl-bin version; bumping ghdl-bin should bump this in
-    # lockstep.
-    ghdl-yosys-plugin-src = {
-      url = "github:ghdl/ghdl-yosys-plugin/ghdl-v6.0.0";
-      flake = false;
-    };
     nextpnr-src = {
       url = "github:YosysHQ/nextpnr";
       flake = false;
@@ -76,8 +64,6 @@
       librelane,
       ghdl-bin-x86_64-linux,
       ghdl-bin-aarch64-darwin,
-      yosys-src,
-      ghdl-yosys-plugin-src,
       nextpnr-src,
       fabulator-src,
       pyproject-nix,
@@ -129,6 +115,19 @@
             nix-eda.overlays.default
             devshell-overlay.overlays.default
             librelane.overlays.default
+            (
+              final: prev:
+              lib.optionalAttrs (system == "aarch64-linux") {
+                ghdl-llvm = final.callPackage ./nix/tools/ghdl-llvm.nix { inherit (prev) ghdl-llvm; };
+                # nix-eda does not list aarch64 Linux, so librelane's Yosys would
+                # lack the GHDL plugin that VHDL user designs need.
+                yosys-ghdl = prev.yosys-ghdl.overrideAttrs (old: {
+                  meta = old.meta // {
+                    platforms = [ system ];
+                  };
+                });
+              }
+            )
           ];
         }
       );
@@ -142,8 +141,6 @@
             srcs = {
               ghdl-linux-bin = ghdl-bin-x86_64-linux;
               ghdl-darwin-bin = ghdl-bin-aarch64-darwin;
-              yosys = yosys-src;
-              ghdl-yosys-plugin = ghdl-yosys-plugin-src;
               nextpnr = nextpnr-src;
               fabulator = fabulator-src;
             };
@@ -158,13 +155,12 @@
             in
             platforms == [ ] || (builtins.elem system platforms);
           toolPackages = [
-            pkgs.uv
             pkgs.which
             pkgs.git
             pkgs.fish
             pkgs.zsh
+            pkgs.tcsh
             pkgs.gtkwave
-            customPkgs.yosys
             customPkgs.nextpnr
             customPkgs.fabulator
             customPkgs.ghdl
@@ -185,12 +181,6 @@
             ;
           # Runtime environment shared by the wrapped package and the dev shells.
           envVars = {
-            # Tells FABulous the nix yosys binary is named fab-yosys.
-            FAB_YOSYS_PATH = "fab-yosys";
-            # libghdl, dlopen'd by the yosys ghdl plugin, can't derive its own
-            # install prefix (only the ghdl binary can), so it needs this to
-            # find the IEEE libraries.
-            GHDL_PREFIX = "${customPkgs.ghdl}/lib/ghdl";
             # Silence known third-party import warnings (fasm, textX).
             PYTHONWARNINGS = "ignore:Importing fasm.parse_fasm:RuntimeWarning,ignore:Falling back on slower textX parser implementation:RuntimeWarning";
           };

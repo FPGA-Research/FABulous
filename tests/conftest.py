@@ -30,6 +30,7 @@ from fabulous.fabric_definition.tile import Tile
 from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
 from fabulous.fabulous_repl.helper import create_project, setup_logger
 from fabulous.fabulous_settings import init_context, reset_context
+from fabulous.plugins.manager import PluginManager
 
 VERILOG_SOURCE_PATH = (
     Path(__file__).parent.parent
@@ -214,16 +215,16 @@ def make_empty_tile(
     name: str,
     ports: list[TilePort] | None = None,
     *,
-    tileDir: Path = Path(),
-    matrixDir: Path = Path(),
-    pinOrderConfig: dict | None = None,
+    tile_dir: Path = Path(),
+    matrix_dir: Path = Path(),
+    pin_order_config: dict | None = None,
     config_bits: int = 0,
     frame_bits_per_row: int = FRAME_BITS_PER_ROW,
     max_frames_per_col: int = MAX_FRAMES_PER_COL,
 ) -> Tile:
-    """Build a minimal Tile usable inside a SuperTile.tileMap.
+    """Build a minimal Tile usable inside a SuperTile.tile_map.
 
-    Passing `pinOrderConfig={}` skips the GDS pin-order import; the `None`
+    Passing `pin_order_config={}` skips the GDS pin-order import; the `None`
     default preserves the original behaviour for callers that don't care.
     `config_bits` sets the switch matrix's declared config-bit count and gives
     the tile the default mapping of those bits.
@@ -232,13 +233,13 @@ def make_empty_tile(
         name=name,
         ports=ports or [],
         bels=[],
-        tileDir=tileDir,
+        tile_dir=tile_dir,
         switch_matrix=SwitchMatrix(
-            matrix_file=matrixDir, connections={}, hdl_config_bits=config_bits or None
+            matrix_file=matrix_dir, connections={}, hdl_config_bits=config_bits or None
         ),
         gen_ios=[],
-        userCLK=False,
-        pinOrderConfig=pinOrderConfig,
+        user_clk=False,
+        pin_order_config=pin_order_config,
         config_mem=ConfigMem.default(
             config_bits,
             frame_bits_per_row=frame_bits_per_row,
@@ -256,14 +257,14 @@ def make_muladd_bel(internal: list[tuple[str, IO]], *, prefix: str = "SUPER_") -
         module_name="MULADD",
         internal=internal,
         external=[],
-        configPort=[],
-        sharedPort=[],
-        configBit=0,
-        belMap={},
-        userCLK=False,
+        config_port=[],
+        shared_port=[],
+        config_bit=0,
+        bel_map={},
+        user_clk=False,
         ports_vectors={},
         carry={},
-        localShared={},
+        local_shared={},
     )
 
 
@@ -345,34 +346,19 @@ def normalize_and_check_for_errors(caplog_text: str) -> list[str]:
     return log
 
 
-def make_fabric_from_grid(grid: list[list[Tile | None]]) -> Fabric:
-    """Build a real Fabric from a row-major grid of Tile/None positions.
-
-    `numberOfRows`/`numberOfColumns` are derived from the grid shape and
-    `tileDic`` gets one entry per distinct tile name, so the fabric behaves
-    like a CSV-parsed one without going through the parser.
-
-    Parameters
-    ----------
-    grid : list[list[Tile | None]]
-        Row-major tile placement; `None` marks an empty (NULL) cell.
-
-    Returns
-    -------
-    Fabric
-        A real Fabric populated from the grid.
-    """
+def make_fabric_from_grid(grid: list[list[Tile | None]], *, fabric_dir: Path) -> Fabric:
+    """Build a CSV-like Fabric from a row-major grid; `None` is a NULL cell."""
     tile_dic: dict[str, Tile] = {}
     for row in grid:
         for tile in row:
             if tile is not None:
                 tile_dic.setdefault(tile.name, tile)
     return Fabric(
-        fabric_dir=Path("/tmp"),
+        fabric_dir=fabric_dir,
         tile=grid,
-        numberOfRows=len(grid),
-        numberOfColumns=len(grid[0]) if grid else 0,
-        tileDic=tile_dic,
+        number_of_rows=len(grid),
+        number_of_columns=len(grid[0]) if grid else 0,
+        tile_dic=tile_dic,
     )
 
 
@@ -398,7 +384,9 @@ def fabulous_test_environment(
     monkeypatch.setenv("FAB_ROOT", fabulous_root)
     monkeypatch.setenv("FABULOUS_TESTING", "TRUE")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(Path, "home", lambda _: tmp_path)
+    # `Path.home` is a classmethod: a bare lambda breaks `Path.home()`, which the
+    # timing tools call for their scratch files.
+    monkeypatch.setattr(Path, "home", classmethod(lambda _: tmp_path))
     monkeypatch.setattr(
         fabulous.fabulous_settings, "FAB_USER_CONFIG_DIR", fake_user_config_dir
     )
@@ -447,10 +435,27 @@ def fabulous_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return make_default_project(tmp_path, monkeypatch)
 
 
+def use_core_only_plugins(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Restrict a REPL built after this call to the built-in plugins.
+
+    Full discovery would pick up whatever plugins happen to be installed in the
+    developer's environment, so a test result would depend on the machine.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        The patcher whose scope the restriction lasts for.
+    """
+    monkeypatch.setattr(
+        PluginManager, "create", lambda *_a, **_kw: PluginManager.core_only()
+    )
+
+
 @pytest.fixture
-def cli(fabulous_project: Path) -> FABulousREPL:
+def cli(fabulous_project: Path, monkeypatch: pytest.MonkeyPatch) -> FABulousREPL:
     """Create a FABulous CLI instance bound to ``fabulous_project``."""
     init_context(fabulous_project)
+    use_core_only_plugins(monkeypatch)
     cli = FABulousREPL(
         "verilog",
         force=False,

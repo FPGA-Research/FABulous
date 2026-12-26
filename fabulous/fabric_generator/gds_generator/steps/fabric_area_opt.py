@@ -5,7 +5,7 @@ from collections import defaultdict
 from concurrent.futures import Future
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, override
 
 import numpy as np
 from librelane.config.config import Config
@@ -23,6 +23,7 @@ from pymoo.termination.max_gen import MaximumGenerationTermination
 
 from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_generator.gds_generator.helper import round_up_decimal
+from fabulous.fabric_generator.gds_generator.registry import register_step
 from fabulous.fabric_generator.gds_generator.steps.tile_area_opt import OptMode
 
 
@@ -114,33 +115,33 @@ class NLPTileProblem(ElementwiseProblem):
             return (max(pin_w, obs_w), max(pin_h, obs_h))
 
         tile_min: dict[str, tuple[float, float]] = {}
-        for tile in fabric.tileDic.values():
-            if tile.partOfSuperTile:
+        for tile in fabric.tile_dic.values():
+            if tile.part_of_super_tile:
                 continue
             tile_min[tile.name] = _combined_min(tile.name)
 
         # SuperTile components derive bounds from the SuperTile minimum
         # and from row/column neighbors
-        for supertile in fabric.superTileDic.values():
+        for supertile in fabric.super_tile_dic.values():
             st_min_w, st_min_h = _combined_min(supertile.name)
-            first_row = supertile.tileMap[0] if supertile.tileMap else []
+            first_row = supertile.tile_map[0] if supertile.tile_map else []
             n_cols = sum(1 for t in first_row if t is not None)
             n_rows = sum(
                 1
-                for row in supertile.tileMap
+                for row in supertile.tile_map
                 if row and any(t is not None for t in row)
             )
             if n_cols == 0 or n_rows == 0:
                 continue
 
             # Ensure all component tiles have an entry before updating
-            for row in supertile.tileMap:
+            for row in supertile.tile_map:
                 for component_tile in row:
                     if component_tile is not None:
                         tile_min.setdefault(component_tile.name, (1.0, 1.0))
 
             # Update height bounds from row neighbors
-            for row in supertile.tileMap:
+            for row in supertile.tile_map:
                 for component_tile in row:
                     if component_tile is None:
                         continue
@@ -155,10 +156,13 @@ class NLPTileProblem(ElementwiseProblem):
 
             # Update width bounds from column neighbors
             for col_idx in range(supertile.max_width):
-                for row in supertile.tileMap:
-                    if col_idx >= len(row) or row[col_idx] is None:
+                for row in supertile.tile_map:
+                    if col_idx >= len(row):
                         continue
-                    name = row[col_idx].name
+                    col_tile = row[col_idx]
+                    if col_tile is None:
+                        continue
+                    name = col_tile.name
                     neighbors = self._find_sharing_tiles(name, self.tile_column_set)
                     neighbor_w = max(
                         (tile_min[n][0] for n in neighbors if n in tile_min),
@@ -217,14 +221,14 @@ class NLPTileProblem(ElementwiseProblem):
             if len(samples) >= 2:
                 continue
 
-            is_supertile = tile.name in self.fabric.superTileDic
+            is_supertile = tile.name in self.fabric.super_tile_dic
             if is_supertile:
-                supertile = self.fabric.superTileDic[tile.name]
-                first_row = supertile.tileMap[0] if supertile.tileMap else []
+                supertile = self.fabric.super_tile_dic[tile.name]
+                first_row = supertile.tile_map[0] if supertile.tile_map else []
                 n_cols = sum(1 for t in first_row if t is not None)
                 n_rows = sum(
                     1
-                    for row in supertile.tileMap
+                    for row in supertile.tile_map
                     if row and any(t is not None for t in row)
                 )
                 if n_cols == 0 or n_rows == 0:
@@ -244,7 +248,7 @@ class NLPTileProblem(ElementwiseProblem):
             if is_supertile:
                 per_row_h = sample_h / n_rows
                 per_col_w = sample_w / n_cols
-                for row in supertile.tileMap:
+                for row in supertile.tile_map:
                     for component in row:
                         if component is None:
                             continue
@@ -279,8 +283,8 @@ class NLPTileProblem(ElementwiseProblem):
             )
 
         xu = xl * 3.0  # upper bound safety floor
-        for tile in fabric.tileDic.values():
-            if tile.partOfSuperTile:
+        for tile in fabric.tile_dic.values():
+            if tile.part_of_super_tile:
                 continue
             required = self.min_areas.get(tile.name, 0.0) * (1.0 + self.area_margin)
             if required <= 0:
@@ -323,8 +327,8 @@ class NLPTileProblem(ElementwiseProblem):
         # One representative (col, row) per tile type; all positions in the
         # same row/col group share identical dimensions.
         tile_constraints: list[tuple[str, int, int]] = []
-        for tile in fabric.tileDic.values():
-            if tile.partOfSuperTile:
+        for tile in fabric.tile_dic.values():
+            if tile.part_of_super_tile:
                 continue
             rows = self.tile_row_set[tile.name]
             cols = self.tile_column_set[tile.name]
@@ -332,14 +336,14 @@ class NLPTileProblem(ElementwiseProblem):
                 tile_constraints.append((tile.name, min(cols), min(rows)))
 
         supertile_constraints: list[tuple[str, list[int], list[int]]] = []
-        for supertile in fabric.superTileDic.values():
+        for supertile in fabric.super_tile_dic.values():
             st_cols = [
                 min(self.tile_column_set[tile.name])
-                for tile in (supertile.tileMap[0] if supertile.tileMap else [])
+                for tile in (supertile.tile_map[0] if supertile.tile_map else [])
                 if tile is not None
             ]
             st_rows: list[int] = []
-            for row in supertile.tileMap:
+            for row in supertile.tile_map:
                 first_tile = (
                     next((t for t in row if t is not None), None) if row else None
                 )
@@ -572,7 +576,7 @@ class NLPTileProblem(ElementwiseProblem):
         out["G"] = np.array(result, dtype=float)
 
 
-@Step.factory.register()
+@register_step
 class FabricAreaOptimisation(Step):
     """LibreLane step for NLP optimisation of tile dimensions.
 
@@ -756,7 +760,13 @@ class FabricAreaOptimisation(Step):
         n_row_vars = len(set(problem.row_groups.values()))
 
         class RoundRepair(Repair):
-            def _do(self, _problem: Any, X: np.ndarray, **_kwargs: Any) -> np.ndarray:  # noqa: ANN401
+            @override
+            def _do(
+                self,
+                problem: Any,  # noqa: ANN401, ARG002
+                X: np.ndarray,
+                **kwargs: Any,  # noqa: ANN401, ARG002
+            ) -> np.ndarray:
                 """Round variables to nearest grid pitch."""
                 for j in range(X.shape[0]):
                     for i in range(X.shape[1]):
@@ -817,8 +827,8 @@ class FabricAreaOptimisation(Step):
             row = min(problem.tile_row_set[tile_name])
             return Decimal(problem.get_row_height(res.X, row)).quantize(quant)
 
-        for tile in fabric.tileDic.values():
-            if tile.partOfSuperTile:
+        for tile in fabric.tile_dic.values():
+            if tile.part_of_super_tile:
                 continue
             result_dict[tile.name] = (
                 zero,
@@ -827,15 +837,15 @@ class FabricAreaOptimisation(Step):
                 quantized_height(tile.name),
             )
 
-        for supertile in fabric.superTileDic.values():
+        for supertile in fabric.super_tile_dic.values():
             total_w = zero
-            if supertile.tileMap:
-                for tile in supertile.tileMap[0]:
+            if supertile.tile_map:
+                for tile in supertile.tile_map[0]:
                     if tile is not None:
                         total_w += quantized_width(tile.name)
 
             total_h = zero
-            for row_tiles in supertile.tileMap:
+            for row_tiles in supertile.tile_map:
                 first_tile = (
                     next((t for t in row_tiles if t is not None), None)
                     if row_tiles

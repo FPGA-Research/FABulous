@@ -9,7 +9,7 @@ Three layers of coverage:
 * Bit-offset tests: ``generate_bitstream_spec`` assigns configuration-bit offsets
   while iterating a tile's BEL feature map, switch-matrix sources, and wire
   list. Those offsets must mirror the order in which the fabric HDL wires its
-  config bits: ``genTileSwitchMatrix`` walks ``parseMatrix``'s connections in
+  config bits: ``gen_tile_switch_matrix`` walks ``parse_matrix``'s connections in
   insertion order and assigns ``ConfigBits`` positions accordingly, so the spec
   has to follow the same insertion order to stay aligned with the generated
   hardware.
@@ -37,27 +37,16 @@ from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
 from tests.conftest import make_empty_tile, make_fabric_from_grid, run_cmd
 
 
-def _fabric_from_bits(grid: list[list[int | None]]) -> Fabric:
-    """Build a real Fabric from a grid of per-tile config-bit counts.
-
-    Parameters
-    ----------
-    grid : list[list[int | None]]
-        Per-tile ``globalConfigBits``; ``None`` marks an empty (NULL) cell.
-
-    Returns
-    -------
-    Fabric
-        A real Fabric whose tiles report the requested config-bit counts.
-    """
-    tile_grid: list[list[object]] = [
+def _fabric_from_bits(grid: list[list[int | None]], *, fabric_dir: Path) -> Fabric:
+    """Build a Fabric from per-tile config-bit counts; `None` is a NULL cell."""
+    tile_grid: list[list[Tile | None]] = [
         [
             None if bits is None else make_empty_tile(f"T{y}_{x}", config_bits=bits)
             for x, bits in enumerate(row)
         ]
         for y, row in enumerate(grid)
     ]
-    return make_fabric_from_grid(tile_grid)
+    return make_fabric_from_grid(tile_grid, fabric_dir=fabric_dir)
 
 
 @pytest.mark.parametrize(
@@ -76,23 +65,23 @@ def _fabric_from_bits(grid: list[list[int | None]]) -> Fabric:
     ],
 )
 def test_border_rows_have_config_bits(
-    grid: list[list[int | None]], expected: bool
+    grid: list[list[int | None]], expected: bool, tmp_path: Path
 ) -> None:
     """Border-row detection flags config bits in the top or bottom row only."""
-    fabric = _fabric_from_bits(grid)
+    fabric = _fabric_from_bits(grid, fabric_dir=tmp_path)
     assert border_rows_have_config_bits(fabric) is expected
 
 
-def test_border_rows_have_config_bits_empty_fabric() -> None:
+def test_border_rows_have_config_bits_empty_fabric(tmp_path: Path) -> None:
     """An empty tile grid reports no border config bits."""
-    fabric = make_fabric_from_grid([])
+    fabric = make_fabric_from_grid([], fabric_dir=tmp_path)
     assert border_rows_have_config_bits(fabric) is False
 
 
-def test_border_rows_have_config_bits_interior_ignored() -> None:
+def test_border_rows_have_config_bits_interior_ignored(tmp_path: Path) -> None:
     """Config bits confined to interior rows never flip the flag on."""
-    grid = [[0, 0, 0]] + [[127, 127, 127]] * 5 + [[0, 0, 0]]
-    fabric = _fabric_from_bits(grid)
+    grid: list[list[int | None]] = [[0, 0, 0]] + [[127, 127, 127]] * 5 + [[0, 0, 0]]
+    fabric = _fabric_from_bits(grid, fabric_dir=tmp_path)
     assert border_rows_have_config_bits(fabric) is False
 
 
@@ -100,7 +89,7 @@ def test_border_rows_have_config_bits_interior_ignored() -> None:
 def generated_fabric(cli: FABulousREPL) -> Fabric:
     """Return the fully generated demo fabric bound to the CLI fixture."""
     run_cmd(cli, "gen_fabric")
-    return cli.fabulousAPI.fabric
+    return cli.fabulous_api.fabric
 
 
 def _all_tile_locations(fabric: Fabric) -> set[str]:
@@ -112,11 +101,11 @@ def test_the_memory_the_tile_carries_is_the_one_generated_and_specified(
     cli: FABulousREPL,
 ) -> None:
     """A non-default mapping on the tile drives both its HDL and its bitstream."""
-    fabric = cli.fabulousAPI.fabric
-    tile = fabric.tileDic["LUT4AB"]
+    fabric = cli.fabulous_api.fabric
+    tile = fabric.tile_dic["LUT4AB"]
 
     # The spec refuses a tile whose mapping was never generated.
-    run_cmd(cli, f"gen_config_mem {' '.join(sorted(fabric.tileDic))}")
+    run_cmd(cli, f"gen_config_mem {' '.join(sorted(fabric.tile_dic))}")
     default_spec = generate_bitstream_spec(fabric)
 
     # Same crosspoints, bit order reversed from the default.
@@ -139,12 +128,12 @@ def test_the_memory_the_tile_carries_is_the_one_generated_and_specified(
     assert remapped_spec["TileSpecs"][location] != default_spec["TileSpecs"][location]
 
 
-def test_a_chain_fabric_is_specified_without_a_frame_map() -> None:
+def test_a_chain_fabric_is_specified_without_a_frame_map(tmp_path: Path) -> None:
     """A chain fabric's specification has a tile map and no frame map."""
-    fabric = _fabric_from_bits([[4, 4]])
-    fabric.configBitMode = ConfigBitMode.FLIPFLOP_CHAIN
-    for tile in fabric.tileDic.values():
-        tile.config_mem = None
+    fabric = _fabric_from_bits([[4, 4]], fabric_dir=tmp_path)
+    fabric.config_bit_mode = ConfigBitMode.FLIPFLOP_CHAIN
+    for tile in fabric.tile_dic.values():
+        tile.config_mem = empty_config_mem(tile.config_mem.source)
 
     spec = generate_bitstream_spec(fabric)
 
@@ -152,10 +141,9 @@ def test_a_chain_fabric_is_specified_without_a_frame_map() -> None:
     assert spec["FrameMap"] == {}
 
 
-def test_a_tile_with_no_configuration_bits_needs_no_mapping() -> None:
+def test_a_tile_with_no_configuration_bits_needs_no_mapping(tmp_path: Path) -> None:
     """A tile with no configuration bits needs no mapping."""
-    fabric = _fabric_from_bits([[0]])
-    fabric.tileDic["T0_0"].config_mem = None
+    fabric = _fabric_from_bits([[0]], fabric_dir=tmp_path)
 
     spec = generate_bitstream_spec(fabric)
 
@@ -168,13 +156,13 @@ def test_spec_is_internally_consistent(generated_fabric: Fabric) -> None:
     spec = generate_bitstream_spec(fabric)
 
     arch = spec["ArchSpecs"]
-    assert arch["FrameBitsPerRow"] == fabric.frameBitsPerRow
-    assert arch["MaxFramesPerCol"] == fabric.maxFramesPerCol
-    assert arch["FrameSelectWidth"] == fabric.frameSelectWidth
+    assert arch["FrameBitsPerRow"] == fabric.frame_bits_per_row
+    assert arch["MaxFramesPerCol"] == fabric.max_frames_per_col
+    assert arch["FrameSelectWidth"] == fabric.frame_select_width
     assert arch["DesyncBit"] == fabric.desync_flag
     # the flag must mirror the detector on the actual fabric
     assert arch["IncludeBorderRows"] == border_rows_have_config_bits(fabric)
-    assert arch["MultiClkDomains"] == fabric.multiClkDomains
+    assert arch["MultiClkDomains"] == fabric.multi_clk_domains
 
     # TileMap covers the whole grid; NULL cells are mapped but carry no specs
     assert set(spec["TileMap"]) == _all_tile_locations(fabric)
@@ -192,7 +180,7 @@ def test_spec_is_internally_consistent(generated_fabric: Fabric) -> None:
     assert set(spec["FrameMap"]) == grid_names
 
     # every config bit resolves to a real frame position (no unassigned -1 leaks)
-    max_bit = fabric.frameBitsPerRow * fabric.maxFramesPerCol
+    max_bit = fabric.frame_bits_per_row * fabric.max_frames_per_col
     for loc, features in spec["TileSpecs"].items():
         for feature, bits in features.items():
             for bit_index in bits:
@@ -216,7 +204,7 @@ def test_multi_clk_domains_defaults_off(generated_fabric: Fabric) -> None:
 def test_multi_clk_domains_flag_propagates(generated_fabric: Fabric) -> None:
     """Setting the fabric flag propagates into the spec's ArchSpecs."""
     fabric = generated_fabric
-    fabric.multiClkDomains = True
+    fabric.multi_clk_domains = True
     spec = generate_bitstream_spec(fabric)
     assert spec["ArchSpecs"]["MultiClkDomains"] is True
 
@@ -228,7 +216,7 @@ def test_config_tile_in_border_row_sets_flag(generated_fabric: Fabric) -> None:
         tile
         for row in fabric.tile
         for tile in row
-        if tile is not None and tile.globalConfigBits > 0
+        if tile is not None and tile.global_config_bits > 0
     )
     # replace a placed cell in the top border row with the config-bearing tile
     top_row = fabric.tile[0]
@@ -253,7 +241,7 @@ _DESTS = ["D0", "D1"]
 
 # Three BEL features consuming four config bits (F_B is a two-bit feature) plus
 # two switch-matrix sources consuming one control bit each => 6 global config
-# bits, matching matrixConfigBits (2) + bel.configBit (4).
+# bits, matching matrixConfigBits (2) + bel.config_bit (4).
 _FEATURE_MAP = {
     "F_A": {0: {0: "1"}},
     "F_B": {0: {0: "0", 1: "1"}},
@@ -352,38 +340,38 @@ def _build_fabric(
         module_name="LUTA",
         internal=[],
         external=[],
-        configPort=[],
-        sharedPort=[],
-        configBit=4,
-        belMap=feature_map,
-        userCLK=False,
+        config_port=[],
+        shared_port=[],
+        config_bit=4,
+        bel_map=feature_map,
+        user_clk=False,
         ports_vectors={},
         carry={},
-        localShared={},
+        local_shared={},
     )
 
     tile = Tile(
         name=_TILE_NAME,
         ports=[],
         bels=[bel],
-        tileDir=tile_dir / f"{_TILE_NAME}.csv",
+        tile_dir=tile_dir / f"{_TILE_NAME}.csv",
         switch_matrix=SwitchMatrix.from_file(matrix_path, _TILE_NAME),
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
         gen_ios=[],
-        userCLK=False,
+        user_clk=False,
     )
-    tile.wireList = wires
+    tile.wire_list = wires
 
     fabric = Fabric(fabric_dir=root)
     fabric.tile = [[tile]]
-    fabric.tileDic = {tile.name: tile}
+    fabric.tile_dic = {tile.name: tile}
     tile.config_mem = ConfigMem.from_csv(
         tile_dir / f"{_TILE_NAME}_ConfigMem.csv",
         frame_bits_per_row=_FRAME_BITS,
         max_frames_per_col=_MAX_FRAMES,
     )
-    fabric.numberOfRows = 1
-    fabric.numberOfColumns = 1
+    fabric.number_of_rows = 1
+    fabric.number_of_columns = 1
     return fabric
 
 
@@ -444,3 +432,29 @@ def test_bitstream_spec_assigns_bit_offsets_in_insertion_order(
     # Immutable wires emit empty bit maps.
     assert tile_spec["W_A.W_B"] == {}
     assert tile_spec["W_C.W_D"] == {}
+
+
+def test_bitstream_spec_selects_one_input_of_a_repeated_constant(
+    tmp_path: Path,
+) -> None:
+    """A mux padded with repeated `GND0` gets one select code for `GND0`.
+
+    The 4-input mux takes offsets 4..5, physical positions 27 (LSB) and 26.
+    Code 2 selects input 2, which is `GND0`.
+    """
+    fabric = _build_fabric(
+        tmp_path,
+        "padded",
+        feature_map=_FEATURE_MAP,
+        sources=_SOURCES,
+        wires=[],
+    )
+    fabric.tile_dic[_TILE_NAME].switch_matrix = SwitchMatrix(
+        matrix_file=Path(), connections={"S0": ["D0", "GND0", "GND0", "D1"]}
+    )
+
+    tile_spec = generate_bitstream_spec(fabric)["TileSpecs"]["X0Y0"]
+
+    assert tile_spec["D0.S0"] == {27: "0", 26: "0"}
+    assert tile_spec["GND0.S0"] == {27: "0", 26: "1"}
+    assert tile_spec["D1.S0"] == {27: "1", 26: "1"}

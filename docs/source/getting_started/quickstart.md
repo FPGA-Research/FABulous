@@ -2,7 +2,7 @@
 
 # Quick start
 
-This guide walks you through installing FABulous, generating a fabric, and producing a bitstream in under five minutes. For detailed installation options see the [Installation section](#install).
+This guide walks you through installing FABulous, generating a fabric, and producing a bitstream in under five minutes. For detailed installation options see the [Installation section](#installation-method).
 
 ## 1. Install FABulous
 
@@ -12,11 +12,12 @@ Install [uv](https://github.com/astral-sh/uv) (if you don't have it already), th
 # Install uv (Linux/macOS)
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# Install FABulous
-uv tool install fabulous-fpga
+# Install FABulous (along with bundled task and bit_gen executables)
+uv tool install --managed-python \
+  --with-executables-from go-task-bin,fabulous-bit-gen fabulous-fpga
 ```
 
-If you already have [pipx](https://pipx.pypa.io/) installed, `pipx install fabulous-fpga` works as well.
+`--managed-python` makes uv use its own Python build, which includes the tkinter module FABulous needs, rather than a system Python that may lack it. If `task` or `bit_gen` is already installed globally, omit the corresponding package from `--with-executables-from`.
 
 Verify the installation:
 
@@ -25,7 +26,7 @@ FABulous --version
 ```
 
 :::{tip}
-See the [Installation section](#install) for alternative methods (venv, Docker, Nix) and platform-specific instructions.
+See the [Installation section](#installation-method) for alternative methods (venv, Docker, Nix) and platform-specific instructions.
 :::
 
 ## 2. Install CAD tools

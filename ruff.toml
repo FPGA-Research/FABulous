@@ -58,7 +58,6 @@ target-version = "py312"
 # - RET: flake8 return
 # - SLF: flake8 self
 # - TID: flake8 tidy imports
-# - TC: flake8 type-checking
 # - FURB: REFURB
 # - UP: flake8 unused
 # - BLE: flake8 blind except
@@ -87,7 +86,6 @@ select = [
   "RET",
   "SLF",
   "TID",
-  "TC",
   "FURB",
   "UP",
   "BLE",
@@ -100,13 +98,13 @@ select = [
   "ARG",
   "ANN",
   "D",
+  "N",
+  "S",
 ]
 
 
 # Future rules: Currently disabled, since it needs some more work.
 # - E501: Line too long -- Not automatically fixable
-# - N: flake8 Naming
-# - S: flake8 Bandit
 # - TD: flake8 TODOS
 # - FIX: flake8 fixme
 # - PL: pylint
@@ -115,7 +113,10 @@ select = [
 # Ignoed rules:
 # - PYI063: https://docs.astral.sh/ruff/rules/pep484-style-positional-only-parameter/
 # - TRY003: https://docs.astral.sh/ruff/rules/raise-vanilla-args/
-ignore = ["TRY003"]
+# - S603: fires on every subprocess call, with no code change that clears it
+# - S105, S106, S107: match names such as `token` as passwords; FABulous holds no secrets
+# - S608: SQL injection; FABulous runs no SQL
+ignore = ["TRY003", "S603", "S105", "S106", "S107", "S608"]
 
 # Allow fix for all enabled rules (when `--fix`) is provided.
 fixable = ["ALL"]
@@ -125,7 +126,29 @@ unfixable = []
 dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 
 [lint.per-file-ignores]
-"tests/*" = ["D"]
+# ARG002: a test double has to accept every argument its real counterpart
+# declares, and usually ignores most of them. Renaming them to `_x` would break
+# the override.
+# S101: pytest checks with `assert`. S607: tests start tools from the Nix shell.
+"tests/*" = ["D", "ARG002", "S101", "S311", "S607"]
+"fabulous/fabric_generator/gds_generator/script/odb_protocol.py" = ["N802"]
+"fabulous/fabric_generator/gds_generator/script/tile_io_place.py" = ["TID251"]
+"tests/fabric_definition/test_fabric.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/flow_test/conftest.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/flow_test/test_fabric_macro_flow.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/flow_test/test_fabric_optimisation_flow.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/flow_test/test_gen_io_pin_config_yaml.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/flow_test/test_plugin_tile_flow.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/flow_test/test_tile_macro_flow.py" = ["D", "ARG002", "TID251"]
+"tests/gds_flow_test/script_test/conftest.py" = ["D", "ARG002", "TID251", "N802"]
+"tests/gds_flow_test/script_test/test_odb_power.py" = ["D", "ARG002", "TID251", "N802"]
+"tests/gds_flow_test/test_gds_generator_helper.py" = ["D", "ARG002", "TID251"]
+"tests/repl_test/test_arguments.py" = ["D", "ARG002", "TID251"]
+"tests/repl_test/test_cli.py" = ["D", "ARG002", "TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"unittest.mock".msg = "Use the pytest-mock `mocker` fixture."
+"logging".msg = "Log with `from loguru import logger`."
 
 [lint.pydocstyle]
 convention = "numpy"

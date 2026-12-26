@@ -9,20 +9,14 @@ import pprint
 from pathlib import Path
 from typing import Annotated
 
-from cmd2 import Cmd, with_annotated
+from cmd2 import Choices, Cmd, CompletionItem, with_annotated
 from cmd2.annotated import Argument, Option
 from loguru import logger
 
 from fabulous.custom_exception import CommandError
-from fabulous.fabric_generator.gen_fabric.fabric_automation import addBelsToPrim
-from fabulous.fabric_generator.parser.parse_hdl import parseBelFile
+from fabulous.fabric_generator.gen_fabric.fabric_automation import add_bels_to_prim
+from fabulous.fabric_generator.parser.parse_hdl import parse_bel_file
 from fabulous.fabulous_repl.command_set_base import CMD_HELPER, ReplCommandSet
-
-
-def _safe_pformat(obj: object) -> str:
-    """Pretty-print `obj` for logging through loguru's colorized sink."""
-    text = pprint.pformat(obj, width=200)
-    return text.replace("{", "{{").replace("}", "}}").replace("<", r"\<")
 
 
 class HelperCommandSet(ReplCommandSet):
@@ -37,9 +31,12 @@ class HelperCommandSet(ReplCommandSet):
             str,
             Argument(
                 help_text="A Bel",
-                completer=lambda self: [
-                    bel.name for bel in self._cmd.fabulousAPI.getBels()
-                ],
+                choices_provider=lambda self: Choices(
+                    [
+                        CompletionItem(bel.name)
+                        for bel in self._cmd.fabulous_api.get_bels()
+                    ]
+                ),
             ),
         ],
     ) -> None:
@@ -48,9 +45,9 @@ class HelperCommandSet(ReplCommandSet):
         if not repl.fabric_loaded:
             raise CommandError("Need to load fabric first")
 
-        for bel_obj in repl.fabulousAPI.getBels():
+        for bel_obj in repl.fabulous_api.get_bels():
             if bel_obj.name == bel:
-                logger.info(f"\n{_safe_pformat(bel_obj)}")
+                logger.info(f"\n{pprint.pformat(bel_obj, width=200)}")
                 return
         raise CommandError(f"Bel {bel} not found in fabric")
 
@@ -61,9 +58,12 @@ class HelperCommandSet(ReplCommandSet):
             str,
             Argument(
                 help_text="A tile",
-                completer=lambda self: [
-                    tile.name for tile in self._cmd.fabulousAPI.getTiles()
-                ],
+                choices_provider=lambda self: Choices(
+                    [
+                        CompletionItem(tile.name)
+                        for tile in self._cmd.fabulous_api.get_tiles()
+                    ]
+                ),
             ),
         ],
     ) -> None:
@@ -72,12 +72,10 @@ class HelperCommandSet(ReplCommandSet):
         if not repl.fabric_loaded:
             raise CommandError("Need to load fabric first")
 
-        if (tile_obj := repl.fabulousAPI.getTile(tile)) or (
-            tile_obj := repl.fabulousAPI.getSuperTile(tile)
-        ):
-            logger.info(f"\n{_safe_pformat(tile_obj)}")
-        else:
+        tile_obj = repl.fabulous_api.get_tile(tile)
+        if tile_obj is None:
             raise CommandError(f"Tile {tile} not found in fabric")
+        logger.info(f"\n{pprint.pformat(tile_obj, width=200)}")
 
     @with_annotated
     def do_add_as_custom_prim(
@@ -108,15 +106,15 @@ class HelperCommandSet(ReplCommandSet):
     ) -> None:
         """Add RTL files as blackbox primitives to `user_design/custom_prims.v`."""
         repl = self._cmd
-        rtl_files = [f if f.is_absolute() else repl.projectDir / f for f in rtl_files]
+        rtl_files = [f if f.is_absolute() else repl.project_dir / f for f in rtl_files]
         missing = [f for f in rtl_files if not f.is_file()]
         if missing:
             raise CommandError(f"File(s) not found: {', '.join(map(str, missing))}")
 
-        prims_file = repl.projectDir / "user_design" / "custom_prims.v"
-        addBelsToPrim(
+        prims_file = repl.project_dir / "user_design" / "custom_prims.v"
+        add_bels_to_prim(
             prims_file,
-            [parseBelFile(f) for f in rtl_files],
+            [parse_bel_file(f) for f in rtl_files],
             support_vectors,
             overwrite,
         )

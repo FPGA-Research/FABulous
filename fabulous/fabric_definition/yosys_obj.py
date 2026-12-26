@@ -4,11 +4,11 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 from loguru import logger
 
-from fabulous.custom_exception import InvalidFileType
+from fabulous.custom_exception import InvalidFileTypeError
 from fabulous.fabulous_settings import get_context
 from fabulous.tools.ghdl import GhdlTool
 from fabulous.tools.yosys import YosysTool
@@ -17,9 +17,11 @@ from fabulous.tools.yosys import YosysTool
 Type alias for Yosys bit vectors containing integers or logic values.
 
 BitVector represents signal values in Yosys netlists as lists containing
-integers (for signal IDs) or logic state strings ("0", "1", "x", "z").
+integers (for signal IDs) or logic state strings ("0", "1", "x", "z"). `Bit`
+is one entry of such a vector.
 """
-BitVector = list[int | Literal["0", "1", "x", "z"]]
+Bit = int | Literal["0", "1", "x", "z"]
+BitVector = list[Bit]
 KeyValue = dict[str, str | int]
 
 
@@ -141,7 +143,7 @@ class YosysNetDetails:
     signed: int = 0
 
 
-@dataclass
+@dataclass(kw_only=True)
 class YosysModule:
     """Represents a module in a Yosys design.
 
@@ -156,13 +158,13 @@ class YosysModule:
     parameter_default_values : KeyValue
         Parameter defaults dictionary.
     ports : dict[str, YosysPortDetails]
-        Ports dictionary (will be converted to YosysPortDetails objects).
+        Port details by port name.
     cells : dict[str, YosysCellDetails]
-        Cells dictionary (will be converted to YosysCellDetails objects).
+        Cell details by cell name.
     memories : dict[str, YosysMemoryDetails]
-        Memories dictionary (will be converted to YosysMemoryDetails objects).
+        Memory details by memory name.
     netnames : dict[str, YosysNetDetails]
-        Netnames dictionary (will be converted to YosysNetDetails objects).
+        Net details by net name.
 
     Attributes
     ----------
@@ -187,22 +189,31 @@ class YosysModule:
     memories: dict[str, YosysMemoryDetails]
     netnames: dict[str, YosysNetDetails]
 
-    def __init__(
-        self,
-        *,
-        attributes: KeyValue,
-        parameter_default_values: KeyValue,
-        ports: dict[str, YosysPortDetails],
-        cells: dict[str, YosysCellDetails],
-        memories: dict[str, YosysMemoryDetails],
-        netnames: dict[str, YosysNetDetails],
-    ) -> None:
-        self.attributes = attributes
-        self.parameter_default_values = parameter_default_values
-        self.ports = {k: YosysPortDetails(**v) for k, v in ports.items()}
-        self.cells = {k: YosysCellDetails(**v) for k, v in cells.items()}
-        self.memories = {k: YosysMemoryDetails(**v) for k, v in memories.items()}
-        self.netnames = {k: YosysNetDetails(**v) for k, v in netnames.items()}
+    @classmethod
+    def from_json(cls, module: dict[str, Any]) -> Self:
+        """Build a module from one entry of the `modules` map in Yosys JSON.
+
+        Parameters
+        ----------
+        module : dict[str, Any]
+            The raw module entry. A missing section reads as empty.
+
+        Returns
+        -------
+        Self
+            The module with each raw entry converted to its details object.
+        """
+        return cls(
+            attributes=module["attributes"],
+            parameter_default_values=module.get("parameter_default_values", {}),
+            ports={k: YosysPortDetails(**v) for k, v in module["ports"].items()},
+            cells={k: YosysCellDetails(**v) for k, v in module["cells"].items()},
+            memories={
+                k: YosysMemoryDetails(**v)
+                for k, v in module.get("memories", {}).items()
+            },
+            netnames={k: YosysNetDetails(**v) for k, v in module["netnames"].items()},
+        )
 
 
 @dataclass
@@ -222,7 +233,7 @@ class YosysJson:
 
     Attributes
     ----------
-    srcPath : Path
+    src_path : Path
         Path to the source JSON file.
     creator : str
         Tool that created the JSON (usually "Yosys").
@@ -235,13 +246,13 @@ class YosysJson:
     ------
     FileNotFoundError
         If the JSON file doesn't exist.
-    InvalidFileType
+    InvalidFileTypeError
         If the file type is not .vhd, .vhdl, .v, or .sv.
     ValueError
         If there is a miss match in the VHDL entity and the Yosys top module.
     """
 
-    srcPath: Path
+    src_path: Path
     creator: str
     modules: dict[str, YosysModule]
     models: dict
@@ -250,55 +261,48 @@ class YosysJson:
         if not path.exists():
             raise FileNotFoundError(f"File {path} does not exist")
         if path.suffix not in {".vhd", ".vhdl", ".v", ".sv"}:
-            raise InvalidFileType(
+            raise InvalidFileTypeError(
                 f"Unsupported HDL file type: {path.suffix}. "
                 f"Supported types are .vhd, .vhdl, .v, .sv"
             )
 
-        self.srcPath = path.absolute()
-        json_file = self.srcPath.with_suffix(".json")
+        self.src_path = path.absolute()
+        json_file = self.src_path.with_suffix(".json")
 
         # VHDL is elaborated to Verilog by GHDL first; Verilog/SystemVerilog is
         # read by Yosys directly.
-        if self.srcPath.suffix in {".vhd", ".vhdl"}:
-            verilog = GhdlTool.synthesize_to_verilog(
-                self.srcPath, get_context().models_pack
-            )
-            yosys_src = self.srcPath.with_suffix(".v")
+        if self.src_path.suffix in {".vhd", ".vhdl"}:
+            models_pack = get_context().models_pack
+            if models_pack is None:
+                raise ValueError(
+                    f"Cannot elaborate {self.src_path}: the project has no models "
+                    f"package, which GHDL needs on its analysis path."
+                )
+            verilog = GhdlTool.synthesize_to_verilog(self.src_path, models_pack)
+            yosys_src = self.src_path.with_suffix(".v")
             yosys_src.write_text(verilog)
         else:
-            yosys_src = self.srcPath
+            yosys_src = self.src_path
         YosysTool.convert_to_json(yosys_src, json_file)
         with json_file.open() as f:
             o = json.load(f)
-        self.creator = o.get("creator", "")  # Use .get() for safety
-        # Provide default empty dicts for potentially missing keys in module data
-        self.modules = {
-            k: YosysModule(
-                attributes=v.get("attributes", {}),
-                parameter_default_values=v.get("parameter_default_values", {}),
-                ports=v.get("ports", {}),
-                cells=v.get("cells", {}),
-                memories=v.get("memories", {}),  # Provide default for memories
-                netnames=v.get("netnames", {}),  # Provide default for netnames
-            )
-            for k, v in o.get("modules", {}).items()  # Use .get() for safety
-        }
-        self.models = o.get("models", {})  # Use .get() for safety
+        self.creator = o["creator"]
+        self.modules = {k: YosysModule.from_json(v) for k, v in o["modules"].items()}
+        self.models = o.get("models", {})
 
         # Post-process VHDL file for now. Once VHDL is updated, we can remove this.
-        if self.srcPath.suffix in [".vhd", ".vhdl"]:
-            vhdl_content = self.srcPath.read_text()
+        if self.src_path.suffix in [".vhd", ".vhdl"]:
+            vhdl_content = self.src_path.read_text()
 
             if r := re.search(r"entity\s+(\w+)\s+is", vhdl_content):
                 module_name = r.group(1)
             else:
-                raise ValueError(f"Could not find entity name in {self.srcPath}")
+                raise ValueError(f"Could not find entity name in {self.src_path}")
 
             module = self.modules.get(module_name)
             if not module:
                 raise ValueError(
-                    f"Module {module_name} not found in Yosys JSON for {self.srcPath}"
+                    f"Module {module_name} not found in Yosys JSON for {self.src_path}"
                 )
 
             if r := re.search(r"\(\*.*?BelMap(.*?) \*\)", vhdl_content):
@@ -344,7 +348,7 @@ class YosysJson:
                     if "GLOBAL" in p:
                         module.netnames[port_name].attributes["GLOBAL"] = 1
 
-    def getTopModule(self) -> tuple[str, YosysModule]:
+    def get_top_module(self) -> tuple[str, YosysModule]:
         """Find and return the top-level module in the design.
 
         The top module is identified by having a "top" attribute. If no "top"
@@ -372,7 +376,7 @@ class YosysJson:
                 return name, module
         raise ValueError("No top module found in Yosys JSON")
 
-    def isTopModuleNet(self, net: int) -> bool:
+    def is_top_module_net(self, net: int) -> bool:
         """Check if a net ID corresponds to a top-level module port.
 
         Parameters
@@ -386,12 +390,12 @@ class YosysJson:
             True if the net is connected to a top module port, False otherwise.
         """
         for module in self.modules.values():
-            for pDetail in module.ports.values():
-                if net in pDetail.bits:
+            for p_detail in module.ports.values():
+                if net in p_detail.bits:
                     return True
         return False
 
-    def getNetPortSrcSinks(
+    def get_net_port_src_sinks(
         self, net: int
     ) -> tuple[tuple[str, str], list[tuple[str, str]]]:
         """Find the source and sink connections for a given net.

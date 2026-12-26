@@ -19,35 +19,11 @@ from cmd2 import with_annotated
 from cmd2.annotated import Argument, Option
 from loguru import logger
 
-from fabulous.custom_exception import CommandError, InvalidFileType
+from fabulous.custom_exception import CommandError, InvalidFileTypeError
 from fabulous.fabric_files import PACKAGED_YOSYS_LIB
 from fabulous.fabulous_repl.command_set_base import CMD_USER_DESIGN_FLOW, ReplCommandSet
 from fabulous.fabulous_repl.helper import make_hex, run_task
 from fabulous.fabulous_settings import get_context
-
-
-def _print_tool_help(tool_path: Path | str, args: list[str], tool_name: str) -> None:
-    """Run a tool with the given arguments to print its help output.
-
-    Parameters
-    ----------
-    tool_path : Path | str
-        Path to the tool binary.
-    args : list[str]
-        Arguments to pass to the tool (e.g. ["-p", "help synth_fabulous"]).
-    tool_name : str
-        Human-readable tool name for error messages.
-    """
-    try:
-        sp.run(
-            [str(tool_path), *args],
-            check=False,
-        )
-    except FileNotFoundError:
-        logger.error(
-            f"{tool_name} not found at '{tool_path}'. "
-            "Ensure it is installed and on PATH."
-        )
 
 
 def pre_rework_synth_compat_args(
@@ -221,6 +197,7 @@ def resolve_sim_libs(project: Path, overrides: list[str]) -> list[Path]:
             "project .env, install the PDK via ciel, or pass --gl-sim-libs."
         )
 
+    ctx.check_pdk()
     verilog_root = ctx.pdk_root / pdk / "libs.ref" / scl / "verilog"
     primary = verilog_root / f"{scl}.v"
     if not primary.exists():
@@ -364,7 +341,7 @@ class UserDesignCommandSet(ReplCommandSet):
             extra.append("-nofsm")
         if noalumacc:
             extra.append("-noalumacc")
-        if carry and carry != "none":
+        if carry != "none":
             extra.append(f"-carry {carry}")
         if noregfile:
             extra.append("-noregfile")
@@ -392,6 +369,8 @@ class UserDesignCommandSet(ReplCommandSet):
             cmd += f' --synth-extra-args "{" ".join(extra)}"'
 
         repl.onecmd_plus_hooks(cmd)
+        if repl.exit_code != 0:
+            raise CommandError("Synthesis failed")
 
     @with_annotated
     def do_place_and_route(
@@ -409,14 +388,16 @@ class UserDesignCommandSet(ReplCommandSet):
         )
 
         if file.suffix != ".json":
-            raise InvalidFileType(
+            raise InvalidFileTypeError(
                 "No json file provided. Usage: place_and_route <json_file>"
             )
 
         repl.onecmd_plus_hooks(f"compile_design {file} --pnr-only")
+        if repl.exit_code != 0:
+            raise CommandError("Place and route failed")
 
     @with_annotated
-    def do_gen_bitStream_binary(
+    def do_gen_bitStream_binary(  # noqa: N802
         self,
         file: Annotated[Path, Argument(help_text="Path to the target file")],
     ) -> None:
@@ -431,14 +412,16 @@ class UserDesignCommandSet(ReplCommandSet):
         )
 
         if file.suffix != ".fasm":
-            raise InvalidFileType(
+            raise InvalidFileTypeError(
                 "No fasm file provided. Usage: gen_bitStream_binary <fasm_file>"
             )
 
         repl.onecmd_plus_hooks(f"compile_design {file} --bitgen-only")
+        if repl.exit_code != 0:
+            raise CommandError("Bitstream generation failed")
 
     @with_annotated
-    def do_run_FABulous_bitstream(
+    def do_run_FABulous_bitstream(  # noqa: N802
         self,
         file: Annotated[Path, Argument(help_text="Path to the target file")],
     ) -> None:
@@ -453,12 +436,14 @@ class UserDesignCommandSet(ReplCommandSet):
         )
 
         if file.suffix not in [".v", ".sv"]:
-            raise InvalidFileType(
+            raise InvalidFileTypeError(
                 "No Verilog or SystemVerilog file provided. "
                 "Usage: run_FABulous_bitstream <top_module_file>"
             )
 
         repl.onecmd_plus_hooks(f"compile_design {file}")
+        if repl.exit_code != 0:
+            raise CommandError("Compilation failed")
 
     # Overrides cmd2's built-in run_script (which cmd2 also invokes internally for
     # the `@` relative-script shortcut). Because it shadows a built-in, it cannot
@@ -478,7 +463,7 @@ class UserDesignCommandSet(ReplCommandSet):
         if not repl.fabric_loaded:
             raise CommandError("Need to load fabric first")
         project_dir = get_context().proj_dir
-        repl.fabulousAPI.generateUserDesignTopWrapper(
+        repl.fabulous_api.generate_user_design_top_wrapper(
             project_dir / user_design,
             project_dir / user_design_top_wrapper,
         )
@@ -582,11 +567,11 @@ class UserDesignCommandSet(ReplCommandSet):
         repl = self._cmd
         if yosys_synth_help:
             ctx = get_context()
-            _print_tool_help(ctx.yosys_path, ["-p", "help synth_fabulous"], "Yosys")
+            sp.run([str(ctx.yosys_path), "-p", "help synth_fabulous"], check=True)
             return
         if nextpnr_help:
             ctx = get_context()
-            _print_tool_help(ctx.nextpnr_path, ["--help"], "nextpnr")
+            sp.run([str(ctx.nextpnr_path), "--help"], check=True)
             return
 
         logger.info(f"Compiling design with files {[str(i) for i in files]}")
@@ -595,34 +580,32 @@ class UserDesignCommandSet(ReplCommandSet):
         paths: list[Path] = []
         for p in files:
             if not p.is_absolute():
-                p = repl.projectDir / p
-            resolvePath: Path = p.absolute()
-            if resolvePath.exists():
-                paths.append(resolvePath)
-            else:
-                logger.error(f"{resolvePath} does not exist")
-                return
+                p = repl.project_dir / p
+            resolve_path: Path = p.absolute()
+            if not resolve_path.exists():
+                raise FileNotFoundError(f"{resolve_path} does not exist")
+            paths.append(resolve_path)
 
         # Output paths must be absolute: the task runs with cwd=.FABulous/.
         json_file = json or paths[0].with_suffix(".json")
         if not json_file.is_absolute():
-            json_file = (repl.projectDir / json_file).resolve()
+            json_file = (repl.project_dir / json_file).resolve()
 
         fasm_file = fasm or json_file.with_suffix(".fasm")
         if not fasm_file.is_absolute():
-            fasm_file = (repl.projectDir / fasm_file).resolve()
+            fasm_file = (repl.project_dir / fasm_file).resolve()
 
         log_file = log or json_file.parent / (
             json_file.with_suffix("").name + "_npnr_log.txt"
         )
         if not log_file.is_absolute():
-            log_file = (repl.projectDir / log_file).resolve()
+            log_file = (repl.project_dir / log_file).resolve()
 
         bin_file = bin_file or fasm_file.with_suffix(".bin")
         if not bin_file.is_absolute():
-            bin_file = (repl.projectDir / bin_file).resolve()
+            bin_file = (repl.project_dir / bin_file).resolve()
 
-        task_dir = repl.projectDir / "Test"
+        task_dir = repl.project_dir / "Test"
         compile_taskfile = task_dir / "Taskfile.yml"
         if not compile_taskfile.exists():
             raise FileNotFoundError(
@@ -631,18 +614,34 @@ class UserDesignCommandSet(ReplCommandSet):
             )
 
         ctx = get_context()
+        design_files = " ".join(f'"{p}"' for p in paths)
         if not (pnr_only or bitgen_only):
             synth_extra_args = pre_rework_synth_compat_args(
-                repl.projectDir, ctx.yosys_path, synth_extra_args
+                repl.project_dir, ctx.yosys_path, synth_extra_args
             )
+            if repl.extension == "vhdl":
+                # The Yosys GHDL plugin takes its file arguments verbatim, quotes
+                # included, so paths relative to the task's working directory
+                # keep the project's location out of them.
+                relative_paths = [
+                    str(p.relative_to(task_dir, walk_up=True)) for p in paths
+                ]
+                spaced = [p for p in relative_paths if " " in p]
+                if spaced:
+                    raise CommandError(
+                        f"The Yosys GHDL plugin cannot read {spaced}: the path "
+                        f"relative to {task_dir} contains a space. Move the files "
+                        "into the project, or to a path without spaces."
+                    )
+                design_files = " ".join(relative_paths)
         task_vars: dict[str, str] = {
             "YOSYS_PATH": str(ctx.yosys_path),
             "NEXTPNR_PATH": str(ctx.nextpnr_path),
-            "FAB_PROJ_ROOT": str(repl.projectDir),
+            "FAB_PROJ_ROOT": str(repl.project_dir),
             "DESIGN": paths[0].stem,
             "TOP_WRAPPER": top,
-            "DESIGN_FILES": " ".join(str(p) for p in paths),
-            "TOP_WRAPPER_FILE": str(repl.projectDir / "user_design" / "top_wrapper.v"),
+            "DESIGN_FILES": design_files,
+            "TOP_WRAPPER_FILE": str(repl.project_dir / "user_design" / "top_wrapper.v"),
             "JSON_FILE": str(json_file),
             "FASM_FILE": str(fasm_file),
             "BIN_FILE": str(bin_file),
@@ -756,13 +755,13 @@ class UserDesignCommandSet(ReplCommandSet):
         behavioural core for gate-level simulation.
         """
         repl = self._cmd
-        if file.is_relative_to(repl.projectDir):
+        if file.is_relative_to(repl.project_dir):
             bitstream_path = file
         else:
-            bitstream_path = repl.projectDir / file
+            bitstream_path = repl.project_dir / file
 
         if bitstream_path.suffix != ".bin":
-            raise InvalidFileType(
+            raise InvalidFileTypeError(
                 "No bitstream file specified. "
                 "Usage: run_simulation <format> <bitstream_file>"
             )
@@ -773,7 +772,7 @@ class UserDesignCommandSet(ReplCommandSet):
                 "compile_design. Potentially the bitstream generation failed."
             )
 
-        test_path = repl.projectDir / "Test"
+        test_path = repl.project_dir / "Test"
         taskfile = test_path / "Taskfile.yml"
         makefile = test_path / "Makefile"
 
@@ -802,7 +801,7 @@ class UserDesignCommandSet(ReplCommandSet):
 
         if gl:
             if repl.extension == "vhdl":
-                raise InvalidFileType(
+                raise InvalidFileTypeError(
                     "Gate-level simulation is Verilog-only: the hardened netlists "
                     "and PDK cell models are Verilog, which nvc/ghdl cannot "
                     "co-simulate with a VHDL wrapper."
@@ -812,8 +811,8 @@ class UserDesignCommandSet(ReplCommandSet):
                     f"No Taskfile.yml found in {test_path}. Gate-level simulation "
                     "requires the Taskfile flow."
                 )
-            gl_sources = collect_gl_sources(repl.projectDir, gl_sim_libs or [])
-            task_vars["GL_SOURCES"] = " ".join(str(p) for p in gl_sources)
+            gl_sources = collect_gl_sources(repl.project_dir, gl_sim_libs or [])
+            task_vars["GL_SOURCES"] = " ".join(f'"{p}"' for p in gl_sources)
             logger.info(f"Running gate-level simulation for {design_name} via Taskfile")
             run_task(
                 "run-gl-simulation",

@@ -1,6 +1,6 @@
 """Generated I/O definition module.
 
-This module contains the Gen_IO class which represents generated I/O ports for FPGA
+This module contains the GenIO class which represents generated I/O ports for FPGA
 fabric tiles. These are automatically generated I/O interfaces that connect fabric
 internals to external pins.
 """
@@ -11,7 +11,7 @@ from fabulous.fabric_definition.define import IO
 
 
 @dataclass
-class Gen_IO:
+class GenIO:
     """Store information about a generated IO port (GEN_IO).
 
     The information are parsed from the `GEN_IO` definitions in the tile CSV file.
@@ -25,9 +25,9 @@ class Gen_IO:
     IO : IO
         Direction of the IOs, either INPUT or OUTPUT, seen from the fabric side.
         This means a fabric INPUT is an OUTPUT globally and vice versa.
-    configBit : int
+    config_bit : int
         The number of accessible config bits for config access GEN_IO.
-    configAccess : bool
+    config_access : bool
         Whether the GEN_IO is config access.
         Routes access to config bits, directly to TOP.
         This GEN_IOs are not connected to the switchmatrix,
@@ -36,7 +36,7 @@ class Gen_IO:
         GEN_IO will be inverted.
     clocked : bool
         Adds a register to GEN_IO.
-    clockedComb: bool
+    clocked_comb: bool
         Creates two signals for every GEN_IO.
         <prefix><Number>_Q: The clocked signal.
         <prefix><Number>: The original combinatorial signal.
@@ -46,7 +46,7 @@ class Gen_IO:
         If the GEN_IO is an OUTPUT, then there will be two signals connected
         to the switch matrix, <prefix><Number>_Q is the clocked output signal
         and <prefix><Number> is the combinatorial output signal.
-    clockedMux: bool
+    clocked_mux: bool
         GEN_IO will be multiplexed between the combinatorial and clocked signal.
         The multiplexer can be switched via config bits.
     """
@@ -54,11 +54,11 @@ class Gen_IO:
     prefix: str
     pins: int
     IO: IO
-    configBit: int = 0
+    config_bit: int = 0
 
     # Parameters for GEN_IO:
-    configAccess: bool = False
+    config_access: bool = False
     inverted: bool = False
     clocked: bool = False
-    clockedComb: bool = False
-    clockedMux: bool = False
+    clocked_comb: bool = False
+    clocked_mux: bool = False

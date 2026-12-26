@@ -1,15 +1,13 @@
 """Generate IO pin order configuration files for FABulous tiles and fabrics."""
 
 import hashlib
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Self
 
 import yaml
 from loguru import logger
 
 from fabulous.custom_exception import StaleIOPinConfigError
-from fabulous.fabric_definition.define import PinSortMode, Side
+from fabulous.fabric_definition.define import PinOrderConfig, Side
 from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.tile import Tile
@@ -18,33 +16,6 @@ from fabulous.fabric_definition.tile import Tile
 # apart from a fabric change (fresh body no longer matches). It is stored as the
 # first top-level key, which cannot clash with the `X<x>Y<y>` tile keys.
 GENERATED_HASH_KEY = "fabulous_generated_sha256"
-
-
-@dataclass
-class PinOrderConfig:
-    """Container describing pin ordering constraints for a segment."""
-
-    min_distance: int | None = None
-    max_distance: int | None = None
-    pins: list[str | int] = field(default_factory=list)
-    sort_mode: PinSortMode = PinSortMode.BUS_MAJOR
-    reverse_result: bool = False
-
-    def __call__(self, pins: list[str | int]) -> Self:
-        """Bind a concrete pin list to this configuration instance."""
-        self.pins = pins
-        return self
-
-    def to_dict(self) -> dict:
-        """Return a serialisable dictionary representation."""
-        pins = list(getattr(self, "pins", []) or [])
-        return {
-            "min_distance": self.min_distance,
-            "max_distance": self.max_distance,
-            "pins": pins,
-            "sort_mode": str(self.sort_mode),
-            "reverse_result": self.reverse_result,
-        }
 
 
 def _serialize_tile_ports(
@@ -66,10 +37,10 @@ def _serialize_tile_ports(
         user_clk_side.opposite.name: PinOrderConfig()([f"{prefix}UserCLKo"]).to_dict(),
     }
 
-    for port in tile.getNorthSidePorts():
+    for port in tile.get_north_side_ports():
         if regex := port.get_port_regex(indexed=True, prefix=prefix):
             port_dict[Side.NORTH.name].append(
-                tile.pinOrderConfig[Side.NORTH]([regex]).to_dict()
+                tile.pin_order_config[Side.NORTH]([regex]).to_dict()
             )
     if pin := clk_pins.get(Side.NORTH.name):
         port_dict[Side.NORTH.name].append(pin)
@@ -77,10 +48,10 @@ def _serialize_tile_ports(
         PinOrderConfig()([rf"{prefix}FrameStrobe_O\[\d+\]"]).to_dict()
     )
 
-    for port in tile.getEastSidePorts():
+    for port in tile.get_east_side_ports():
         if regex := port.get_port_regex(indexed=True, prefix=prefix):
             port_dict[Side.EAST.name].append(
-                tile.pinOrderConfig[Side.EAST]([regex]).to_dict()
+                tile.pin_order_config[Side.EAST]([regex]).to_dict()
             )
     if pin := clk_pins.get(Side.EAST.name):
         port_dict[Side.EAST.name].append(pin)
@@ -88,10 +59,10 @@ def _serialize_tile_ports(
         PinOrderConfig()([rf"{prefix}FrameData_O\[\d+\]"]).to_dict()
     )
 
-    for port in tile.getSouthSidePorts():
+    for port in tile.get_south_side_ports():
         if regex := port.get_port_regex(indexed=True, prefix=prefix):
             port_dict[Side.SOUTH.name].append(
-                tile.pinOrderConfig[Side.SOUTH]([regex]).to_dict()
+                tile.pin_order_config[Side.SOUTH]([regex]).to_dict()
             )
     if pin := clk_pins.get(Side.SOUTH.name):
         port_dict[Side.SOUTH.name].append(pin)
@@ -99,10 +70,10 @@ def _serialize_tile_ports(
         PinOrderConfig()([rf"{prefix}FrameStrobe\[\d+\]"]).to_dict()
     )
 
-    for port in tile.getWestSidePorts():
+    for port in tile.get_west_side_ports():
         if regex := port.get_port_regex(indexed=True, prefix=prefix):
             port_dict[Side.WEST.name].append(
-                tile.pinOrderConfig[Side.WEST]([regex]).to_dict()
+                tile.pin_order_config[Side.WEST]([regex]).to_dict()
             )
     if pin := clk_pins.get(Side.WEST.name):
         port_dict[Side.WEST.name].append(pin)
@@ -113,11 +84,12 @@ def _serialize_tile_ports(
     # Place BEL external ports on the specified side
     for bel in tile.bels:
         pin_regexes = [
-            f"{prefix}{name}" for name in bel.externalInput + bel.externalOutput
+            f"{prefix}{p.name}"
+            for p in bel.external_input_ports + bel.external_output_ports
         ]
         if pin_regexes:
             port_dict[external_port_side.name].append(
-                tile.pinOrderConfig[external_port_side](pin_regexes).to_dict()
+                tile.pin_order_config[external_port_side](pin_regexes).to_dict()
             )
 
     return port_dict
@@ -147,7 +119,7 @@ def _serialize_supertile_ports(
         }
 
         x_int, y_int = int(x), int(y)
-        tile = super_tile.tileMap[y_int][x_int]
+        tile = super_tile.tile_map[y_int][x_int]
         if tile is None:
             continue
 
@@ -163,7 +135,7 @@ def _serialize_supertile_ports(
             for port in port_list:
                 if regex := port.get_port_regex(indexed=True, prefix=tile_prefix):
                     config_payload[tile_key][side.name].append(
-                        tile.pinOrderConfig[side]([regex]).to_dict()
+                        tile.pin_order_config[side]([regex]).to_dict()
                     )
 
         # Frame-chain signals are present on every perimeter side, even when no
@@ -171,7 +143,7 @@ def _serialize_supertile_ports(
         # carries FrameData on its WEST edge). Derive the full perimeter set from
         # the supertile layout instead of relying on the routing-port list.
         all_perimeter_sides: set[Side] = set()
-        tm = super_tile.tileMap
+        tm = super_tile.tile_map
         if y_int == 0 or tm[y_int - 1][x_int] is None:
             all_perimeter_sides.add(Side.NORTH)
         if x_int + 1 >= len(tm[y_int]) or tm[y_int][x_int + 1] is None:
@@ -211,7 +183,8 @@ def _serialize_supertile_ports(
         if tile.bels:
             for bel in tile.bels:
                 pin_regexes = [
-                    f"{prefix}{name}" for name in bel.externalInput + bel.externalOutput
+                    f"{prefix}{p.name}"
+                    for p in bel.external_input_ports + bel.external_output_ports
                 ]
                 if pin_regexes:
                     if external_port_sides and (int(x), int(y)) in external_port_sides:
@@ -225,7 +198,7 @@ def _serialize_supertile_ports(
                         external_side = Side.SOUTH
 
                     config_payload[tile_key][external_side.name].append(
-                        tile.pinOrderConfig[external_side](pin_regexes).to_dict()
+                        tile.pin_order_config[external_side](pin_regexes).to_dict()
                     )
 
     # Supertile-level BEL external ports live on the wrapper itself (named e.g.
@@ -234,26 +207,26 @@ def _serialize_supertile_ports(
     # NOTE: not verified end-to-end against the GDS flow.
     if super_tile.bels:
         st_pin_regexes = [
-            name
+            p.name
             for bel in super_tile.bels
-            for name in bel.externalInput + bel.externalOutput
+            for p in bel.external_input_ports + bel.external_output_ports
         ]
         mx, my = super_tile.get_master_tile_coords()
         master_key = f"X{mx}Y{my}"
-        master_tile = super_tile.tileMap[my][mx]
+        master_tile = super_tile.tile_map[my][mx]
         if st_pin_regexes and master_tile is not None and master_key in config_payload:
             if external_port_sides and (mx, my) in external_port_sides:
                 master_side = external_port_sides[(mx, my)]
             else:
                 master_side = Side.SOUTH
             config_payload[master_key][master_side.name].append(
-                master_tile.pinOrderConfig[master_side](st_pin_regexes).to_dict()
+                master_tile.pin_order_config[master_side](st_pin_regexes).to_dict()
             )
 
     return config_payload
 
 
-def generate_IO_pin_order_config(
+def generate_io_pin_order_config(
     tile_or_super_tile: Tile | SuperTile,
     outfile: Path,
     *,
@@ -298,7 +271,7 @@ def generate_IO_pin_order_config(
         If `outfile` has no `GENERATED_HASH_KEY` and prepending it does not
         yield the same mapping plus that key, as with a leading `---` marker.
     """
-    user_clk_side = fabric.userCLKSide if fabric is not None else Side.SOUTH
+    user_clk_side = fabric.user_clk_side if fabric is not None else Side.SOUTH
     if isinstance(tile_or_super_tile, SuperTile):
         sides: dict[tuple[int, int], Side] = {}
         if (fabric is not None) and (
@@ -310,7 +283,7 @@ def generate_IO_pin_order_config(
                 base_x = min(pos[0] for pos in positions)
                 base_y = min(pos[1] for pos in positions)
 
-            for st_y, row in enumerate(tile_or_super_tile.tileMap):
+            for st_y, row in enumerate(tile_or_super_tile.tile_map):
                 for st_x, st_tile in enumerate(row):
                     if st_tile is None:
                         continue
@@ -321,7 +294,7 @@ def generate_IO_pin_order_config(
         else:
             sides = {
                 (x, y): external_port_side
-                for y, row in enumerate(tile_or_super_tile.tileMap)
+                for y, row in enumerate(tile_or_super_tile.tile_map)
                 for x, subtile in enumerate(row)
                 if subtile is not None
             }

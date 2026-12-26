@@ -11,9 +11,9 @@ from cmd2 import Cmd, with_annotated
 from cmd2.annotated import Argument, Option
 from loguru import logger
 
+from fabulous.custom_exception import CommandError
 from fabulous.fabulous_repl.command_set_base import (
     CMD_FABRIC_FLOW,
-    CMD_GUI,
     CMD_HELPER,
     CMD_SETUP,
     CMD_USER_DESIGN_FLOW,
@@ -62,7 +62,7 @@ class SetupCommandSet(ReplCommandSet):
         install_oss_cad_suite(dest_dir, update)
 
     @with_annotated
-    def do_install_FABulator(
+    def do_install_fabulator(
         self,
         destination_folder: Annotated[
             Path | None,
@@ -79,8 +79,11 @@ class SetupCommandSet(ReplCommandSet):
             else get_context().user_config_dir
         )
 
-        # install_fabulator raises RuntimeError on failure; it returns nothing.
-        install_fabulator(dest_dir)
+        # The global .env is only read at startup, so update the live setting too
+        # for start_fabulator to work without restarting the shell.
+        get_context().fabulator_root = install_fabulator(
+            dest_dir, verbose=get_context().verbose >= 1
+        )
 
         logger.info("FABulator successfully installed")
 
@@ -102,27 +105,27 @@ class SetupCommandSet(ReplCommandSet):
 
         logger.info("Loading fabric")
         if file is None:
-            if repl.csvFile.exists():
+            if repl.csv_file.exists():
                 logger.info(
                     "Found fabric.csv in the project directory loading that file as "
                     "the definition of the fabric"
                 )
-                repl.fabulousAPI.loadFabric(repl.csvFile)
+                repl.fabulous_api.load_fabric(repl.csv_file)
             else:
                 raise FileNotFoundError(
-                    f"No argument is given and the csv file is set at {repl.csvFile}, "
+                    f"No argument is given and the csv file is set at {repl.csv_file}, "
                     "but the file does not exist"
                 )
         else:
-            repl.fabulousAPI.loadFabric(file)
-            repl.csvFile = file
+            repl.fabulous_api.load_fabric(file)
+            repl.csv_file = file
 
         repl.fabric_loaded = True
         tile_by_path = [
-            f.stem for f in (repl.projectDir / "Tile/").iterdir() if f.is_dir()
+            f.stem for f in (repl.project_dir / "Tile/").iterdir() if f.is_dir()
         ]
-        tile_by_fabric = list(repl.fabulousAPI.fabric.tileDic.keys())
-        super_tile_by_fabric = list(repl.fabulousAPI.fabric.superTileDic.keys())
+        tile_by_fabric = list(repl.fabulous_api.fabric.tile_dic.keys())
+        super_tile_by_fabric = list(repl.fabulous_api.fabric.super_tile_dic.keys())
         repl.all_tile = list(
             set(tile_by_path) & set(tile_by_fabric + super_tile_by_fabric)
         )
@@ -133,10 +136,6 @@ class SetupCommandSet(ReplCommandSet):
                 "defined in the fabric.csv"
             )
             raise ValueError
-
-        proj_dir = get_context().proj_dir
-        if (proj_dir / f"{repl.fabulousAPI.fabric.name}_geometry.csv").exists():
-            repl.enable_category(CMD_GUI)
 
         repl.enable_category(CMD_FABRIC_FLOW)
         repl.enable_category(CMD_USER_DESIGN_FLOW)
@@ -187,35 +186,31 @@ class SetupCommandSet(ReplCommandSet):
         `LUT4AB_switch_matrix.list`).
         """
         repl = self._cmd
-        tile_dir = repl.projectDir / "Tile"
+        tile_dir = repl.project_dir / "Tile"
         src_dir = resolve_tile(src_tile, tile_dir)
         dst_dir = resolve_tile(dst_tile, tile_dir)
 
         if not src_dir.is_dir():
-            logger.error(f"Tile '{src_tile}' not found at {src_dir}")
-            return
+            raise CommandError(f"Tile '{src_tile}' not found at {src_dir}")
         if not (src_dir / f"{src_dir.name}.csv").exists():
-            logger.error(
+            raise CommandError(
                 f"'{src_tile}' at {src_dir} is not a valid FABulous tile"
                 f" (missing {src_dir.name}.csv)"
             )
-            return
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", dst_dir.name):
-            logger.error(
+            raise CommandError(
                 f"'{dst_tile}' is not a valid tile name"
                 " (must start with a letter, contain only letters, digits, underscores)"
             )
-            return
         if dst_dir.exists():
-            logger.error(f"Destination '{dst_tile}' already exists at {dst_dir}")
-            return
+            raise CommandError(f"Destination '{dst_tile}' already exists at {dst_dir}")
 
         clone_tile_directory(src_dir, dst_dir, src_dir.name, dst_dir.name)
         logger.info(f"Cloned tile '{src_tile}' -> '{dst_tile}'")
 
         if not no_register:
-            register_tile_in_fabric_csv(repl.csvFile, dst_dir)
-            logger.info(f"Updated {repl.csvFile} with entries for '{dst_tile}'")
+            register_tile_in_fabric_csv(repl.csv_file, dst_dir)
+            logger.info(f"Updated {repl.csv_file} with entries for '{dst_tile}'")
 
     @with_annotated
     def do_list_to_csv(
@@ -245,7 +240,7 @@ class SetupCommandSet(ReplCommandSet):
             "Format conversion only; connectivity is not validated against any "
             "tile configuration."
         )
-        self._cmd.fabulousAPI.add_list_to_matrix(
+        self._cmd.fabulous_api.add_list_to_matrix(
             input_file, output_file, preserve_list_order
         )
         logger.info(f"Converted {input_file} to {output_file}")
@@ -278,7 +273,7 @@ class SetupCommandSet(ReplCommandSet):
             "Format conversion only; connectivity is not validated against any "
             "tile configuration."
         )
-        self._cmd.fabulousAPI.add_matrix_to_list(
+        self._cmd.fabulous_api.add_matrix_to_list(
             input_file, output_file, preserve_list_order
         )
         logger.info(f"Converted {input_file} to {output_file}")

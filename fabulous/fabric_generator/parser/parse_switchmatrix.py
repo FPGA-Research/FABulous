@@ -10,16 +10,15 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Literal, overload
 
-from loguru import logger
-
 from fabulous.custom_exception import (
-    InvalidListFileDefinition,
-    InvalidSwitchMatrixDefinition,
+    InvalidListFileDefinitionError,
+    InvalidSwitchMatrixDefinitionError,
 )
+from fabulous.fabric_definition.define import SWITCH_MATRIX_CONSTANTS
 
 
-def parseMatrix(
-    fileName: Path, preserve_list_order: bool = False
+def parse_matrix(
+    file_name: Path, preserve_list_order: bool = False
 ) -> dict[str, list[str]]:
     """Parse the matrix CSV into a dictionary from destination to source.
 
@@ -34,7 +33,7 @@ def parseMatrix(
 
     Parameters
     ----------
-    fileName : Path
+    file_name : Path
         Directory of the matrix CSV file.
     preserve_list_order : bool
         Keep the cell-encoded mux-input order when True; otherwise treat every
@@ -42,7 +41,7 @@ def parseMatrix(
 
     Raises
     ------
-    InvalidSwitchMatrixDefinition
+    InvalidSwitchMatrixDefinitionError
         A non-integer cell value in a row.
 
     Returns
@@ -50,7 +49,7 @@ def parseMatrix(
     dict[str, list[str]]
         Dictionary from destination to a list of sources.
     """
-    path = fileName.absolute()
+    path = file_name.absolute()
     with path.open() as f:
         lines = re.sub(r"#.*", "", f.read()).split("\n")
 
@@ -62,6 +61,11 @@ def parseMatrix(
         fields = line.split(",")
         port_name, row = fields[0], fields[1:]
         if not port_name:
+            if any(v.strip() for v in row):
+                raise InvalidSwitchMatrixDefinitionError(
+                    f"{path}: a row has connections but no source port name. "
+                    "Put the port name in the first column."
+                )
             continue
         items: list[tuple[int, int, str]] = []
         for k, v in enumerate(row):
@@ -69,7 +73,7 @@ def parseMatrix(
             if stripped == "":
                 continue
             if k >= len(dest_list):
-                raise InvalidSwitchMatrixDefinition(
+                raise InvalidSwitchMatrixDefinitionError(
                     f"{path}: row {port_name!r} has a non-empty cell {stripped!r} "
                     f"in column {k}, beyond the {len(dest_list)} destination "
                     "columns declared in the header. The row is wider than the "
@@ -78,11 +82,11 @@ def parseMatrix(
             try:
                 value = int(stripped)
             except ValueError as exc:
-                raise InvalidSwitchMatrixDefinition(
+                raise InvalidSwitchMatrixDefinitionError(
                     f"{path}: row {port_name!r} column {k} has non-integer "
                     f"cell value {stripped!r}"
                 ) from exc
-            if value != 0 and k < len(dest_list):
+            if value != 0:
                 sort_value = value if preserve_list_order else 1
                 items.append((sort_value, k, dest_list[k]))
         items.sort(key=lambda x: (-x[0], x[1]))
@@ -90,7 +94,7 @@ def parseMatrix(
     return connections
 
 
-def expandListPorts(port: str) -> list[str]:
+def expand_list_ports(port: str) -> list[str]:
     """Expand the .list file entry into a list of port strings.
 
     Parameters
@@ -123,7 +127,7 @@ def expandListPorts(port: str) -> list[str]:
         after = port[right_index + 1 :]
         result = []
         for entry in port[left_index + 1 : right_index].split("|"):
-            result.extend(expandListPorts(before + entry + after))
+            result.extend(expand_list_ports(before + entry + after))
         return result
 
     # "{N}" is a multiplier: repeat the port N times and strip the
@@ -148,28 +152,31 @@ def expandListPorts(port: str) -> list[str]:
 
 
 @overload
-def parseList(
-    filePath: Path, collect: Literal["pair"] = "pair"
+def parse_list(
+    file_path: Path, collect: Literal["pair"] = "pair"
 ) -> list[tuple[str, str]]:
     pass
 
 
 @overload
-def parseList(
-    filePath: Path, collect: Literal["source", "sink"]
+def parse_list(
+    file_path: Path, collect: Literal["source", "sink"]
 ) -> dict[str, list[str]]:
     pass
 
 
-def parseList(
-    filePath: Path,
+def parse_list(
+    file_path: Path,
     collect: Literal["pair", "source", "sink"] = "pair",
 ) -> list[tuple[str, str]] | dict[str, list[str]]:
     """Parse a list file and expand the list file information into a list of tuples.
 
+    A repeated constant input such as `GND0` is kept, because it pads a mux to a
+    power of two. Any other repeated pair raises.
+
     Parameters
     ----------
-    filePath : Path
+    file_path : Path
         The path to the list file to parse.
     collect : Literal["pair", "source", "sink"]
         Collect value by source, sink or just as (source, sink) pair.
@@ -179,8 +186,8 @@ def parseList(
     ------
     FileNotFoundError
         The file does not exist.
-    InvalidListFileDefinition
-        Invalid format in the list file.
+    InvalidListFileDefinitionError
+        Invalid format in the list file, or a repeated non-constant pair.
 
     Returns
     -------
@@ -188,7 +195,7 @@ def parseList(
         Return either a list of connection pairs or a dictionary of lists which is
         collected by the specified option, source or sink.
     """
-    path = filePath.absolute()
+    path = file_path.absolute()
     if not path.exists():
         raise FileNotFoundError(f"The file {path} does not exist.")
 
@@ -202,41 +209,45 @@ def parseList(
         if not fields:
             continue
         if len(fields) != 2:
-            raise InvalidListFileDefinition(
+            raise InvalidListFileDefinitionError(
                 f"Invalid list formatting in file: {path} at line {line_num}: {fields}"
             )
         source_entry, sink_entry = fields[0], fields[1]
 
         if source_entry == "INCLUDE":
-            pairs.extend(parseList(path.parent / sink_entry, "pair"))
+            pairs.extend(parse_list(path.parent / sink_entry, "pair"))
             continue
 
-        expanded_sources = expandListPorts(source_entry)
-        expanded_sinks = expandListPorts(sink_entry)
+        expanded_sources = expand_list_ports(source_entry)
+        expanded_sinks = expand_list_ports(sink_entry)
         if len(expanded_sources) != len(expanded_sinks):
-            raise InvalidListFileDefinition(
+            raise InvalidListFileDefinitionError(
                 f"List file {path} does not have the same number of source and "
                 f"sink ports at line {line_num}: {fields}"
             )
         pairs.extend(zip(expanded_sources, expanded_sinks, strict=True))
 
-    unique_pairs = list(dict.fromkeys(pairs))
-    if len(unique_pairs) != len(pairs):
-        logger.warning(
-            f"{path.name}: ignoring {len(pairs) - len(unique_pairs)} duplicate "
-            "connection(s)"
-        )
+    seen: set[tuple[str, str]] = set()
+    for source, sink in pairs:
+        if sink in SWITCH_MATRIX_CONSTANTS:
+            continue
+        if (source, sink) in seen:
+            raise InvalidListFileDefinitionError(
+                f"List file {path} repeats the connection {source},{sink}. Remove "
+                "the repeated line or the INCLUDE that repeats it."
+            )
+        seen.add((source, sink))
 
     if collect == "source":
         grouped: defaultdict[str, list[str]] = defaultdict(list)
-        for source, sink in unique_pairs:
+        for source, sink in pairs:
             grouped[source].append(sink)
         return dict(grouped)
 
     if collect == "sink":
         grouped = defaultdict(list)
-        for source, sink in unique_pairs:
+        for source, sink in pairs:
             grouped[sink].append(source)
         return dict(grouped)
 
-    return unique_pairs
+    return pairs

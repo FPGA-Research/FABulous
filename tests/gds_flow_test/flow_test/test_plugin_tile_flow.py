@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from librelane.flows.flow import Flow, FlowException
+from librelane.state import State
 from pytest_mock import MockerFixture
 
 from fabulous.fabric_definition.define import ConfigBitMode, MultiplexerStyle
@@ -80,7 +81,7 @@ class TestFABulousTileSchema:
         any mole99-style `config.yaml` before `run()` can supply a real
         value.
         """
-        from fabulous.fabric_generator.gds_generator.steps.tile_IO_placement import (
+        from fabulous.fabric_generator.gds_generator.steps.tile_io_placement import (
             FABulousTileIOPlacement,
         )
 
@@ -143,19 +144,19 @@ class TestEmitTileVerilog:
         tile_dir.mkdir()
         mock_tile: MagicMock = mocker.MagicMock(spec=Tile)
         mock_tile.name = "LUT4AB"
-        mock_tile.tileDir = tile_dir / "LUT4AB.csv"
-        mock_tile.globalConfigBits = 16
+        mock_tile.tile_dir = tile_dir / "LUT4AB.csv"
+        mock_tile.global_config_bits = 16
 
         actual_paths: list[Path] = []
-        gen_sm = mocker.patch.object(plugin_tile_flow, "genTileSwitchMatrix")
+        gen_sm = mocker.patch.object(plugin_tile_flow, "gen_tile_switch_matrix")
         gen_sm.side_effect = lambda *_args, **_kwargs: actual_paths.append(
-            mock_writer.outFileName
+            mock_writer.out_file_name
         )
         # The config-mem module names its own file, from the tile directory.
         gen_cm = mocker.patch.object(plugin_tile_flow, "generate_tile_config_mem")
-        gen_tile = mocker.patch.object(plugin_tile_flow, "generateTile")
+        gen_tile = mocker.patch.object(plugin_tile_flow, "generate_tile")
         gen_tile.side_effect = lambda *_args, **_kwargs: actual_paths.append(
-            mock_writer.outFileName
+            mock_writer.out_file_name
         )
         mocker.patch.object(
             plugin_tile_flow,
@@ -198,10 +199,10 @@ class TestEmitTileVerilog:
         bot_dir.mkdir()
         top_tile: MagicMock = mocker.MagicMock(spec=Tile)
         top_tile.name = "DSP_top"
-        top_tile.tileDir = top_dir / "DSP_top.csv"
+        top_tile.tile_dir = top_dir / "DSP_top.csv"
         bot_tile: MagicMock = mocker.MagicMock(spec=Tile)
         bot_tile.name = "DSP_bot"
-        bot_tile.tileDir = bot_dir / "DSP_bot.csv"
+        bot_tile.tile_dir = bot_dir / "DSP_bot.csv"
         mock_supertile: MagicMock = mocker.MagicMock(spec=SuperTile)
         mock_supertile.name = "DSP"
         mock_supertile.tiles = [top_tile, bot_tile]
@@ -210,7 +211,7 @@ class TestEmitTileVerilog:
             plugin_tile_flow,
             "_emit_regular_tile_verilog",
         )
-        gen_super = mocker.patch.object(plugin_tile_flow, "generateSuperTile")
+        gen_super = mocker.patch.object(plugin_tile_flow, "generate_super_tile")
 
         _emit_tile_verilog(
             mock_writer,
@@ -224,7 +225,7 @@ class TestEmitTileVerilog:
             top_dir,
             bot_dir,
         ]
-        assert mock_writer.outFileName == tile_dir / "DSP.v"
+        assert mock_writer.out_file_name == tile_dir / "DSP.v"
         gen_super.assert_called_once()
 
 
@@ -265,9 +266,9 @@ class TestFABulousTileRunAdapter:
         mock_tile: MagicMock = mocker.MagicMock(spec=Tile)
         mock_tile.get_min_die_area.return_value = (Decimal(10), Decimal(10))
         mock_tile.name = "LUT4AB"
-        mock_tile.tileDir = tile_dir / "LUT4AB.csv"
+        mock_tile.tile_dir = tile_dir / "LUT4AB.csv"
         mock_tile.bels = []
-        mock_tile.globalConfigBits = 0
+        mock_tile.global_config_bits = 0
 
         init_ctx = mocker.patch.object(plugin_tile_flow, "init_context")
         mocker.patch.object(
@@ -281,7 +282,7 @@ class TestFABulousTileRunAdapter:
         )
         emit_verilog = mocker.patch.object(plugin_tile_flow, "_emit_tile_verilog")
         gen_pin_yaml = mocker.patch.object(
-            plugin_tile_flow, "generate_IO_pin_order_config"
+            plugin_tile_flow, "generate_io_pin_order_config"
         )
         mocker.patch.object(
             plugin_tile_flow, "get_pitch", return_value=(Decimal(1), Decimal(1))
@@ -370,7 +371,7 @@ class TestFABulousTileRunAdapter:
             pdk_root=str(tmp_path / "pdk"),
         )
         with pytest.raises(FlowException, match="is not a file"):
-            flow.run(initial_state=None)
+            flow.run(initial_state=State())
 
     def test_run_raises_on_bad_tile_dir(
         self, mocker: MockerFixture, tmp_path: Path
@@ -420,7 +421,7 @@ class TestFABulousTileRunAdapter:
             plugin_tile_flow, "parse_tile_from_dir", return_value=mock_tile
         )
         mocker.patch.object(plugin_tile_flow, "_emit_tile_verilog")
-        mocker.patch.object(plugin_tile_flow, "generate_IO_pin_order_config")
+        mocker.patch.object(plugin_tile_flow, "generate_io_pin_order_config")
         mocker.patch.object(
             plugin_tile_flow, "get_pitch", return_value=(Decimal(1), Decimal(1))
         )
@@ -472,7 +473,7 @@ def _build_synthetic_tile(parent: Path) -> Path:
 
     Produces `<parent>/<name>/<name>.csv` and the matching
     `<name>_switch_matrix.list`. The trailing comma on each line keeps the
-    `temp[6]` lookup in :func:`parseTilesCSV` safe.
+    `temp[6]` lookup in :func:`parse_tiles_csv` safe.
     """
     name = SYNTHETIC_TILE_NAME
     tile_dir = parent / name
@@ -520,7 +521,7 @@ class TestFABulousTileEndToEnd:
 
         Only PDK-touching helpers are stubbed; the generators, parser, and
         pin-YAML producer all execute. This is the test that would have
-        caught the `FABulous_API.fabric` AttributeError surfaced by the
+        caught the `FABulousAPI.fabric` AttributeError surfaced by the
         librelane CLI smoke run.
         """
         # Stub PDK readers; plugin computes a fake DIE_AREA from these.

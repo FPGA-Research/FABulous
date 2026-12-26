@@ -33,7 +33,7 @@ def border_rows_have_config_bits(fabric: Fabric) -> bool:
 
     border_rows = (fabric.tile[0], fabric.tile[-1])
     return any(
-        tile is not None and tile.globalConfigBits > 0
+        tile is not None and tile.global_config_bits > 0
         for row in border_rows
         for tile in row
     )
@@ -57,9 +57,11 @@ def bit_positions(memory: ConfigMem, fabric: Fabric) -> list[int]:
     list[int]
         The position of every bit of the grid, indexed by configuration bit.
     """
-    positions = [-1] * (fabric.maxFramesPerCol * fabric.frameBitsPerRow)
+    positions = [-1] * (fabric.max_frames_per_col * fabric.frame_bits_per_row)
     for crosspoint, bit in memory.bit_at.items():
-        positions[bit] = crosspoint.data_bit + fabric.frameBitsPerRow * crosspoint.frame
+        positions[bit] = (
+            crosspoint.data_bit + fabric.frame_bits_per_row * crosspoint.frame
+        )
     return positions
 
 
@@ -87,7 +89,8 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
     ------
     ValueError
         If a tile's or supertile's configuration memory holds a different number
-        of bits than it has, which is how an ungenerated mapping shows.
+        of bits than it has, which is how an ungenerated mapping shows, or if a
+        supertile is placed where the fabric grid holds no tile.
     """
     spec_data = {
         "TileMap": {},
@@ -96,13 +99,13 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
         "FrameMap": {},
         "FrameMapEncode": {},
         "ArchSpecs": {
-            "MaxFramesPerCol": fabric.maxFramesPerCol,
-            "FrameBitsPerRow": fabric.frameBitsPerRow,
-            "FrameSelectWidth": fabric.frameSelectWidth,
+            "MaxFramesPerCol": fabric.max_frames_per_col,
+            "FrameBitsPerRow": fabric.frame_bits_per_row,
+            "FrameSelectWidth": fabric.frame_select_width,
             "DesyncBit": fabric.desync_flag,
-            "SyncHeaderHex": fabric.syncHeaderHex,
+            "SyncHeaderHex": fabric.sync_header_hex,
             "IncludeBorderRows": border_rows_have_config_bits(fabric),
-            "MultiClkDomains": fabric.multiClkDomains,
+            "MultiClkDomains": fabric.multi_clk_domains,
             "FABulousVersion": version("FABulous-FPGA"),
         },
     }
@@ -116,7 +119,7 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
                 tile_map[f"X{x}Y{y}"] = "NULL"
 
     spec_data["TileMap"] = tile_map
-    if fabric.configBitMode is not ConfigBitMode.FRAME_BASED:
+    if fabric.config_bit_mode is not ConfigBitMode.FRAME_BASED:
         logger.warning(
             f"{fabric.name} shifts its configuration through a daisy chain, "
             "so its bitstream specification carries no frame map"
@@ -127,19 +130,21 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
         for x, tile in enumerate(row):
             if tile is None:
                 continue
-            if tile.globalConfigBits == 0:
+            if tile.global_config_bits == 0:
                 # Every pip of such a tile is single-sink, so no position is read.
                 logger.info(f"No config memory for X{x}Y{y}_{tile.name}.")
                 spec_data["FrameMap"][tile.name] = {}
                 spec_data["FrameMapEncode"][tile.name] = {}
-                positions = [-1] * (fabric.maxFramesPerCol * fabric.frameBitsPerRow)
+                positions = [-1] * (
+                    fabric.max_frames_per_col * fabric.frame_bits_per_row
+                )
             else:
                 # Grid cells are deep copies; the memory lives on the tile type.
-                memory = fabric.tileDic[tile.name].config_mem
-                if memory.config_bits != tile.globalConfigBits:
+                memory = fabric.tile_dic[tile.name].config_mem
+                if memory.config_bits != tile.global_config_bits:
                     raise ValueError(
                         f"{tile.name} holds {memory.config_bits} configuration "
-                        f"bits in {memory} for {tile.globalConfigBits} bits."
+                        f"bits in {memory} for {tile.global_config_bits} bits."
                     )
 
                 positions = bit_positions(memory, fabric)
@@ -153,7 +158,7 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
             tile_specs_no_mask = {}
 
             for i, bel in enumerate(tile.bels):
-                for feature, feature_bits in bel.belFeatureMap.items():
+                for feature, feature_bits in bel.bel_feature_map.items():
                     for entry in (k for k in feature_bits if isinstance(k, int)):
                         for v in feature_bits[entry]:
                             tile_specs[f"{string.ascii_uppercase[i]}.{feature}"] = {
@@ -167,10 +172,14 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
             result = tile.switch_matrix.connections
             for source, sinks in result.items():
                 control_width = 0
+                encoded: set[str] = set()
                 for i, sink in enumerate(reversed(sinks)):
                     control_width = (len(sinks) - 1).bit_length()
                     control_value = f"{len(sinks) - 1 - i:0{control_width}b}"
                     pip = f"{sink}.{source}"
+                    if pip in encoded:
+                        continue
+                    encoded.add(pip)
                     if len(sinks) < 2:
                         tile_specs[pip] = {}
                         tile_specs_no_mask[pip] = {}
@@ -188,35 +197,24 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
 
             # And now we add empty config bit mappings for immutable connections
             # (i.e. wires), as nextpnr sees these the same as normal pips
-            for wire in tile.wireList:
+            for wire in tile.wire_list:
                 tile_specs[f"{wire.source}.{wire.destination}"] = {}
                 tile_specs_no_mask[f"{wire.source}.{wire.destination}"] = {}
 
             spec_data["TileSpecs"][f"X{x}Y{y}"] = tile_specs
             spec_data["TileSpecs_No_Mask"][f"X{x}Y{y}"] = tile_specs_no_mask
 
-    # Supertile bitstream features. A supertile's config bits physically live in
-    # its master tile's frame column (the master tile's own ConfigMem leaves those
-    # bits free). Within the supertile config space the bit order is
-    # [switch-matrix bits][BEL bits], matching genSuperTile()'s ST_ConfigBits
-    # slicing. The BEL and switch-matrix features are added to the master tile's
-    # TileSpecs entry alongside the master tile's own features.
     st_bel_count: dict[tuple[int, int], int] = {}
-    for super_tile in fabric.superTileDic.values():
+    for super_tile in fabric.super_tile_dic.values():
         if not super_tile.bels and super_tile.supertile_matrix_dir is None:
             continue
 
         st_config_bits = super_tile.total_config_bits
 
-        st_positions = [-1] * (fabric.maxFramesPerCol * fabric.frameBitsPerRow)
+        st_positions = [-1] * (fabric.max_frames_per_col * fabric.frame_bits_per_row)
         st_frame_map: dict[int, str] = {}
         if st_config_bits > 0:
             st_memory = super_tile.config_mem
-            if st_memory is None:
-                raise ValueError(
-                    f"Supertile {super_tile.name} was built without a "
-                    "configuration memory."
-                )
             if st_memory.config_bits != st_config_bits:
                 raise ValueError(
                     f"Supertile {super_tile.name} has {st_config_bits} config bits "
@@ -239,10 +237,15 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
             ftx = base_fx + tx_local
             fty = base_fy + ty_local
             master_tile = fabric.tile[fty][ftx]
+            if master_tile is None:
+                raise ValueError(
+                    f"SuperTile {super_tile.name} is placed at X{ftx}Y{fty}, "
+                    "but the fabric grid holds no tile there."
+                )
 
             frame_map = spec_data["FrameMap"].setdefault(master_tile.name, {})
             for frame_idx, mask in st_frame_map.items():
-                existing = frame_map.get(frame_idx, "0" * fabric.frameBitsPerRow)
+                existing = frame_map.get(frame_idx, "0" * fabric.frame_bits_per_row)
                 frame_map[frame_idx] = "".join(
                     "1" if a == "1" or b == "1" else "0"
                     for a, b in zip(existing, mask, strict=True)
@@ -262,8 +265,12 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
                         for t in (tile_specs, tile_specs_no_mask):
                             t[f"{sink}.{source}"] = {}
                     continue
+                encoded: set[str] = set()
                 for i, sink in enumerate(reversed(sinks)):
                     pip = f"{sink}.{source}"
+                    if pip in encoded:
+                        continue
+                    encoded.add(pip)
                     if len(sinks) < 2:
                         for t in (tile_specs, tile_specs_no_mask):
                             t[pip] = {}
@@ -279,7 +286,7 @@ def generate_bitstream_spec(fabric: Fabric) -> dict[str, dict]:
             bel_offset = len(master_tile.bels) + st_bel_count.get(bel_coord, 0)
             for i, bel in enumerate(super_tile.bels):
                 letter = string.ascii_uppercase[bel_offset + i]
-                for feature, feature_bits in bel.belFeatureMap.items():
+                for feature, feature_bits in bel.bel_feature_map.items():
                     for entry in feature_bits:
                         if not isinstance(entry, int):
                             continue

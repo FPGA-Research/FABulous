@@ -1,17 +1,24 @@
 """Tests for parsing tile port lines from CSV fabric definitions."""
 
+import shutil
 from pathlib import Path
 
 import pytest
 
-from fabulous.custom_exception import InvalidFabricParameter, InvalidPortType
+from fabulous.custom_exception import (
+    InvalidFabricDefinitionError,
+    InvalidFabricParameterError,
+    InvalidPortTypeError,
+    InvalidTileDefinitionError,
+)
 from fabulous.fabric_definition.define import IO, ConfigBitMode, Direction, Side
+from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.parser.parse_csv import (
+    parse_fabric_csv,
     parse_port_line,
+    parse_supertiles_csv,
     parse_tile_from_dir,
-    parseFabricCSV,
-    parseSupertilesCSV,
-    parseTilesCSV,
+    parse_tiles_csv,
 )
 from fabulous.fabulous_settings import init_context
 from tests.conftest import make_empty_tile
@@ -28,24 +35,24 @@ DIRECTIONAL_CASES = [
 class TestDirectionalPorts:
     """NORTH/SOUTH/EAST/WEST lines produce an OUTPUT/INPUT port pair."""
 
-    @pytest.mark.parametrize(("kind", "startSide", "endSide"), DIRECTIONAL_CASES)
+    @pytest.mark.parametrize(("kind", "start_side", "end_side"), DIRECTIONAL_CASES)
     def test_two_ports_with_expected_io_and_sides(
-        self, kind: str, startSide: Side, endSide: Side
+        self, kind: str, start_side: Side, end_side: Side
     ) -> None:
-        ports, commonWirePair = parse_port_line(f"{kind},N1BEG,0,-1,N1END,4")
+        ports, common_wire_pair = parse_port_line(f"{kind},N1BEG,0,-1,N1END,4")
 
         assert len(ports) == 2
         output, input_ = ports
 
         assert output.io_direction is IO.OUTPUT
         assert output.name == "N1BEG"
-        assert output.side_of_tile is startSide
+        assert output.side_of_tile is start_side
 
         assert input_.io_direction is IO.INPUT
         assert input_.name == "N1END"
-        assert input_.side_of_tile is endSide
+        assert input_.side_of_tile is end_side
 
-        assert commonWirePair == ("N1BEG", "N1END")
+        assert common_wire_pair == ("N1BEG", "N1END")
 
     @pytest.mark.parametrize("kind", [c[0] for c in DIRECTIONAL_CASES])
     def test_shared_attributes_carry_through(self, kind: str) -> None:
@@ -60,10 +67,10 @@ class TestDirectionalPorts:
             assert port.wire_count == 8
 
     def test_null_destination_keeps_name_and_pairs(self) -> None:
-        ports, commonWirePair = parse_port_line("SOUTH,S4BEG,0,4,NULL,4")
+        ports, common_wire_pair = parse_port_line("SOUTH,S4BEG,0,4,NULL,4")
 
         assert ports[1].name == "NULL"
-        assert commonWirePair == ("S4BEG", "NULL")
+        assert common_wire_pair == ("S4BEG", "NULL")
 
 
 class TestJumpPorts:
@@ -84,9 +91,9 @@ class TestJumpPorts:
         assert all(p.side_of_tile is Side.ANY for p in ports)
 
     def test_no_common_wire_pair(self) -> None:
-        _, commonWirePair = parse_port_line("JUMP,J_SR_BEG,0,0,J_SR_END,1")
+        _, common_wire_pair = parse_port_line("JUMP,J_SR_BEG,0,0,J_SR_END,1")
 
-        assert commonWirePair is None
+        assert common_wire_pair is None
 
 
 class TestUnknownPortType:
@@ -94,7 +101,7 @@ class TestUnknownPortType:
 
     @pytest.mark.parametrize("kind", ["BEL", "MATRIX", "north", "FOO"])
     def test_raises_invalid_port_type(self, kind: str) -> None:
-        with pytest.raises(InvalidPortType, match="Unknown port type"):
+        with pytest.raises(InvalidPortTypeError, match="Unknown port type"):
             parse_port_line(f"{kind},SRC_BEG,0,0,DST_END,1")
 
 
@@ -111,17 +118,17 @@ class TestPortNameTrailingDigit:
     @pytest.mark.parametrize("kind", ["NORTH", "SOUTH", "EAST", "WEST", "JUMP"])
     def test_source_name_ending_in_digit_raises(self, kind: str) -> None:
         line = f"{kind},X0_Y4_2_X0_Y3,0,0,DST_END,1"
-        with pytest.raises(InvalidPortType, match="digit"):
+        with pytest.raises(InvalidPortTypeError, match="digit"):
             parse_port_line(line)
 
     @pytest.mark.parametrize("kind", ["NORTH", "SOUTH", "EAST", "WEST", "JUMP"])
     def test_destination_name_ending_in_digit_raises(self, kind: str) -> None:
         line = f"{kind},SRC_BEG,0,0,X0_Y4_2_X0_Y3,1"
-        with pytest.raises(InvalidPortType, match="digit"):
+        with pytest.raises(InvalidPortTypeError, match="digit"):
             parse_port_line(line)
 
     def test_single_trailing_digit_raises(self) -> None:
-        with pytest.raises(InvalidPortType, match="digit"):
+        with pytest.raises(InvalidPortTypeError, match="digit"):
             parse_port_line("JUMP,BUS3,0,0,J_END,1")
 
     @pytest.mark.parametrize(
@@ -139,7 +146,7 @@ class TestPortNameTrailingDigit:
 
 
 class TestUserCLKDirection:
-    """`UserCLKDirection` in the Parameters block sets `Fabric.userCLKSide`."""
+    """`UserCLKDirection` in the Parameters block sets `Fabric.user_clk_side`."""
 
     @staticmethod
     def _set_direction(project: Path, value: str) -> Path:
@@ -164,75 +171,131 @@ class TestUserCLKDirection:
         self, project: Path, value: str, side: Side
     ) -> None:
         init_context(project)
-        fabric = parseFabricCSV(str(self._set_direction(project, value)))
-        assert fabric.userCLKSide is side
+        fabric = parse_fabric_csv(str(self._set_direction(project, value)))
+        assert fabric.user_clk_side is side
 
     def test_default_is_south(self, project: Path) -> None:
         init_context(project)
-        assert parseFabricCSV(str(project / "fabric.csv")).userCLKSide is Side.SOUTH
+        assert parse_fabric_csv(str(project / "fabric.csv")).user_clk_side is Side.SOUTH
 
     def test_invalid_direction_raises(self, project: Path) -> None:
         init_context(project)
-        with pytest.raises(InvalidFabricParameter, match="UP"):
-            parseFabricCSV(str(self._set_direction(project, "UP")))
+        with pytest.raises(InvalidFabricParameterError, match="UP"):
+            parse_fabric_csv(str(self._set_direction(project, "UP")))
 
 
-@pytest.mark.parametrize("prefix", ["", "MUL_"])
-def test_supertile_bel_add_as_custom_prim(project: Path, prefix: str) -> None:
-    """A supertile BEL flagged `ADD_AS_CUSTOM_PRIM` lands in `custom_prims.v`."""
-    init_context(project)
-    prims = project / "user_design" / "custom_prims.v"
-    prims.unlink(missing_ok=True)
-    csv = project / "Tile" / "DSP" / "ST.csv"
-    csv.write_text(
-        "SuperTILE,ST\nT\n"
-        f"BEL,./DSP_bot/MULADD.v,{prefix},ADD_AS_CUSTOM_PRIM\nEndSuperTILE\n"
-    )
-
-    (supertile,) = parseSupertilesCSV(csv, {"T": make_empty_tile("T")})
-
-    assert supertile.bels[0].prefix == prefix
-    assert "module MULADD" in prims.read_text()
+EMPTY_PREFIX_CUSTOM_PRIM_FIELDS = [
+    pytest.param(",ADD_AS_CUSTOM_PRIM", "", id="empty_prefix"),
+    pytest.param("ADD_AS_CUSTOM_PRIM", "", id="keyword_in_prefix_field"),
+]
 
 
-def test_tile_prefix_add_as_custom_prim_warns(
-    project: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    """`ADD_AS_CUSTOM_PRIM` in a tile BEL's prefix field warns and still applies."""
+@pytest.mark.parametrize(("fields", "prefix"), EMPTY_PREFIX_CUSTOM_PRIM_FIELDS)
+def test_tile_bel_add_as_custom_prim(project: Path, fields: str, prefix: str) -> None:
+    """A tile BEL flagged `ADD_AS_CUSTOM_PRIM` lands in `custom_prims.v`."""
     init_context(project)
     prims = project / "user_design" / "custom_prims.v"
     prims.unlink(missing_ok=True)
     csv = project / "Tile" / "DSP" / "DSP_bot" / "DSP_bot.csv"
     csv.write_text(
-        csv.read_text().replace(
-            "BEL,./MULADD.v,", "BEL,./MULADD.v,ADD_AS_CUSTOM_PRIM", 1
-        )
+        csv.read_text().replace("BEL,./MULADD.v,", f"BEL,./MULADD.v,{fields},", 1)
     )
 
-    (tile,) = parseTilesCSV(csv)[0]
+    (tile,), _ = parse_tiles_csv(csv)
 
-    assert "ADD_AS_CUSTOM_PRIM in the prefix field" in caplog.text
-    assert tile.bels[0].prefix == ""
+    assert [bel.prefix for bel in tile.bels if bel.module_name == "MULADD"] == [prefix]
     assert "module MULADD" in prims.read_text()
 
 
-def test_supertile_prefix_add_as_custom_prim_warns(
-    project: Path, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    ("fields", "prefix"),
+    [
+        *EMPTY_PREFIX_CUSTOM_PRIM_FIELDS,
+        pytest.param("MUL_,ADD_AS_CUSTOM_PRIM", "MUL_", id="prefix"),
+    ],
+)
+def test_supertile_bel_add_as_custom_prim(
+    project: Path, fields: str, prefix: str
 ) -> None:
-    """`ADD_AS_CUSTOM_PRIM` in a supertile BEL's prefix field warns and applies."""
+    """A supertile BEL flagged `ADD_AS_CUSTOM_PRIM` lands in `custom_prims.v`."""
     init_context(project)
     prims = project / "user_design" / "custom_prims.v"
     prims.unlink(missing_ok=True)
     csv = project / "Tile" / "DSP" / "ST.csv"
-    csv.write_text(
-        "SuperTILE,ST\nT\nBEL,./DSP_bot/MULADD.v,ADD_AS_CUSTOM_PRIM\nEndSuperTILE\n"
+    csv.write_text(f"SuperTILE,ST\nT\nBEL,./DSP_bot/MULADD.v,{fields}\nEndSuperTILE\n")
+
+    (supertile,) = parse_supertiles_csv(csv, {"T": make_empty_tile("T")})
+
+    assert supertile.bels[0].prefix == prefix
+    assert "module MULADD" in prims.read_text()
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "copies", "match"),
+    [
+        pytest.param(
+            ",DSP_top,",
+            ",LUT4AB,",
+            {},
+            "Supertile DSP is only partly placed",
+            id="partly-placed-supertile",
+        ),
+        pytest.param(
+            "Tile,./Tile/LUT4AB/LUT4AB.csv,",
+            "Tile,./Tile/LUT4AB/LUT4AB.csv,\nTile,./Tile/COPY/LUT4AB.csv,",
+            {"Tile/COPY": "Tile/LUT4AB"},
+            "Tile LUT4AB is defined in both",
+            id="duplicate-tile",
+        ),
+        pytest.param(
+            "Supertile,./Tile/DSP/DSP.csv,",
+            "Supertile,./Tile/DSP/DSP.csv,\nSupertile,./Tile/DSP/DSP_copy.csv,",
+            {"Tile/DSP/DSP_copy.csv": "Tile/DSP/DSP.csv"},
+            "Supertile DSP is defined in both",
+            id="duplicate-supertile",
+        ),
+        pytest.param(
+            "Tile,./Tile/LUT4AB/LUT4AB.csv,",
+            "Tile,./Tile/LUT4AB/LUT4AB.csv,\nTile,./Tile/include/Base.csv,",
+            {},
+            "defines no TILE",
+            id="tile-csv-without-tile",
+        ),
+    ],
+)
+def test_invalid_fabric_raises(
+    project: Path, old: str, new: str, copies: dict[str, str], match: str
+) -> None:
+    """A fabric CSV with conflicting or empty tile definitions raises."""
+    for copy, original in copies.items():
+        if (project / original).is_dir():
+            shutil.copytree(project / original, project / copy)
+        else:
+            shutil.copy(project / original, project / copy)
+    fabric_csv = project / "fabric.csv"
+    text = fabric_csv.read_text()
+    assert old in text
+    fabric_csv.write_text(text.replace(old, new))
+
+    init_context(project)
+    with pytest.raises(InvalidFabricDefinitionError, match=match):
+        parse_fabric_csv(fabric_csv)
+
+
+def test_fully_unused_supertile_is_allowed(project: Path) -> None:
+    """A supertile with none of its subtiles placed parses as unused."""
+    fabric_csv = project / "fabric.csv"
+    fabric_csv.write_text(
+        fabric_csv.read_text()
+        .replace(",DSP_top,", ",LUT4AB,")
+        .replace(",DSP_bot,", ",LUT4AB,")
     )
 
-    (supertile,) = parseSupertilesCSV(csv, {"T": make_empty_tile("T")})
+    init_context(project)
+    fabric = parse_fabric_csv(fabric_csv)
 
-    assert "ADD_AS_CUSTOM_PRIM in the prefix field" in caplog.text
-    assert supertile.bels[0].prefix == ""
-    assert "module MULADD" in prims.read_text()
+    assert "DSP" in fabric.unused_super_tile_dic
+    assert "DSP" not in fabric.super_tile_dic
 
 
 class TestConfigMemLocation:
@@ -267,9 +330,9 @@ class TestConfigMemLocation:
         tile_csv.write_text(text + "\n")
 
         init_context(project)
-        fabric = parseFabricCSV(str(project / "fabric.csv"))
+        fabric = parse_fabric_csv(str(project / "fabric.csv"))
 
-        source = fabric.tileDic["LUT4AB"].config_mem.source
+        source = fabric.tile_dic["LUT4AB"].config_mem.source
         assert source is not None
         assert source == (project / "Tile/LUT4AB" / expected).absolute()
 
@@ -291,9 +354,9 @@ def test_only_a_frame_based_fabric_maps_its_configuration_bits(
     )
 
     init_context(project)
-    fabric = parseFabricCSV(str(fabric_csv))
+    fabric = parse_fabric_csv(str(fabric_csv))
 
-    assert (fabric.tileDic["LUT4AB"].config_mem.config_bits > 0) is maps_bits
+    assert (fabric.tile_dic["LUT4AB"].config_mem.config_bits > 0) is maps_bits
 
 
 def test_a_supertile_declared_in_the_fabric_csv_maps_into_its_own_directory(
@@ -302,13 +365,13 @@ def test_a_supertile_declared_in_the_fabric_csv_maps_into_its_own_directory(
     """A supertile declared in `fabric.csv` expects its mapping beside its children."""
     init_context(project)
     fabric_csv = project / "fabric.csv"
-    fabric = parseFabricCSV(str(fabric_csv))
+    fabric = parse_fabric_csv(str(fabric_csv))
     fabric_csv.write_text(
         fabric_csv.read_text()
         + "\nSuperTILE,DSP_INLINE,\nDSP_top,\nDSP_bot,\nEndSuperTILE,\n"
     )
 
-    (super_tile,) = parseSupertilesCSV(fabric_csv, fabric.tileDic)
+    (super_tile,) = parse_supertiles_csv(fabric_csv, fabric.tile_dic)
 
     assert super_tile.config_mem.source.parent == project / "Tile" / "DSP"
 
@@ -330,4 +393,57 @@ def test_a_chain_tile_parsed_from_its_directory_ignores_a_stale_mapping(
         max_frames_per_col=20,
     )
 
+    assert isinstance(tile, Tile)
     assert tile.config_mem.config_bits == 0
+
+
+@pytest.mark.parametrize(
+    ("matrix", "generate", "match"),
+    [
+        ("MATRIX,GENERATE", False, "generate_switch_matrix_list"),
+        ("MATRIX,./LUT4AB_switch_matrix.csv", True, "only a .list"),
+    ],
+    ids=["generate-keyword", "non-list"],
+)
+def test_matrix_list_generation_is_explicit(
+    project: Path, matrix: str, generate: bool, match: str
+) -> None:
+    """`MATRIX,GENERATE` is gone, and only a `.list` matrix can be generated."""
+    init_context(project)
+    csv = project / "Tile" / "LUT4AB" / "LUT4AB.csv"
+    csv.write_text(
+        csv.read_text().replace("MATRIX,./LUT4AB_switch_matrix.list", matrix, 1)
+    )
+
+    with pytest.raises(InvalidTileDefinitionError, match=match):
+        parse_tiles_csv(csv, generate_matrix_list=generate)
+
+
+def test_fabric_tile_generate_entry_is_rejected(project: Path) -> None:
+    """A `Tile,<path>,GENERATE` entry points to generate_custom_tile_config."""
+    init_context(project)
+    fabric_csv = project / "fabric.csv"
+    fabric_csv.write_text(
+        fabric_csv.read_text().replace(
+            "ParametersEnd", "Tile,./Tile/LUT4AB,GENERATE\nParametersEnd", 1
+        )
+    )
+
+    with pytest.raises(
+        InvalidFabricDefinitionError, match="generate_custom_tile_config"
+    ):
+        parse_fabric_csv(str(fabric_csv))
+
+
+def test_port_row_without_option_column(project: Path) -> None:
+    """A port row with only the 6 required columns parses as having no option."""
+    init_context(project)
+    csv = project / "Tile" / "LUT4AB" / "LUT4AB.csv"
+    text = csv.read_text()
+    row = "JUMP,J_EN_BEG,0,0,J_EN_END,1,,,,,,,,,,,,,"
+    assert row in text
+    csv.write_text(text.replace(row, "JUMP,J_EN_BEG,0,0,J_EN_END,1"))
+
+    (tile,), _ = parse_tiles_csv(csv)
+
+    assert "J_EN_BEG" in {p.name for p in tile.ports_info}

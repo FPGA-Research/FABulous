@@ -11,13 +11,14 @@ from typing import Literal
 import cocotb
 import pytest
 from cocotb.clock import Clock
+from cocotb.handle import LogicObject
 from cocotb.triggers import ClockCycles, Timer
 from cocotb.types import Logic, LogicArray
 
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
 from fabulous.fabulous_settings import init_context
-from tests.conftest import run_cmd
+from tests.conftest import run_cmd, use_core_only_plugins
 from tests.fabric_gen_test.integration_test.conftest import (
     FabricClockedDUT,
     FabricConfigDUT,
@@ -49,7 +50,9 @@ async def cocotb_test_demo_bitstream_smoke(dut: FabricConfigDUT) -> None:
     fabric_outputs = 0
     for element in dut:
         element_name: str = element._name  # noqa: SLF001
-        if _FABRIC_OUTPUT_RE.match(element_name) is None:
+        if _FABRIC_OUTPUT_RE.match(element_name) is None or not isinstance(
+            element, LogicObject
+        ):
             continue
         fabric_outputs += 1
         value = str(element.value)
@@ -229,6 +232,7 @@ def test_design_pattern(
     carry: Literal["none", "ha"],
     project_factory: Callable[..., Path],
     cocotb_runner: Callable[..., None],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Compile `design_name` for `lang` + `mux_style` and dispatch its cocotb test."""
     hdl_lang = HDLType(lang)
@@ -237,6 +241,7 @@ def test_design_pattern(
     # Bootstrap a lang-specific CLI inline. The global `cli` fixture is
     # verilog-only, so we can't reuse it across this test's lang parametrize.
     init_context(project_dir)
+    use_core_only_plugins(monkeypatch)
     cli = FABulousREPL(lang, force=False, interactive=False, verbose=False, debug=True)
     cli.debug = True
     run_cmd(cli, "load_fabric")
@@ -252,7 +257,7 @@ def test_design_pattern(
         plusargs=[
             f"+FAB_BIT={bitstream}",
             f"+FAB_PCF={pcf}",
-            f"+FAB_NUM_DATA_ROWS={cli.fabulousAPI.fabric.numberOfRows - 2}",
+            f"+FAB_NUM_DATA_ROWS={cli.fabulous_api.fabric.number_of_rows - 2}",
         ],
         testcase=testcase,
     )

@@ -16,6 +16,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from librelane.state.state import State
 from pytest_mock import MockerFixture
 
 from fabulous.fabric_definition.define import IO, HDLType, Side
@@ -27,7 +28,7 @@ from fabulous.fabric_generator.gds_generator.flows.fabric_optimisation_flow impo
     _run_tile_flow_worker,
 )
 from fabulous.fabric_generator.gds_generator.steps.tile_area_opt import OptMode
-from fabulous.fabulous_api import FABulous_API
+from fabulous.fabulous_api import FABulousAPI
 from tests.conftest import make_empty_tile, make_fabric_from_grid
 
 
@@ -44,8 +45,8 @@ def mock_flow_with_validate_project_dir(mocker: MockerFixture) -> MagicMock:
 def mock_fabric(mocker: MockerFixture) -> MagicMock:
     """Create a mock fabric for testing."""
     fabric: MagicMock = mocker.MagicMock()
-    fabric.tileDic = {"tile1": mocker.MagicMock(), "tile2": mocker.MagicMock()}
-    fabric.superTileDic = {}
+    fabric.tile_dic = {"tile1": mocker.MagicMock(), "tile2": mocker.MagicMock()}
+    fabric.super_tile_dic = {}
     return fabric
 
 
@@ -131,13 +132,13 @@ class TestValidateProjectDir:
         """Test validation with SuperTiles."""
         flow: MagicMock = mock_flow_with_validate_project_dir
         fabric: MagicMock = mocker.MagicMock()
-        fabric.tileDic = {"subtile1": mocker.MagicMock()}
+        fabric.tile_dic = {"subtile1": mocker.MagicMock()}
 
         # SuperTile containing subtile1
         supertile: MagicMock = mocker.MagicMock()
         supertile.tiles = [mocker.MagicMock(name="subtile1")]
         supertile.tiles[0].name = "subtile1"
-        fabric.superTileDic = {"SuperTile1": supertile}
+        fabric.super_tile_dic = {"SuperTile1": supertile}
 
         tile_dir: Path = tmp_path / "Tile"
         tile_dir.mkdir()
@@ -155,11 +156,11 @@ class TestValidateProjectDir:
         """Test validation fails when SuperTile directory is missing."""
         flow: MagicMock = mock_flow_with_validate_project_dir
         fabric: MagicMock = mocker.MagicMock()
-        fabric.tileDic = {}
+        fabric.tile_dic = {}
 
         supertile: MagicMock = mocker.MagicMock()
         supertile.tiles = []
-        fabric.superTileDic = {"SuperTile1": supertile}
+        fabric.super_tile_dic = {"SuperTile1": supertile}
 
         tile_dir: Path = tmp_path / "Tile"
         tile_dir.mkdir()
@@ -484,7 +485,7 @@ class TestFinaliseFabric:
         final_state: MagicMock = mocker.MagicMock()
         final_state.get.return_value = "/runs/final/gds/myfab.gds"
         final_state.metrics = {"design__die__bbox": "0 0 100 200"}
-        tile_states = {
+        tile_states: dict[str, State] = {
             "LUT": self._tile_state(mocker, "0 0 30 40"),
             "DSP": self._tile_state(mocker, "0 0 50 60"),
         }
@@ -506,7 +507,7 @@ class TestFinaliseFabric:
         assert "DSP 50.00 x 60.00" in logged
 
 
-def _fabric_with_real_ports() -> Fabric:
+def _fabric_with_real_ports(*, fabric_dir: Path) -> Fabric:
     """A real one-tile fabric whose tile carries a real `TilePort`.
 
     `TilePort` is the model class librelane's JSON encoder cannot handle, so a
@@ -523,7 +524,7 @@ def _fabric_with_real_ports() -> Fabric:
             )
         ],
     )
-    return make_fabric_from_grid([[tile]])
+    return make_fabric_from_grid([[tile]], fabric_dir=fabric_dir)
 
 
 @pytest.mark.usefixtures("mock_config_load")
@@ -552,7 +553,7 @@ class TestFabricStaysOutOfTheConfig:
         self, mock_pdk_root: dict[str, Any], tmp_path: Path
     ) -> None:
         """The flow exposes the fabric it was given and keeps it out of the config."""
-        fabric: Fabric = _fabric_with_real_ports()
+        fabric: Fabric = _fabric_with_real_ports(fabric_dir=tmp_path)
 
         flow: FABulousFabricOptimisationFlow = self._flow(
             fabric, mock_pdk_root, tmp_path
@@ -566,7 +567,7 @@ class TestFabricStaysOutOfTheConfig:
     ) -> None:
         """`Flow.start` dumps the config to JSON, so every value must serialise."""
         flow: FABulousFabricOptimisationFlow = self._flow(
-            _fabric_with_real_ports(), mock_pdk_root, tmp_path
+            _fabric_with_real_ports(fabric_dir=tmp_path), mock_pdk_root, tmp_path
         )
 
         json.loads(flow.config.dumps())
@@ -584,8 +585,10 @@ class TestFullFabricAutomationConfig:
         self, mocker: MockerFixture, mock_pdk_root: dict[str, Any], tmp_path: Path
     ) -> None:
         """The config the API hands the flow serialises when `start` dumps it."""
-        api: FABulous_API = FABulous_API(mocker.MagicMock())
-        api.fabric = _fabric_with_real_ports()
+        api: FABulousAPI = FABulousAPI(
+            mocker.MagicMock(), plugin_manager=mocker.MagicMock()
+        )
+        api.fabric = _fabric_with_real_ports(fabric_dir=tmp_path)
 
         dumped: list[str] = []
 

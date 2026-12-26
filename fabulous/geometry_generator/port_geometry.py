@@ -1,5 +1,6 @@
 """Port geometry definitions."""
 
+from _csv import Writer
 from dataclasses import dataclass
 from enum import Enum
 
@@ -24,95 +25,52 @@ class PortType(Enum):
 class PortGeometry:
     """A data structure representing the geometry of a Port.
 
-    Sets all attributes to default values: None for names and directions,
-    zero for numeric values, and appropriate defaults for enumerated types.
-
     Attributes
     ----------
-    name : str | None
+    name : str
         Name of the port
-    source_name : str | None
+    source_name : str
         Name of the port source
-    destName : str | None
+    dest_name : str
         Name of the port destination
-    type : PortType | None
+    type : PortType
         Type of the port
     io_direction : IO
         IO direction of the port.
+    rel_x : int
+        X coordinate of the port, relative to its parent (bel, switch matrix).
+    rel_y : int
+        Y coordinate of the port, relative to its parent (bel, switch matrix).
     side_of_tile : Side
         Side of the tile the port's wire is on.
     offset : int
         Offset to the connected port.
-    wire_direction : Direction | None
-        Direction of the ports wire
-    groupId : int
+    wire_direction : Direction
+        Direction of the ports wire; `Direction.JUMP` for ports that have no
+        cardinal direction, matching `TilePort.wire_direction`.
+    group_id : int
         ID of the port group.
-    groupWires : int
+    group_wires : int
         Number of wires in the port group.
-    relX : int
-        X coordinate of the port, relative to its parent (bel, switch matrix).
-    relY : int
-        Y coordinate of the port, relative to its parent (bel, switch matrix).
-    nextId : int
+    next_id : int
         ID of the next port in the group.
     """
 
-    name: str | None = None
-    source_name: str | None = None
-    destName: str | None = None
-    type: PortType | None = None
-    io_direction: IO = IO.NULL
+    name: str
+    source_name: str
+    dest_name: str
+    type: PortType
+    io_direction: IO
+    rel_x: int
+    rel_y: int
     side_of_tile: Side = Side.ANY
     offset: int = 0
-    wire_direction: Direction | None = None
-    groupId: int = 0
-    groupWires: int = 0
-    relX: int = 0
-    relY: int = 0
-    nextId: int = 1
+    wire_direction: Direction = Direction.JUMP
+    group_id: int = 0
+    group_wires: int = 0
+    next_id: int = 1
 
-    def generateGeometry(
-        self,
-        name: str,
-        source_name: str,
-        destName: str,
-        portType: PortType,
-        io_direction: IO,
-        relX: int,
-        relY: int,
-    ) -> None:
-        """Generate the geometry for a port.
-
-        Sets the basic geometric and connection properties of the port,
-        including its name, source/destination connections, type, I/O direction,
-        and relative position within its parent component.
-
-        Parameters
-        ----------
-        name : str
-            Name of the port
-        source_name : str
-            Name of the port source
-        destName : str
-            Name of the port destination
-        portType : PortType
-            Type of the port (SWITCH_MATRIX, JUMP, or BEL)
-        io_direction : IO
-            I/O direction of the port (INPUT, OUTPUT, or INOUT)
-        relX : int
-            X coordinate relative to the parent component
-        relY : int
-            Y coordinate relative to the parent component
-        """
-        self.name = name
-        self.source_name = source_name
-        self.destName = destName
-        self.type = portType
-        self.io_direction = io_direction
-        self.relX = relX
-        self.relY = relY
-
-    def saveToCSV(self, writer: object) -> None:
+    def save_to_csv(self, writer: "Writer") -> None:
         """Save port geometry data to CSV format.
 
         Writes the port geometry information including type, name,
@@ -121,7 +79,7 @@ class PortGeometry:
 
         Parameters
         ----------
-        writer : object
+        writer : Writer
             The CSV `writer` object to use for output
         """
         writer.writerows(
@@ -129,10 +87,10 @@ class PortGeometry:
                 [self.type.value],
                 ["Name"] + [self.name],
                 ["Source"] + [self.source_name],
-                ["Dest"] + [self.destName],
+                ["Dest"] + [self.dest_name],
                 ["IO"] + [self.io_direction.value],
-                ["RelX"] + [str(self.relX)],
-                ["RelY"] + [str(self.relY)],
+                ["RelX"] + [str(self.rel_x)],
+                ["RelY"] + [str(self.rel_y)],
                 [],
             ]
         )

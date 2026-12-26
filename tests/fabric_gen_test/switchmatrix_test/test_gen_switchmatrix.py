@@ -3,14 +3,16 @@
 import re
 from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 from fabulous.custom_exception import (
-    InvalidSwitchMatrixDefinition,
-    InvalidTileDefinition,
+    InvalidSwitchMatrixDefinitionError,
+    InvalidTileDefinitionError,
 )
 from fabulous.fabric_definition.bel import Bel
+from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.define import IO, MultiplexerStyle
 from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
@@ -19,10 +21,10 @@ from fabulous.fabric_generator.code_generator.code_generator import CodeGenerato
 from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import (
     _unconnected_port_diagnostic,
     gen_super_tile_switch_matrix,
-    genTileSwitchMatrix,
+    gen_tile_switch_matrix,
 )
-from fabulous.fabric_generator.parser.parse_csv import parse_port_line, parseFabricCSV
-from fabulous.fabric_generator.parser.parse_switchmatrix import parseMatrix
+from fabulous.fabric_generator.parser.parse_csv import parse_fabric_csv, parse_port_line
+from fabulous.fabric_generator.parser.parse_switchmatrix import parse_matrix
 from fabulous.fabulous_settings import init_context
 from tests.conftest import make_empty_tile, make_muladd_bel, sjump_port
 from tests.fabric_gen_test.conftest import (
@@ -49,7 +51,8 @@ class TestCanonicalListOrder:
                 ("X", IO.OUTPUT),
                 ("Y", IO.OUTPUT),
                 ("Z", IO.OUTPUT),
-            ]
+            ],
+            prefix="",
         )
         list_file = tmp_path / "m.list"
         # Deliberately out of canonical order: Z, X, Y.
@@ -96,7 +99,8 @@ class TestListExport:
 
     def test_preserve_list_order_round_trips(self, tmp_path: Path) -> None:
         bel = make_muladd_bel(
-            [("A", IO.INPUT), ("X", IO.OUTPUT), ("Y", IO.OUTPUT), ("Z", IO.OUTPUT)]
+            [("A", IO.INPUT), ("X", IO.OUTPUT), ("Y", IO.OUTPUT), ("Z", IO.OUTPUT)],
+            prefix="",
         )
         sm = SwitchMatrix(
             matrix_file=Path("x.csv"),
@@ -132,12 +136,22 @@ class TestCsvExportReaderDecides:
         out = tmp_path / "m.csv"
         sm.to_csv_file(out, "T")
         # preserve read honours the encoded position -> exact per-mux order
-        assert parseMatrix(out, preserve_list_order=True) == conns
+        assert parse_matrix(out, preserve_list_order=True) == conns
         # legacy read treats every entry as 1 -> column order (B reordered)
-        assert parseMatrix(out, preserve_list_order=False) == {
+        assert parse_matrix(out, preserve_list_order=False) == {
             "A": ["Y", "Z"],
             "B": ["Y", "X"],
         }
+
+    def test_a_repeated_input_cannot_be_written(self, tmp_path: Path) -> None:
+        """A `.csv` matrix has one cell per input, so a repeated input raises."""
+        sm = SwitchMatrix(
+            matrix_file=Path("x.csv"), connections={"A": ["B", "GND0", "GND0", "C"]}
+        )
+        with pytest.raises(
+            InvalidSwitchMatrixDefinitionError, match="Keep the .list file"
+        ):
+            sm.to_csv_file(tmp_path / "m.csv", "T")
 
 
 class TestSwitchMatrixValidation:
@@ -145,18 +159,18 @@ class TestSwitchMatrixValidation:
 
     def _bel(self) -> Bel:
         # BEL input A is a valid mux output; BEL output X a valid mux input.
-        return make_muladd_bel([("A", IO.INPUT), ("X", IO.OUTPUT)])
+        return make_muladd_bel([("A", IO.INPUT), ("X", IO.OUTPUT)], prefix="")
 
     def test_csv_rejects_unknown_output(self, tmp_path: Path) -> None:
         csv = tmp_path / "m.csv"
         csv.write_text("T,X\nBOGUS,1\n")
-        with pytest.raises(InvalidSwitchMatrixDefinition):
+        with pytest.raises(InvalidSwitchMatrixDefinitionError):
             SwitchMatrix.from_file(csv, "T", ports=[], bels=[self._bel()])
 
     def test_list_rejects_unknown_input(self, tmp_path: Path) -> None:
         lst = tmp_path / "m.list"
         lst.write_text("A,NOT_A_SIGNAL\n")
-        with pytest.raises(InvalidSwitchMatrixDefinition):
+        with pytest.raises(InvalidSwitchMatrixDefinitionError):
             SwitchMatrix.from_file(lst, "T", ports=[], bels=[self._bel()])
 
     def test_without_ports_skips_validation(self, tmp_path: Path) -> None:
@@ -176,18 +190,23 @@ class TestHdlSwitchMatrix:
         assert sm.connections == {}
         assert sm.no_config_bits == 7
 
-    def test_missing_config_bits_defaults_to_zero(self, tmp_path: Path) -> None:
+    def test_missing_config_bits_header_raises(self, tmp_path: Path) -> None:
         v = tmp_path / "T_switch_matrix.vhdl"
         v.write_text("entity T is end T;\n")
-        assert SwitchMatrix.from_file(v, "T").no_config_bits == 0
+        with pytest.raises(
+            InvalidSwitchMatrixDefinitionError, match="NumberOfConfigBits"
+        ):
+            SwitchMatrix.from_file(v, "T")
 
     def test_generation_skips_hdl_matrix(self, tmp_path: Path) -> None:
         v = tmp_path / "T_switch_matrix.v"
         v.write_text("// NumberOfConfigBits: 0\nmodule T(); endmodule\n")
-        tile = make_empty_tile("T", tileDir=tmp_path, matrixDir=v, pinOrderConfig={})
+        tile = make_empty_tile(
+            "T", tile_dir=tmp_path, matrix_dir=v, pin_order_config={}
+        )
         # No writer is needed: an HDL matrix returns before any RTL is emitted.
         # (A non-HDL matrix would dereference the None writer and raise.)
-        genTileSwitchMatrix(None, tile, False)
+        gen_tile_switch_matrix(cast("CodeGenerator", None), tile, False)
 
 
 class TestPreserveListOrderEndToEnd:
@@ -195,7 +214,7 @@ class TestPreserveListOrderEndToEnd:
 
     def test_flag_reorders_but_preserves_connectivity(self, project: Path) -> None:
         init_context(project)
-        default = parseFabricCSV(str(project / "fabric.csv"))
+        default = parse_fabric_csv(project / "fabric.csv")
 
         fabric_csv = project / "fabric.csv"
         fabric_csv.write_text(
@@ -203,13 +222,13 @@ class TestPreserveListOrderEndToEnd:
                 "ParametersEnd", "PreserveListOrder,TRUE\nParametersEnd"
             )
         )
-        preserved = parseFabricCSV(str(project / "fabric.csv"))
+        preserved = parse_fabric_csv(project / "fabric.csv")
 
         default_conns = {
-            t.name: t.switch_matrix.connections for t in default.tileDic.values()
+            t.name: t.switch_matrix.connections for t in default.tile_dic.values()
         }
         preserved_conns = {
-            t.name: t.switch_matrix.connections for t in preserved.tileDic.values()
+            t.name: t.switch_matrix.connections for t in preserved.tile_dic.values()
         }
 
         # Same tiles, same mux outputs, same mux inputs - only input order may
@@ -245,8 +264,8 @@ class TestMissingMatrix:
                 if not line.startswith("MATRIX")
             )
         )
-        with pytest.raises(InvalidTileDefinition):
-            parseFabricCSV(str(project / "fabric.csv"))
+        with pytest.raises(InvalidTileDefinitionError):
+            parse_fabric_csv(project / "fabric.csv")
 
 
 _INPUT_ASSIGN = re.compile(r"assign\s+(\w+)_input\s*=\s*\{([^}]*)\};")
@@ -268,12 +287,12 @@ class TestPreserveListOrderGeneration:
     ) -> tuple[Tile, dict[str, list[str]]]:
         """Generate a tile's switch matrix and return its `{port}_input` RHS lists."""
         init_context(fabric_csv.parent)
-        tile = find_switch_matrix_tile(parseFabricCSV(str(fabric_csv)))
+        tile = find_switch_matrix_tile(parse_fabric_csv(fabric_csv))
         writer = code_generator_factory(".v", f"{tile.name}_switch_matrix")
-        genTileSwitchMatrix(
+        gen_tile_switch_matrix(
             writer, tile, False, multiplexer_style=MultiplexerStyle.CUSTOM
         )
-        rtl = writer.outFileName.read_text()
+        rtl = writer.out_file_name.read_text()
         return tile, {
             m.group(1): m.group(2).split(",") for m in _INPUT_ASSIGN.finditer(rtl)
         }
@@ -337,22 +356,23 @@ class TestSuperTileSwitchMatrixConstants:
         bot = make_empty_tile(
             "DSP_bot",
             [sjump_port("x", IO.OUTPUT, wire_count=1)],
-            tileDir=tmp_path,
-            matrixDir=tmp_path / "DSP_bot_switch_matrix.list",
-            pinOrderConfig={},
+            tile_dir=tmp_path,
+            matrix_dir=tmp_path / "DSP_bot_switch_matrix.list",
+            pin_order_config={},
         )
         bel = make_muladd_bel([("SUPER_A0", IO.INPUT), ("SUPER_B0", IO.INPUT)])
         supertile = SuperTile(
             name="DSP",
-            tileDir=tmp_path,
+            tile_dir=tmp_path,
             tiles=[bot],
-            tileMap=[[bot]],
+            tile_map=[[bot]],
             bels=[bel],
             switch_matrix=SwitchMatrix.from_file(mat, "DSP"),
+            config_mem=empty_config_mem(Path("ConfigMem.csv")),
         )
         writer = code_generator_factory(".v", "DSP_switch_matrix")
         gen_super_tile_switch_matrix(writer, supertile)
-        return writer.outFileName.read_text()
+        return writer.out_file_name.read_text()
 
     def test_constants_declared(
         self,
@@ -384,6 +404,39 @@ class TestSuperTileSwitchMatrixConstants:
         )
         assert "SUPER_B0_input = {DSP_bot_x0,VCC0}" in rtl
         assert "cus_mux21 inst_cus_mux21_SUPER_B0" in rtl
+
+    @pytest.mark.parametrize(
+        ("sources", "raises"),
+        [
+            pytest.param(["VCC0", "DSP_bot_x0"], False, id="mux2"),
+            pytest.param(["VCC0", "GND0", "DSP_bot_x0"], True, id="mux3"),
+            pytest.param(["VCC0", "GND0", "VDD0", "DSP_bot_x0"], False, id="mux4"),
+            pytest.param(
+                ["VCC0", "GND0", "GND0", "DSP_bot_x0"], False, id="mux4-repeated-gnd"
+            ),
+            pytest.param(
+                ["GND0", "VDD0", "VDD0", "DSP_bot_x0"], False, id="mux4-repeated-vdd"
+            ),
+        ],
+    )
+    def test_sources_must_fill_the_mux(
+        self,
+        tmp_path: Path,
+        code_generator_factory: Callable[[str, str], CodeGenerator],
+        sources: list[str],
+        *,
+        raises: bool,
+    ) -> None:
+        """An output whose sources leave mux inputs unused asks for padding."""
+        connections = [(f"SUPER_B0{{{len(sources)}}}", f"[{'|'.join(sources)}]")]
+        if raises:
+            with pytest.raises(
+                ValueError, match="Pad its sources in the .list file with GND0 or VCC0"
+            ):
+                self._gen(tmp_path, code_generator_factory, connections)
+            return
+        rtl = self._gen(tmp_path, code_generator_factory, connections)
+        assert f"cus_mux{len(sources)}1 inst_cus_mux{len(sources)}1_SUPER_B0" in rtl
 
 
 class TestUnconnectedPortDiagnostic:

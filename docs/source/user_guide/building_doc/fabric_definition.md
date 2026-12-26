@@ -680,7 +680,8 @@ A `BEL` statement can carry the additional keyword `ADD_AS_CUSTOM_PRIM`, which m
 Yosys aware of the primitive. Whenever the tile is parsed, the BEL is added as a
 blackbox description to `user_design/custom_prims.v`, exactly like the
 [`add_as_custom_prim` command](#add-as-custom-prim) does. The keyword goes after the
-prefix, so the prefix column has to be present, even if it is empty:
+prefix. A BEL without a prefix can leave the prefix column empty or put the keyword
+there, because `ADD_AS_CUSTOM_PRIM` is never read as a prefix:
 
 ```{code-block} python
 # bel keyword     RTL code         prefix    optional keyword
@@ -827,6 +828,12 @@ FABulous defines the following coding rules for BELs:
         );
     end entity eFPGA;
     ```
+
+    A BEL with both `EXTERNAL` ports and ports connected to the switch matrix, like `Out_Pad` above,
+    is an I/O BEL: a design's I/O can be constrained to it, and it is listed in `template.pcf`.
+    `SHARED_PORT` ports such as `UserCLK` don't count.
+    For nextpnr's placeholder timing, an I/O BEL's inputs named `I<n>` get a setup/hold check when it has external outputs,
+    and its outputs named `O<n>` get a clock-to-out arc when it has external inputs.
 
     If generating for Verilog output
 

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,7 +15,7 @@ __all__ = ["make_empty_tile"]
 
 
 @pytest.fixture
-def make_fabric() -> Callable[..., Fabric]:
+def make_fabric(tmp_path: Path) -> Callable[..., Fabric]:
     """Return a factory that creates a real Fabric with sensible defaults.
 
     Unlike the mocked fixtures in ``fabric_gen_test/conftest.py``, the objects
@@ -22,14 +23,14 @@ def make_fabric() -> Callable[..., Fabric]:
     validation logic.
     """
 
-    def _make(**overrides: int) -> Fabric:
-        defaults = {
-            "fabric_dir": Path("/tmp"),
-            "frameBitsPerRow": 32,
-            "maxFramesPerCol": 20,
-            "frameSelectWidth": 5,
+    def _make(**overrides: object) -> Fabric:
+        defaults: dict[str, Any] = {
+            "fabric_dir": tmp_path,
+            "frame_bits_per_row": 32,
+            "max_frames_per_col": 20,
+            "frame_select_width": 5,
             "desync_flag": 20,
-            "numberOfColumns": 15,
+            "number_of_columns": 15,
         }
         defaults.update(overrides)
         return Fabric(**defaults)

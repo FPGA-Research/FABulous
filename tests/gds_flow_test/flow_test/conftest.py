@@ -11,6 +11,7 @@ from unittest.mock import MagicMock
 
 import pytest
 import yaml
+from librelane.common.types import Path as LibrelanePath
 from librelane.config.config import Config
 from librelane.config.variable import Instance, Macro, Orientation
 from pytest_mock import MockerFixture
@@ -145,7 +146,7 @@ def mock_tile(mocker: MockerFixture, tmp_path: Path) -> MagicMock:
     # `config_mem` is an instance attribute, so spec from an instance.
     mock: MagicMock = mocker.MagicMock(spec=make_empty_tile("TestTile"))
     mock.name = "TestTile"
-    mock.tileDir = tile_dir
+    mock.tile_dir = tile_dir
     mock.bels = []
     mock.get_min_die_area.return_value = (Decimal("100.0"), Decimal("100.0"))
 
@@ -165,7 +166,7 @@ def mock_supertile(mocker: MockerFixture, tmp_path: Path) -> MagicMock:
 
     mock: MagicMock = mocker.MagicMock(spec=SuperTile)
     mock.name = "TestSuperTile"
-    mock.tileDir = tile_dir
+    mock.tile_dir = tile_dir
     mock.max_width = 4
     mock.max_height = 3
     mock.bels = []
@@ -214,9 +215,9 @@ def mock_fabric(mocker: MockerFixture) -> MagicMock:
     """Create a minimal mock Fabric object for testing."""
     fabric: MagicMock = mocker.MagicMock()
     fabric.name = "TestFabric"
-    fabric.numberOfRows = 2
-    fabric.numberOfColumns = 2
-    fabric.superTileDic = {}
+    fabric.number_of_rows = 2
+    fabric.number_of_columns = 2
+    fabric.super_tile_dic = {}
     return fabric
 
 
@@ -234,8 +235,8 @@ def create_macro(instances: dict[str, Instance]) -> Macro:
         A Macro object with the given instances and empty file lists.
     """
     return Macro(
-        gds=[Path("dummy.gds")],
-        lef=[Path("dummy.lef")],
+        gds=[LibrelanePath("dummy.gds")],
+        lef=[LibrelanePath("dummy.lef")],
         vh=[],
         nl=[],
         pnl=[],

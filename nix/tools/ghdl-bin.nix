@@ -14,11 +14,9 @@
 let
   isLinux = stdenv.isLinux;
 
-  # The Ada runtime (libgnat-13.so) lives inside gnat's adalib directory.
-  # This path is specific to the x86_64 gnat13 package in nixpkgs.
   gnatAdalib = lib.optionalString (
     gnat13 != null
-  ) "${gnat13.cc}/lib/gcc/x86_64-unknown-linux-gnu/13.4.0/adalib";
+  ) "${gnat13.cc}/lib/gcc/${stdenv.hostPlatform.config}/${gnat13.cc.version}/adalib";
 in
 stdenv.mkDerivation {
   pname = "ghdl-bin";
@@ -38,15 +36,16 @@ stdenv.mkDerivation {
 
   sourceRoot = "source";
 
-  preFixup = lib.optionalString isLinux ''
-    addAutoPatchelfSearchPath ${gnatAdalib}
-  '';
-
   installPhase = ''
     runHook preInstall
 
     mkdir -p $out
     cp -r ./* $out/
+    ${lib.optionalString isLinux ''
+      # Copy the Ada runtime: linking to it in place would pull the whole GNAT
+      # compiler into the runtime closure.
+      install -Dm755 -t $out/lib ${gnatAdalib}/libgnat-13.so ${gnatAdalib}/libgnarl-13.so
+    ''}
 
     if [ ! -d "$out/bin" ] || [ ! -f "$out/bin/ghdl" ]; then
       echo "Error: GHDL binary not found after install"

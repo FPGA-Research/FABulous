@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from typing import Never
 
-from fabulous.fabric_definition.define import IO
+from fabulous.fabric_definition.define import IO, HDLType
 from fabulous.fabric_generator.code_generator.code_generator import CodeGenerator
 
 
@@ -14,8 +14,15 @@ class VHDLCodeGenerator(CodeGenerator):
     This is the template for generating VHDL code.
     """
 
-    def addComment(
-        self, comment: str, onNewLine: bool = False, end: str = "", indentLevel: int = 0
+    hdl_type = HDLType.VHDL
+    file_extension = ".vhdl"
+
+    def add_comment(
+        self,
+        comment: str,
+        on_new_line: bool = False,
+        end: str = "",
+        indent_level: int = 0,
     ) -> None:
         """Add a VHDL comment to the generated code.
 
@@ -23,21 +30,21 @@ class VHDLCodeGenerator(CodeGenerator):
         ----------
         comment : str
             The comment text to add
-        onNewLine : bool
+        on_new_line : bool
             Whether to add the comment on a new line
         end : str
             Additional text to append at the end
-        indentLevel : int
+        indent_level : int
             The indentation level for the comment
         """
-        if onNewLine:
+        if on_new_line:
             self._add("")
         if self._content:
-            self._content[-1] += f"{' ':<{indentLevel * 4}}" + f"-- {comment}{end}"
+            self._content[-1] += f"{' ':<{indent_level * 4}}" + f"-- {comment}{end}"
         else:
-            self._add(f"{' ':<{indentLevel * 4}}" + f"-- {comment}{end}")
+            self._add(f"{' ':<{indent_level * 4}}" + f"-- {comment}{end}")
 
-    def addHeader(self, name: str, package: str = "", indentLevel: int = 0) -> None:
+    def add_header(self, name: str, package: str = "", indent_level: int = 0) -> None:
         """Add VHDL entity header with standard libraries.
 
         Parameters
@@ -46,49 +53,49 @@ class VHDLCodeGenerator(CodeGenerator):
             Entity name
         package : str
             Additional package to include
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
         #   library template
         self._add(f"package attr_pack_{name} is")
         self._add(" attribute keep : string;")
         self._add("end package;")
-        self._add("library IEEE;", indentLevel)
-        self._add("use IEEE.STD_LOGIC_1164.ALL;", indentLevel)
-        self._add("use IEEE.NUMERIC_STD.ALL;", indentLevel)
-        self._add("use work.my_package.all;", indentLevel)
+        self._add("library IEEE;", indent_level)
+        self._add("use IEEE.STD_LOGIC_1164.ALL;", indent_level)
+        self._add("use IEEE.NUMERIC_STD.ALL;", indent_level)
+        self._add("use work.my_package.all;", indent_level)
         if package != "":
-            self._add(package, indentLevel)
-        self._add(f"entity {name} is", indentLevel)
+            self._add(package, indent_level)
+        self._add(f"entity {name} is", indent_level)
 
-    def addHeaderEnd(self, name: str, indentLevel: int = 0) -> None:
+    def add_header_end(self, name: str, indent_level: int = 0) -> None:
         """Add the entity end statement.
 
         Parameters
         ----------
         name : str
             Entity name
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        self._add(f"end entity {name};", indentLevel)
+        self._add(f"end entity {name};", indent_level)
 
-    def addParameterStart(self, indentLevel: int = 0) -> None:
+    def add_parameter_start(self, indent_level: int = 0) -> None:
         """Start the generic parameter declaration section.
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        self._add("Generic(", indentLevel)
+        self._add("Generic(", indent_level)
 
-    def addParameterEnd(self, indentLevel: int = 0) -> None:
+    def add_parameter_end(self, indent_level: int = 0) -> None:
         """End the generic parameter declaration section.
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
         temp = self._content.pop()
@@ -98,10 +105,10 @@ class VHDLCodeGenerator(CodeGenerator):
             self._add(temp)
         else:
             self._add(temp[:-1])
-        self._add(");", indentLevel)
+        self._add(");", indent_level)
 
-    def addParameter(
-        self, name: str, storageType: str, value: str, indentLevel: int = 0
+    def add_parameter(
+        self, name: str, storage_type: str, value: int | str, indent_level: int = 0
     ) -> None:
         """Add a generic parameter declaration.
 
@@ -109,55 +116,56 @@ class VHDLCodeGenerator(CodeGenerator):
         ----------
         name : str
             Parameter name
-        storageType : str
+        storage_type : str
             Parameter type
-        value : str
+        value : int | str
             Default value
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        self._add(f"{name} : {storageType} := {value};", indentLevel)
+        self._add(f"{name} : {storage_type} := {value};", indent_level)
 
-    def addPortStart(self, indentLevel: int = 0) -> None:
+    def add_port_start(self, indent_level: int = 0) -> None:
         """Start the port declaration section.
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        self._add("Port (", indentLevel)
+        self._add("Port (", indent_level)
 
-    def addPortEnd(self, indentLevel: int = 0) -> None:
+    def add_port_end(self, indent_level: int = 0) -> None:
         """End the port declaration section.
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
 
-        def deSemiColon(x: str) -> str:
+        def de_semicolon(x: str) -> str:
             cpos = x.rfind(";")
-            assert cpos != -1, x
+            if cpos == -1:
+                raise ValueError(f"No ';' to remove in {x!r}")
             return x[:cpos] + x[cpos + 1 :]
 
         temp = self._content.pop()
         if "--" in temp and ";" not in temp:
-            temp2 = deSemiColon(self._content.pop())
+            temp2 = de_semicolon(self._content.pop())
             self._add(temp2)
             self._add(temp)
         else:
-            self._add(deSemiColon(temp))
-        self._add(");", indentLevel)
+            self._add(de_semicolon(temp))
+        self._add(");", indent_level)
 
-    def addPortScalar(
+    def add_port_scalar(
         self,
         name: str,
         io: IO,
-        _reg: bool = False,
+        reg: bool = False,  # noqa: ARG002
         attribute: str = "",
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a scalar port declaration.
 
@@ -167,32 +175,32 @@ class VHDLCodeGenerator(CodeGenerator):
             Port name
         io : IO
             Input/output direction
-        _reg : bool
+        reg : bool
             Register flag (unused in VHDL)
         attribute : str
             Additional attributes to add as a comment
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        ioVHDL = ""
+        io_vhdl = ""
         if io.value.lower() == "input":
-            ioVHDL = "in"
+            io_vhdl = "in"
         elif io.value.lower() == "output":
-            ioVHDL = "out"
+            io_vhdl = "out"
         if attribute:
             attribute = f" -- {attribute}"
         self._add(
-            f"{name:<10} : {ioVHDL} STD_LOGIC;{attribute}", indentLevel=indentLevel
+            f"{name:<10} : {io_vhdl} STD_LOGIC;{attribute}", indent_level=indent_level
         )
 
-    def addPortVector(
+    def add_port_vector(
         self,
         name: str,
         io: IO,
-        msbIndex: int,
-        _reg: bool = False,
+        msb_index: str | int,
+        reg: bool = False,  # noqa: ARG002
         attribute: str = "",
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a vector port declaration.
 
@@ -202,51 +210,51 @@ class VHDLCodeGenerator(CodeGenerator):
             Port name
         io : IO
             Input/output direction
-        msbIndex : int
+        msb_index : str | int
             Most significant bit index
-        _reg : bool
+        reg : bool
             Register flag (unused in VHDL)
         attribute : str
             Additional attributes to add as a comment
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        ioVHDL = ""
+        io_vhdl = ""
         if io.value.lower() == "input":
-            ioVHDL = "in"
+            io_vhdl = "in"
         elif io.value.lower() == "output":
-            ioVHDL = "out"
+            io_vhdl = "out"
         if attribute:
             attribute = f" -- {attribute}"
         self._add(
-            f"{name:<10} : {ioVHDL} STD_LOGIC_VECTOR( {msbIndex} downto 0 );"
+            f"{name:<10} : {io_vhdl} STD_LOGIC_VECTOR( {msb_index} downto 0 );"
             f"{attribute}",
-            indentLevel=indentLevel,
+            indent_level=indent_level,
         )
 
-    def addDesignDescriptionStart(self, name: str, indentLevel: int = 0) -> None:
+    def add_design_description_start(self, name: str, indent_level: int = 0) -> None:
         """Start the architecture declaration.
 
         Parameters
         ----------
         name : str
             Entity name
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        self._add(f"architecture Behavioral of {name} is", indentLevel)
+        self._add(f"architecture Behavioral of {name} is", indent_level)
 
-    def addDesignDescriptionEnd(self, indentLevel: int = 0) -> None:
+    def add_design_description_end(self, indent_level: int = 0) -> None:
         """End the architecture declaration.
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        self._add("end architecture Behavioral;", indentLevel)
+        self._add("end architecture Behavioral;", indent_level)
 
-    def addConstant(self, name: str, value: str, indentLevel: int = 0) -> None:
+    def add_constant(self, name: str, value: str, indent_level: int = 0) -> None:
         """Add a constant declaration.
 
         Parameters
@@ -255,13 +263,16 @@ class VHDLCodeGenerator(CodeGenerator):
             Constant name
         value : str
             Constant value
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        self._add(f"constant {name} : STD_LOGIC := '{value}';", indentLevel)
+        self._add(f"constant {name} : STD_LOGIC := '{value}';", indent_level)
 
-    def addConnectionScalar(
-        self, name: str, _reg: bool = False, indentLevel: int = 0
+    def add_connection_scalar(
+        self,
+        name: str,
+        reg: bool = False,  # noqa: ARG002
+        indent_level: int = 0,
     ) -> None:
         """Add a scalar signal declaration.
 
@@ -269,20 +280,20 @@ class VHDLCodeGenerator(CodeGenerator):
         ----------
         name : str
             Signal name
-        _reg : bool
+        reg : bool
             Register flag (unused in VHDL)
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        self._add(f"signal {name} : STD_LOGIC;", indentLevel)
+        self._add(f"signal {name} : STD_LOGIC;", indent_level)
 
-    def addConnectionVector(
+    def add_connection_vector(
         self,
         name: str,
-        startIndex: int,
-        _reg: bool = False,
-        endIndex: int = 0,
-        indentLevel: int = 0,
+        start_index: str | int,
+        end_index: str | int = 0,
+        reg: bool = False,  # noqa: ARG002
+        indent_level: int = 0,
     ) -> None:
         """Add a vector signal declaration.
 
@@ -290,47 +301,47 @@ class VHDLCodeGenerator(CodeGenerator):
         ----------
         name : str
             Signal name
-        startIndex : int
+        start_index : str | int
             Start index (MSB)
-        _reg : bool
-            Register flag (unused in VHDL)
-        endIndex : int
+        end_index : str | int
             End index (LSB)
-        indentLevel : int
+        reg : bool
+            Register flag (unused in VHDL)
+        indent_level : int
             The indentation level
         """
         self._add(
-            f"signal {name} : STD_LOGIC_VECTOR( {startIndex} downto {endIndex} );",
-            indentLevel,
+            f"signal {name} : STD_LOGIC_VECTOR( {start_index} downto {end_index} );",
+            indent_level,
         )
 
-    def addLogicStart(self, indentLevel: int = 0) -> None:
+    def add_logic_start(self, indent_level: int = 0) -> None:
         """Start the logic section (begin statement).
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        self._add("\nbegin\n", indentLevel)
+        self._add("\nbegin\n", indent_level)
 
-    def addLogicEnd(self, indentLevel: int = 0) -> None:
+    def add_logic_end(self, indent_level: int = 0) -> None:
         """End the logic section (end statement).
 
         Parameters
         ----------
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        self._add("\nend\n", indentLevel)
+        self._add("\nend\n", indent_level)
 
-    def addRegister(
+    def add_register(
         self,
         reg: str,
-        regIn: str,
+        reg_in: str,
         clk: str = "UserCLK",
         inverted: bool = False,
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a clocked register process.
 
@@ -338,13 +349,13 @@ class VHDLCodeGenerator(CodeGenerator):
         ----------
         reg : str
             Register output signal name
-        regIn : str
+        reg_in : str
             Register input signal name
         clk : str
             Clock signal name
         inverted : bool
             Whether to invert the input
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
         inv = "not " if inverted else ""
@@ -352,18 +363,18 @@ class VHDLCodeGenerator(CodeGenerator):
 process({clk})
 begin
     if {clk}'event and {clk}='1' then
-        {reg} <= {inv}{regIn};
+        {reg} <= {inv}{reg_in};
     end if;
 end process;
 """
-        self._add(template, indentLevel)
+        self._add(template, indent_level)
 
-    def addAssignScalar(
+    def add_assign_scalar(
         self,
         left: str,
-        right: str,
+        right: str | list[str],
         delay: int = 0,
-        indentLevel: int = 0,
+        indent_level: int = 0,
         inverted: bool = False,
     ) -> None:
         """Add a signal assignment statement.
@@ -372,11 +383,11 @@ end process;
         ----------
         left : str
             Left-hand side signal
-        right : str
+        right : str | list[str]
             Right-hand side signal or expression
         delay : int
             Delay in picoseconds
-        indentLevel : int
+        indent_level : int
             The indentation level
         inverted : bool
             Whether to invert the right-hand side
@@ -384,7 +395,7 @@ end process;
         inv = "not " if inverted else ""
         if isinstance(right, list):
             self._add(
-                f"{left} <= {inv}{' & '.join(right)} after {delay} ps;", indentLevel
+                f"{left} <= {inv}{' & '.join(right)} after {delay} ps;", indent_level
             )
         else:
             left = (
@@ -393,15 +404,15 @@ end process;
             right = (
                 str(right).replace(":", " downto ").replace("[", "(").replace("]", ")")
             )
-            self._add(f"{left} <= {inv}{right} after {delay} ps;", indentLevel)
+            self._add(f"{left} <= {inv}{right} after {delay} ps;", indent_level)
 
-    def addAssignVector(
+    def add_assign_vector(
         self,
         left: str,
         right: str,
-        widthL: str | int,
-        widthR: str | int,
-        indentLevel: int = 0,
+        width_l: str | int,
+        width_r: str | int,
+        indent_level: int = 0,
         inverted: bool = False,
     ) -> None:
         """Add a vector slice assignment.
@@ -412,27 +423,29 @@ end process;
             Left-hand side signal
         right : str
             Right-hand side signal
-        widthL : str | int
+        width_l : str | int
             Upper bound of slice
-        widthR : str | int
+        width_r : str | int
             Lower bound of slice
-        indentLevel : int
+        indent_level : int
             The indentation level
         inverted : bool
             Whether to invert the right-hand side
         """
         inv = "not " if inverted else ""
-        self._add(f"{left} <= {inv}{right}( {widthL} downto {widthR} );", indentLevel)
+        self._add(
+            f"{left} <= {inv}{right}( {width_l} downto {width_r} );", indent_level
+        )
 
-    def addMuxAssign(
+    def add_mux_assign(
         self,
         output: str,
-        inputVector: str,
-        selectVector: str,
-        selectLow: int,
-        selectWidth: int,
+        input_vector: str,
+        select_vector: str,
+        select_low: int,
+        select_width: int,
         delay: int = 0,
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Assign a behavioral mux output, converting the select slice to integer.
 
@@ -443,72 +456,74 @@ end process;
         ----------
         output : str
             Signal driven with the selected input.
-        inputVector : str
+        input_vector : str
             Concatenated mux inputs being indexed.
-        selectVector : str
+        select_vector : str
             Vector holding the select bits.
-        selectLow : int
+        select_low : int
             Index of the lowest select bit.
-        selectWidth : int
+        select_width : int
             Number of select bits.
         delay : int
             Delay in picoseconds.
-        indentLevel : int
+        indent_level : int
             The indentation level.
         """
-        selectHigh = selectLow + selectWidth - 1
-        index = f"to_integer(unsigned({selectVector}({selectHigh} downto {selectLow})))"
-        delayStr = f" after {delay} ps" if delay else ""
-        self._add(f"{output} <= {inputVector}({index}){delayStr};", indentLevel)
+        select_high = select_low + select_width - 1
+        index = (
+            f"to_integer(unsigned({select_vector}({select_high} downto {select_low})))"
+        )
+        delay_str = f" after {delay} ps" if delay else ""
+        self._add(f"{output} <= {input_vector}({index}){delay_str};", indent_level)
 
-    def addInstantiation(
+    def add_instantiation(
         self,
-        compName: str,
-        compInsName: str,
-        portsPairs: list[tuple[str, str]],
-        paramPairs: list[tuple[str, str]] | None = None,
-        emulateParamPairs: list[tuple[str, str]] | None = None,
+        comp_name: str,
+        comp_ins_name: str,
+        ports_pairs: list[tuple[str, str]],
+        param_pairs: list[tuple[str, str]] | None = None,
+        emulate_param_pairs: list[tuple[str, str]] | None = None,
         add_keep: bool = False,  # noqa: ARG002 — accepted for API parity; VHDL has no keep attr
-        indentLevel: int = 0,
+        indent_level: int = 0,
     ) -> None:
         """Add a component instantiation.
 
         Parameters
         ----------
-        compName : str
+        comp_name : str
             Component name
-        compInsName : str
+        comp_ins_name : str
             Instance name
-        portsPairs : list[tuple[str, str]]
+        ports_pairs : list[tuple[str, str]]
             List of (port, signal) pairs for port mapping
-        paramPairs : list[tuple[str, str]] | None
+        param_pairs : list[tuple[str, str]] | None
             List of (parameter, value) pairs for generic mapping
-        emulateParamPairs : list[tuple[str, str]] | None
+        emulate_param_pairs : list[tuple[str, str]] | None
             Additional parameters (unused)
         add_keep : bool
             Accepted for API parity with the Verilog generator (no-op in VHDL)
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
-        if emulateParamPairs is None:
-            emulateParamPairs = []
-        if paramPairs is None:
-            paramPairs = []
-        self._add(f"{compInsName} : {compName}", indentLevel=indentLevel)
-        if paramPairs:
-            connectPair = []
-            self._add("generic map (", indentLevel=indentLevel + 1)
-            for i in paramPairs:
-                connectPair.append(f"{i[0]} => {i[1]}")
+        if emulate_param_pairs is None:
+            emulate_param_pairs = []
+        if param_pairs is None:
+            param_pairs = []
+        self._add(f"{comp_ins_name} : {comp_name}", indent_level=indent_level)
+        if param_pairs:
+            connect_pair = []
+            self._add("generic map (", indent_level=indent_level + 1)
+            for i in param_pairs:
+                connect_pair.append(f"{i[0]} => {i[1]}")
             self._add(
-                (f",\n{' ':<{4 * (indentLevel + 2)}}").join(connectPair),
-                indentLevel=indentLevel + 2,
+                (f",\n{' ':<{4 * (indent_level + 2)}}").join(connect_pair),
+                indent_level=indent_level + 2,
             )
-            self._add(")", indentLevel=indentLevel + 1)
+            self._add(")", indent_level=indent_level + 1)
 
-        self._add("Port map(", indentLevel=indentLevel + 1)
-        connectPair = []
-        for p, s in portsPairs:
+        self._add("Port map(", indent_level=indent_level + 1)
+        connect_pair = []
+        for p, s in ports_pairs:
             # NOTE: This is a temporary fix for the issue of curly braces in the port
             # names and needs to be fixed properly a later refactoring of the code
             # generation
@@ -523,68 +538,78 @@ end process;
             split = signal.split(",")
             if len(split) == 1:
                 rhs = signal or "open"
-                connectPair.append(f"{port} => {rhs}")
+                connect_pair.append(f"{port} => {rhs}")
             else:
-                for idx, sn in zip(reversed(range(len(split))), split, strict=False):
-                    connectPair.append(
+                for idx, sn in zip(reversed(range(len(split))), split, strict=True):
+                    connect_pair.append(
                         f"{port}({idx}) => {sn.replace('(', '').replace(')', '')}"
                     )
 
         self._add(
-            (f",\n{' ':<{4 * (indentLevel + 2)}}").join(connectPair),
-            indentLevel=indentLevel + 2,
+            (f",\n{' ':<{4 * (indent_level + 2)}}").join(connect_pair),
+            indent_level=indent_level + 2,
         )
-        self._add(");", indentLevel=indentLevel + 1)
-        self.addNewLine()
+        self._add(");", indent_level=indent_level + 1)
+        self.add_new_line()
 
-    def addComponentDeclarationForFile(self, fileName: str | Path) -> int:
+    def add_component_declaration_for_file(self, file_name: str | Path) -> int:
         """Add a component declaration extracted from a VHDL file.
 
         Parameters
         ----------
-        fileName : str | Path
+        file_name : str | Path
             Path to the VHDL file to extract the component from.
 
         Returns
         -------
         int
             1 if the component uses configuration bits; 0 otherwise.
+
+        Raises
+        ------
+        ValueError
+            If the file contains no entity declaration.
         """
-        configPortUsed = 0
-        with Path(fileName).open() as f:
+        config_port_used = 0
+        with Path(file_name).open() as f:
             data = f.read()
 
         if result := re.search(
             r"NumberOfConfigBits.*?(\d+)", data, flags=re.IGNORECASE
         ):
-            configPortUsed = 1
+            config_port_used = 1
             if result.group(1) == "0":
-                configPortUsed = 0
+                config_port_used = 0
 
-        if result := re.search(
+        entity = re.search(
             r"^entity.*?end entity.*?;", data, flags=re.MULTILINE | re.DOTALL
-        ):
-            result = result.group(0)
-            result = result.replace("entity", "component")
-        resultList = []
-        for i in result.splitlines():
+        )
+        if entity is None:
+            raise ValueError("No entity declaration found in the VHDL source.")
+        component = entity.group(0).replace("entity", "component")
+        result_list = []
+        for i in component.splitlines():
             if "attribute" not in i:
-                resultList.append(i)
+                result_list.append(i)
 
-        self._add("\n".join(resultList))
-        self.addNewLine()
-        return configPortUsed
+        self._add("\n".join(result_list))
+        self.add_new_line()
+        return config_port_used
 
-    def addPreprocIfDef(self, _macro: str, _indentLevel: int = 0) -> Never:
+    def add_preproc_if_def(
+        self,
+        macro: str,  # noqa: ARG002
+        indent_level: int = 0,  # noqa: ARG002
+    ) -> Never:
         """Define to keep parity with Verilog.
 
         VHDL does not support preprocessor directives.
 
         Parameters
         ----------
-        _macro : str
+        macro : str
             Macro name (unused).
-        _indentLevel : int
+        indent_level : int
             Indentation level (unused).
 
         Returns
@@ -599,16 +624,20 @@ end process;
         """
         raise AssertionError("preprocessor not supported in VHDL")
 
-    def addPreprocIfNotDef(self, _macro: str, _indentLevel: int = 0) -> Never:
+    def add_preproc_if_not_def(
+        self,
+        macro: str,  # noqa: ARG002
+        indent_level: int = 0,  # noqa: ARG002
+    ) -> Never:
         """Define to keep parity with Verilog.
 
         VHDL does not support preprocessor directives.
 
         Parameters
         ----------
-        _macro : str
+        macro : str
             Macro name (unused).
-        _indentLevel : int
+        indent_level : int
             Indentation level (unused).
 
         Returns
@@ -623,14 +652,14 @@ end process;
         """
         raise AssertionError("preprocessor not supported in VHDL")
 
-    def addPreprocElse(self, _indentLevel: int = 0) -> Never:
+    def add_preproc_else(self, indent_level: int = 0) -> Never:  # noqa: ARG002
         """Define to keep parity with Verilog.
 
         VHDL does not support preprocessor directives.
 
         Parameters
         ----------
-        _indentLevel : int
+        indent_level : int
             Indentation level (unused).
 
         Returns
@@ -645,14 +674,14 @@ end process;
         """
         raise AssertionError("preprocessor not supported in VHDL")
 
-    def addPreprocEndif(self, _indentLevel: int = 0) -> Never:
+    def add_preproc_endif(self, indent_level: int = 0) -> Never:  # noqa: ARG002
         """Define to keep parity with Verilog.
 
         VHDL does not support preprocessor directives.
 
         Parameters
         ----------
-        _indentLevel : int
+        indent_level : int
             Indentation level (unused).
 
         Returns
@@ -667,21 +696,21 @@ end process;
         """
         raise AssertionError("preprocessor not supported in VHDL")
 
-    def addBelMapAttribute(
-        self, configBitValues: list[tuple[str, int]], indentLevel: int = 0
+    def add_bel_map_attribute(
+        self, config_bit_values: list[tuple[str, int]], indent_level: int = 0
     ) -> None:
         """Add the BEL mapping attribute as a VHDL comment.
 
         Parameters
         ----------
-        configBitValues : list[tuple[str, int]]
+        config_bit_values : list[tuple[str, int]]
             List of (name, count) pairs for configuration bits
-        indentLevel : int
+        indent_level : int
             The indentation level
         """
         template = "-- (* FABulous, BelMap"
         bit_count = 0
-        for key, count in configBitValues:
+        for key, count in config_bit_values:
             for i in range(count):
                 if i == 0:
                     template += f", {key}={bit_count}"
@@ -691,4 +720,4 @@ end process;
 
         template += " *)\n"
 
-        self._add(template, indentLevel)
+        self._add(template, indent_level)

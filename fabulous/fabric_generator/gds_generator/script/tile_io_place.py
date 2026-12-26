@@ -17,25 +17,25 @@ import yaml
 from librelane.logging.logger import debug, err, info, warn
 from librelane.scripts.odbpy.reader import click_odb
 
-from fabulous.fabric_definition.define import PinSortMode, Side
+from fabulous.fabric_definition.define import PinOrderConfig, PinSortMode, Side
 from fabulous.fabric_generator.gds_generator.gen_io_pin_config_yaml import (
     GENERATED_HASH_KEY,
-    PinOrderConfig,
 )
 from fabulous.fabric_generator.gds_generator.script.odb_protocol import (
+    OdbBTermLike,
     OdbReaderLike,
-    odbBTermLike,
 )
 
 
 def grid_to_tracks(origin: float, count: int, step: float) -> list[float]:
     """Return monotonically increasing track locations starting at origin."""
+    if count < 1:
+        raise ValueError(f"Track count must be positive, got {count}")
     tracks: list[float] = []
     pos = origin
     for _ in range(count):
         tracks.append(pos)
         pos += step
-    assert len(tracks) > 0
     tracks.sort()
 
     return tracks
@@ -167,20 +167,20 @@ def filter_pin_tracks_by_stride_and_distance(
 
 
 def equally_spaced_sequence(
-    side_pin_placement: list[int | odbBTermLike], possible_locations: list[float]
-) -> list[tuple[float, odbBTermLike]]:
+    side_pin_placement: list[int | OdbBTermLike], possible_locations: list[float]
+) -> list[tuple[float, OdbBTermLike]]:
     """Equally space pins along possible locations on a side.
 
     Parameters
     ----------
-    side_pin_placement: list[int | odbBTermLike]
+    side_pin_placement: list[int | OdbBTermLike]
         The actual pin placement list for the side, including virtual pins as integers.
     possible_locations: list[float]
         The possible locations on the side to place pins.
 
     Returns
     -------
-    list[tuple[float, odbBTermLike]]
+    list[tuple[float, OdbBTermLike]]
         list of (pin_location, pin) tuples for actual pins placed.
     """
     virtual_pin_count = 0
@@ -197,7 +197,7 @@ def equally_spaced_sequence(
 
     total_pin_count = actual_pin_count + virtual_pin_count
 
-    result: list[tuple[float, odbBTermLike]] = []
+    result: list[tuple[float, OdbBTermLike]] = []
     tracks_count = len(possible_locations)
 
     if total_pin_count > tracks_count:
@@ -256,7 +256,7 @@ _standalone_numbers = re.compile(r"\b\d+\b")
 _trash = re.compile(r"^[^\w\d]+$")
 
 
-def sorter(bterm: odbBTermLike, order: PinSortMode) -> list[list[str | int]]:
+def sorter(bterm: OdbBTermLike, order: PinSortMode) -> list[list[str | int]]:
     """Return sorting keys for a boundary term using the requested strategy."""
     text: str = bterm.getName()
     keys = []
@@ -292,7 +292,7 @@ class SegmentInfo:
     min_distance: float | None
     max_distance: float | None
     reverse_result: bool
-    pin_entries: list[odbBTermLike | int]  # odbTerm or int virtual pins
+    pin_entries: list[OdbBTermLike | int]
     tile_index: int | None = None  # Enumerated index within this side
     tile_x: int | None = None  # Actual X coordinate of the tile
     tile_y: int | None = None  # Actual Y coordinate of the tile
@@ -318,7 +318,7 @@ class SegmentInfo:
                 f"on side {side.value}"
             ) from e
 
-        entries: list[odbBTermLike | int] = []
+        entries: list[OdbBTermLike | int] = []
         for pattern in segment.pins:
             if isinstance(pattern, int):
                 entries.append(pattern)
@@ -364,9 +364,9 @@ class RawSegmentData:
     """Raw data for one YAML-defined segment on a side."""
 
     segment: PinOrderConfig
-    tile_index: int | None = None
-    tile_x: int | None = None
-    tile_y: int | None = None
+    tile_index: int
+    tile_x: int
+    tile_y: int
 
 
 class PinPlacementPlan:
@@ -486,7 +486,8 @@ class PinPlacementPlan:
             if key == GENERATED_HASH_KEY:
                 continue
             match = tile_pattern.match(key)
-            assert match is not None  # validated above
+            if match is None:
+                raise ValueError(f"Tile key {key!r} must have the form X<x>Y<y>")
             tile_config = entry or {}
             if not isinstance(tile_config, dict):
                 raise TypeError(
@@ -1000,26 +1001,12 @@ def io_place(
     if hor_length is not None:
         h_length = int(micron_in_units * hor_length)
     else:
-        h_length = max(
-            int(
-                math.ceil(
-                    h_layer.getArea() * micron_in_units * micron_in_units / h_width
-                )
-            ),
-            h_width,
-        )
+        h_length = max(int(math.ceil(h_layer.getArea() / h_width)), h_width)
 
     if ver_length is not None:
         v_length = int(micron_in_units * ver_length)
     else:
-        v_length = max(
-            int(
-                math.ceil(
-                    v_layer.getArea() * micron_in_units * micron_in_units / v_width
-                )
-            ),
-            v_width,
-        )
+        v_length = max(int(math.ceil(v_layer.getArea() / v_width)), v_width)
 
     with config_file_name.open(encoding="utf8") as file:
         config_data = yaml.safe_load(file)
@@ -1044,16 +1031,16 @@ def io_place(
     )
 
     # generate slots
-    DIE_AREA = reader.block.getDieArea()
-    BLOCK_LL_X = DIE_AREA.xMin()
-    BLOCK_LL_Y = DIE_AREA.yMin()
-    BLOCK_UR_X = DIE_AREA.xMax()
-    BLOCK_UR_Y = DIE_AREA.yMax()
+    die_area = reader.block.getDieArea()
+    block_ll_x = die_area.xMin()
+    block_ll_y = die_area.yMin()
+    block_ur_x = die_area.xMax()
+    block_ur_y = die_area.yMax()
 
     # Physical dimensions for proportional track allocation
-    die_width = BLOCK_UR_X - BLOCK_LL_X
+    die_width = block_ur_x - block_ll_x
 
-    die_height = BLOCK_UR_Y - BLOCK_LL_Y
+    die_height = block_ur_y - block_ll_y
 
     plan = PinPlacementPlan(config_data, bterms, unmatched_error)
     debug("Segment plan: %s", plan.segments_by_side)
@@ -1153,7 +1140,10 @@ def io_place(
                 pins = bterm.getBPins()
                 if len(pins) > 0:
                     warn(f"{pin_name} already has shapes. Modifying existing shape.")
-                    assert len(pins) == 1
+                    if len(pins) != 1:
+                        raise ValueError(
+                            f"{pin_name} has {len(pins)} pin shapes, expected 1"
+                        )
                     pin_bpin = pins[0]
                 else:
                     pin_bpin = odb.dbBPin_create(bterm)
@@ -1163,17 +1153,17 @@ def io_place(
                 if side in {Side.NORTH, Side.SOUTH}:
                     rect = odb.Rect(0, 0, v_width, v_length + v_extension)
                     if side is Side.NORTH:
-                        y = BLOCK_UR_Y - v_length
+                        y = block_ur_y - v_length
                     else:
-                        y = BLOCK_LL_Y - v_extension
+                        y = block_ll_y - v_extension
                     rect.moveTo(slot - v_width // 2, y)
                     odb.dbBox_create(pin_bpin, v_layer, *rect.ll(), *rect.ur())
                 else:
                     rect = odb.Rect(0, 0, h_length + h_extension, h_width)
                     if side is Side.EAST:
-                        x = BLOCK_UR_X - h_length
+                        x = block_ur_x - h_length
                     else:
-                        x = BLOCK_LL_X - h_extension
+                        x = block_ll_x - h_extension
                     rect.moveTo(x, slot - h_width // 2)
                     odb.dbBox_create(pin_bpin, h_layer, *rect.ll(), *rect.ur())
 

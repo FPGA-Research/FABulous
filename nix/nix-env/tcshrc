@@ -1,0 +1,11 @@
+# tcsh has no hook that runs after its rc, so it starts with HOME at this
+# file's directory. Restore HOME before anything reads it.
+setenv HOME "$_FAB_REAL_HOME"
+unsetenv _FAB_REAL_HOME
+if ( -r ~/.tcshrc ) then
+  source ~/.tcshrc
+else if ( -r ~/.cshrc ) then
+  source ~/.cshrc
+endif
+setenv PATH "${_FAB_NIX_BIN_PATH}:${PATH}"
+unsetenv _FAB_NIX_BIN_PATH

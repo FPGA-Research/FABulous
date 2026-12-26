@@ -16,7 +16,20 @@
   at-spi2-atk,
   at-spi2-core,
   libepoxy,
-  xorg,
+  libX11,
+  libXext,
+  libXrender,
+  libXi,
+  libXcursor,
+  libXrandr,
+  libXfixes,
+  libXcomposite,
+  libXdamage,
+  libXtst,
+  libxkbfile,
+  libXinerama,
+  libxshmfence,
+  libXxf86vm,
   libGL,
   libGLU,
   mesa,
@@ -41,20 +54,20 @@ let
 
   # X11 and graphics libraries needed for JavaFX
   displayLibs = [
-    xorg.libX11
-    xorg.libXext
-    xorg.libXrender
-    xorg.libXi
-    xorg.libXcursor
-    xorg.libXrandr
-    xorg.libXfixes
-    xorg.libXcomposite
-    xorg.libXdamage
-    xorg.libXtst
-    xorg.libxkbfile
-    xorg.libXinerama
-    xorg.libxshmfence
-    xorg.libXxf86vm
+    libX11
+    libXext
+    libXrender
+    libXi
+    libXcursor
+    libXrandr
+    libXfixes
+    libXcomposite
+    libXdamage
+    libXtst
+    libxkbfile
+    libXinerama
+    libxshmfence
+    libXxf86vm
     gtk3
     glib
     cairo
@@ -71,6 +84,9 @@ let
     freetype
     dbus
   ];
+
+  # Maven's default JDK would otherwise ship next to jdk17.
+  mavenJdk17 = maven.override { jdk_headless = jdk17; };
 
 in
 stdenvNoCC.mkDerivation {
@@ -90,7 +106,7 @@ stdenvNoCC.mkDerivation {
 
     # Create wrapper script with display libraries
     mkdir -p $out/bin
-    makeWrapper ${maven}/bin/mvn $out/bin/FABulator \
+    makeWrapper ${mavenJdk17}/bin/mvn $out/bin/FABulator \
       --set JAVA_HOME "${jdk17}" \
       --set LD_LIBRARY_PATH "${lib.makeLibraryPath displayLibs}:\$LD_LIBRARY_PATH" \
       --run "FABULATOR_SRC='$out/share/fabulator'" \

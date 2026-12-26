@@ -10,13 +10,12 @@ in the FPGA fabric:
 - ConfigPort: A configuration port with features
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from fabulous.fabric_definition.define import (
     IO,
     Direction,
+    ExpandMode,
     FeatureType,
     FeatureValue,
     Side,
@@ -221,7 +220,7 @@ class TilePort(Port):
 
     _side_of_tile: Side
     _term: bool
-    _tile: Tile | None
+    _tile: "Tile | None"
     # Backward compatibility fields for wire routing
     _wire_direction: Direction
     _source_name: str
@@ -237,7 +236,7 @@ class TilePort(Port):
         width: int,
         side_of_tile: Side,
         term: bool = False,
-        tile: Tile | None = None,
+        tile: "Tile | None" = None,
         # Backward compatibility parameters
         wire_direction: Direction | None = None,
         source_name: str = "",
@@ -271,7 +270,7 @@ class TilePort(Port):
         return self._term
 
     @property
-    def tile(self) -> Tile | None:
+    def tile(self) -> "Tile | None":
         """The tile this port belongs to, or None while the port is unattached."""
         return self._tile
 
@@ -432,13 +431,13 @@ class TilePort(Port):
             List of individual wire names for top-level connections.
         """
         if self.wire_direction == Direction.SJUMP:
-            startIndex = 0
+            start_index = 0
             total_wires = self.wire_count
         elif self.source_name == "NULL" or self.destination_name == "NULL":
-            startIndex = 0
+            start_index = 0
             total_wires = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
         else:
-            startIndex = (
+            start_index = (
                 (abs(self.x_offset) + abs(self.y_offset)) - 1
             ) * self.wire_count
             total_wires = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
@@ -446,105 +445,118 @@ class TilePort(Port):
         if not indexed:
             return [
                 f"{prefix}{self.name}{i}"
-                for i in range(startIndex, total_wires)
+                for i in range(start_index, total_wires)
                 if not self.name_is_null
             ]
 
         if escape:
             return [
                 rf"{prefix}{self.name}\[{i}\]"
-                for i in range(startIndex, total_wires)
+                for i in range(start_index, total_wires)
                 if not self.name_is_null
             ]
         return [
             f"{prefix}{self.name}[{i}]"
-            for i in range(startIndex, total_wires)
+            for i in range(start_index, total_wires)
             if not self.name_is_null
         ]
 
     def expand_port_info(
-        self, mode: str = "SwitchMatrix"
+        self, mode: ExpandMode = ExpandMode.SWITCH_MATRIX
     ) -> tuple[list[str], list[str]]:
         """Expand the port information to the individual bit signal.
 
-        If 'Indexed' is in the mode, then brackets are added to the signal name.
+        An `*_INDEXED` mode puts the wire index in brackets.
 
         Parameters
         ----------
-        mode : str
-            Mode for expansion. Defaults to "SwitchMatrix".
-            Possible modes are 'all', 'allIndexed', 'Top', 'TopIndexed', 'AutoTop',
-            'AutoTopIndexed', 'SwitchMatrix', 'SwitchMatrixIndexed', 'AutoSwitchMatrix',
-            'AutoSwitchMatrixIndexed'
+        mode : ExpandMode
+            Mode for expansion. Defaults to `ExpandMode.SWITCH_MATRIX`.
 
         Returns
         -------
         tuple[list[str], list[str]]
             A tuple of two lists. The first list contains the source names of the ports
             and the second list contains the destination names of the ports.
+
+        Raises
+        ------
+        ValueError
+            If `mode` is not an `ExpandMode`.
         """
         inputs, outputs = [], []
-        thisRange = 0
-        openIndex = ""
-        closeIndex = ""
+        this_range = 0
+        open_index = ""
+        close_index = ""
 
-        if "Indexed" in mode:
-            openIndex = "("
-            closeIndex = ")"
+        if mode in (
+            ExpandMode.ALL_INDEXED,
+            ExpandMode.TOP_INDEXED,
+            ExpandMode.AUTO_TOP_INDEXED,
+            ExpandMode.SWITCH_MATRIX_INDEXED,
+            ExpandMode.AUTO_SWITCH_MATRIX_INDEXED,
+        ):
+            open_index = "("
+            close_index = ")"
 
         # range (wires-1 downto 0) as connected to the switch matrix
-        if mode == "SwitchMatrix" or mode == "SwitchMatrixIndexed":
-            thisRange = self.wire_count
-        elif mode == "AutoSwitchMatrix" or mode == "AutoSwitchMatrixIndexed":
+        if mode in (ExpandMode.SWITCH_MATRIX, ExpandMode.SWITCH_MATRIX_INDEXED):
+            this_range = self.wire_count
+        elif mode in (
+            ExpandMode.AUTO_SWITCH_MATRIX,
+            ExpandMode.AUTO_SWITCH_MATRIX_INDEXED,
+        ):
             if self.wire_direction == Direction.SJUMP:
-                thisRange = self.wire_count
+                this_range = self.wire_count
             elif self.source_name == "NULL" or self.destination_name == "NULL":
                 # the following line connects all wires to the switch matrix in the case
                 # one port is NULL (typically termination)
-                thisRange = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
+                this_range = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
             else:
                 # the following line connects all bottom wires to the switch matrix in
                 # the case begin and end ports are used
-                thisRange = self.wire_count
+                this_range = self.wire_count
         # range ((wires*distance)-1 downto 0) as connected to the tile top
-        elif mode in [
-            "all",
-            "allIndexed",
-            "Top",
-            "TopIndexed",
-            "AutoTop",
-            "AutoTopIndexed",
-        ]:
-            thisRange = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
+        elif mode in (
+            ExpandMode.ALL,
+            ExpandMode.ALL_INDEXED,
+            ExpandMode.TOP,
+            ExpandMode.TOP_INDEXED,
+            ExpandMode.AUTO_TOP,
+            ExpandMode.AUTO_TOP_INDEXED,
+        ):
+            this_range = (abs(self.x_offset) + abs(self.y_offset)) * self.wire_count
+        else:
+            raise ValueError(f"Unknown port expansion mode {mode!r}.")
 
         # the following three lines are needed to get the top line[wires] that
         # are actually the connection from a switch matrix to the routing fabric
-        startIndex = 0
-        if mode in ["Top", "TopIndexed"]:
-            startIndex = (
+        start_index = 0
+        if mode in (ExpandMode.TOP, ExpandMode.TOP_INDEXED):
+            start_index = (
                 (abs(self.x_offset) + abs(self.y_offset)) - 1
             ) * self.wire_count
 
-        elif mode in ["AutoTop", "AutoTopIndexed"]:
+        elif mode in (ExpandMode.AUTO_TOP, ExpandMode.AUTO_TOP_INDEXED):
             if self.source_name == "NULL" or self.destination_name == "NULL":
                 # in case one port is NULL, then the all the other port wires get
                 # connected to the switch matrix.
-                startIndex = 0
+                start_index = 0
             else:
                 # "normal" case as for the CLBs
-                startIndex = (
+                start_index = (
                     (abs(self.x_offset) + abs(self.y_offset)) - 1
                 ) * self.wire_count
-        if startIndex == thisRange:
-            thisRange = 1
+        if start_index == this_range:
+            this_range = 1
 
-        for i in range(startIndex, thisRange):
+        for i in range(start_index, this_range):
             if self.source_name != "NULL":
-                inputs.append(f"{self.source_name}{openIndex}{str(i)}{closeIndex}")
+                inputs.append(f"{self.source_name}{open_index}{str(i)}{close_index}")
 
             if self.destination_name != "NULL":
                 outputs.append(
-                    f"{self.destination_name}{openIndex}{str(i)}{closeIndex}"
+                    f"{self.destination_name}{open_index}{str(i)}{close_index}"
                 )
         return inputs, outputs
 

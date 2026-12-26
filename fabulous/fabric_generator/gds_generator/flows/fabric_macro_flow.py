@@ -7,10 +7,10 @@ from typing import Self, Union, cast
 
 from librelane.config.variable import Instance, Macro, Orientation, Variable
 from librelane.flows.classic import Classic
-from librelane.flows.flow import Flow, FlowException
+from librelane.flows.flow import FlowException
 from librelane.logging.logger import err, info
 from librelane.state.state import State
-from librelane.steps.common_variables import io_layer_variables
+from librelane.steps.common import io_layer_variables
 from librelane.steps.step import Step
 
 from fabulous.fabric_definition.fabric import Fabric
@@ -26,7 +26,8 @@ from fabulous.fabric_generator.gds_generator.helper import (
     merge_layered_substitutions,
     round_up_decimal,
 )
-from fabulous.fabric_generator.gds_generator.steps.fabric_IO_placement import (
+from fabulous.fabric_generator.gds_generator.registry import register_flow
+from fabulous.fabric_generator.gds_generator.steps.fabric_io_placement import (
     FABulousFabricIOPlacement,
 )
 from fabulous.fabric_generator.gds_generator.steps.odb_connect_pdn import (
@@ -91,7 +92,7 @@ configs = (
 )
 
 
-@Flow.factory.register()
+@register_flow
 class FABulousFabricMacroFlow(Classic):
     """Flow for stitching together individual tile macros into a complete fabric.
 
@@ -114,13 +115,13 @@ class FABulousFabricMacroFlow(Classic):
 
     def __new__(
         cls,
-        *_args: tuple,
+        *_args: object,
         base_config_path: Path | None = None,
         config_override_path: Path | None = None,
         design_dir: Path | None = None,  # noqa: ARG004
         pdk_root: Path | None = None,  # noqa: ARG004
         pdk: str | None = None,  # noqa: ARG004
-        **custom_config_overrides: dict,
+        **custom_config_overrides: object,
     ) -> Self:
         """Apply layered `meta.substituting_steps` before construction.
 
@@ -137,7 +138,7 @@ class FABulousFabricMacroFlow(Classic):
             [base_config_path, config_override_path, custom_config_overrides]
         )
         target_cls = cls.Substitute(substitutions) if substitutions else cls
-        return super().__new__(target_cls)  # type: ignore[arg-type]
+        return cast("Self", super().__new__(target_cls))
 
     def __init__(
         self,
@@ -150,7 +151,7 @@ class FABulousFabricMacroFlow(Classic):
         design_dir: Path | None = None,
         pdk_root: Path | None = None,
         pdk: str | None = None,
-        **custom_config_overrides: dict,
+        **custom_config_overrides: object,
     ) -> None:
         self.fabric = fabric
         self.macros, self.tile_sizes = _build_macros(tile_macro_dirs)
@@ -212,15 +213,15 @@ class FABulousFabricMacroFlow(Classic):
         Returns
         -------
         tuple[list[Decimal], list[Decimal]]
-            Row heights (len = numberOfRows) and column widths (len = numberOfColumns).
+            Row heights (one per row) and column widths (one per column).
 
         Raises
         ------
         ValueError
             If the tile sizes are inconsistent within a row or column.
         """
-        rows = fabric.numberOfRows
-        cols = fabric.numberOfColumns
+        rows = fabric.number_of_rows
+        cols = fabric.number_of_columns
 
         row_heights_map: dict[int, Decimal] = {}
         col_widths_map: dict[int, Decimal] = {}
@@ -228,8 +229,8 @@ class FABulousFabricMacroFlow(Classic):
         # Build supertile anchor map for quick lookup and back-references
         supertile_anchors: dict[str, str] = {}
         subtile_to_anchor: dict[str, str] = {}
-        for supertile_name, supertile in fabric.superTileDic.items():
-            anchor = supertile.tileMap[-1][0]
+        for supertile_name, supertile in fabric.super_tile_dic.items():
+            anchor = supertile.tile_at(0, -1)
             supertile_anchors[anchor.name] = supertile_name
             # Create back-references from all subtiles to their anchor
             for tile in supertile.tiles:
@@ -244,10 +245,12 @@ class FABulousFabricMacroFlow(Classic):
             tile_key = tile.name
             if tile_key in supertile_anchors:
                 supertile_name = supertile_anchors[tile_key]
-                supertile = fabric.superTileDic[supertile_name]
+                supertile = fabric.super_tile_dic[supertile_name]
                 width, height = tile_sizes[supertile_name]
-                num_rows_spanned = len(supertile.tileMap)
-                num_cols_spanned = len(supertile.tileMap[0]) if supertile.tileMap else 1
+                num_rows_spanned = len(supertile.tile_map)
+                num_cols_spanned = (
+                    len(supertile.tile_map[0]) if supertile.tile_map else 1
+                )
             elif tile_key in subtile_to_anchor:
                 # This is a non-anchor subtile, skip it but process only
                 # when we hit the anchor
@@ -487,7 +490,7 @@ class FABulousFabricMacroFlow(Classic):
             check_multiple(tile_name, width, height)
 
         # Also validate supertiles
-        for supertile_name, _ in fabric.superTileDic.items():
+        for supertile_name, _ in fabric.super_tile_dic.items():
             if supertile_name not in tile_sizes:
                 continue
             width, height = tile_sizes[supertile_name]
@@ -558,15 +561,15 @@ class FABulousFabricMacroFlow(Classic):
         row_heights, column_widths = self._compute_row_and_column_sizes(
             self.fabric, self.tile_sizes
         )
-        if len(row_heights) != self.fabric.numberOfRows:
+        if len(row_heights) != self.fabric.number_of_rows:
             err(
-                f"Expected {self.fabric.numberOfRows} row heights, "
+                f"Expected {self.fabric.number_of_rows} row heights, "
                 f"got {len(row_heights)}"
             )
 
-        if len(column_widths) != self.fabric.numberOfColumns:
+        if len(column_widths) != self.fabric.number_of_columns:
             err(
-                f"Expected {self.fabric.numberOfColumns} column widths, got "
+                f"Expected {self.fabric.number_of_columns} column widths, got "
                 f"{len(column_widths)}"
             )
 
@@ -612,17 +615,17 @@ class FABulousFabricMacroFlow(Classic):
         cur_y = 0
         for y, row in enumerate(reversed(self.fabric.tile)):
             cur_x = 0
-            flipped_y = self.fabric.numberOfRows - 1 - y
+            flipped_y = self.fabric.number_of_rows - 1 - y
 
             for x, tile in enumerate(row):
                 tile_name = tile.name if tile is not None else None
                 prefix = f"Tile_X{x}Y{flipped_y}_"
 
-                for supertile_name, supertile in self.fabric.superTileDic.items():
+                for supertile_name, supertile in self.fabric.super_tile_dic.items():
                     subtiles = [tile.name for tile in supertile.tiles]
 
                     # Get the anchor of the supertile (bottom left)
-                    anchor = supertile.tileMap[-1][0]
+                    anchor = supertile.tile_at(0, -1)
 
                     if tile_name in subtiles:
                         if tile_name == anchor.name:
@@ -630,9 +633,8 @@ class FABulousFabricMacroFlow(Classic):
 
                             # While the physical anchor is at the bottom left,
                             # the anchor in FABulous is at the top left
-                            prefix = (
-                                f"Tile_X{x}Y{flipped_y - (len(supertile.tileMap) - 1)}_"
-                            )
+                            top_y = flipped_y - (len(supertile.tile_map) - 1)
+                            prefix = f"Tile_X{x}Y{top_y}_"
                         else:
                             tile_name = None
 
@@ -682,7 +684,7 @@ class FABulousFabricMacroFlow(Classic):
         return super().run(initial_state, **kwargs)
 
 
-@Flow.factory.register()
+@register_flow
 class FABulousFabricVHDLMacroFlow(FABulousFabricMacroFlow):
     """Fabric stitching flow for a VHDL project.
 
@@ -739,7 +741,7 @@ def _build_macros(
             pnl=cast(
                 "list", [str(p) for p in (tile_macro_path / "pnl").glob("*.pnl.v")]
             ),
-            spef=spef_dict,
+            spef=cast("dict", spef_dict),
         )
         tile_sizes[name] = (width, height)
 

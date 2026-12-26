@@ -17,6 +17,8 @@ class YosysTool(Tool):
     the classmethods directly, never instantiate.
     """
 
+    COMMAND = "yosys"
+
     @classmethod
     def executable(cls) -> Path | str:
         """Return the Yosys executable from the FABulous context.
@@ -36,10 +38,10 @@ class YosysTool(Tool):
                 "-q",
                 (
                     "-p "
-                    f"read_verilog -sv {verilog_input}; "
+                    f'read_verilog -sv "{verilog_input}"; '
                     "hierarchy -auto-top; "
                     "proc -noopt; "
-                    f"write_json -compat-int {json_output}"
+                    f'write_json -compat-int "{json_output}"'
                 ),
             ]
         )

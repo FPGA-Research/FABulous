@@ -13,10 +13,11 @@ from typing import Any, NamedTuple
 import pytest
 from loguru import logger
 
+from fabulous.fabric_definition.define import HDLType
 from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
 from fabulous.fabulous_repl.helper import setup_logger
 from fabulous.fabulous_settings import init_context
-from tests.conftest import normalize, run_cmd
+from tests.conftest import normalize, run_cmd, use_core_only_plugins
 
 
 class FileDifference(NamedTuple):
@@ -230,7 +231,7 @@ def format_file_differences_report(
 
 def run_fabulous_commands_with_logging(
     project_path: Path,
-    language: str,
+    language: HDLType,
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
     commands: list[str] | None = None,
@@ -242,7 +243,7 @@ def run_fabulous_commands_with_logging(
     ----------
     project_path : Path
         Path to the project directory to run commands in.
-    language : str
+    language : HDLType
         Language type for FABulous CLI ("verilog" or "vhdl").
     caplog : pytest.LogCaptureFixture
         Pytest log capture fixture for collecting log output.
@@ -270,6 +271,7 @@ def run_fabulous_commands_with_logging(
     monkeypatch.setenv("FAB_PROJ_DIR", str(project_path))
     monkeypatch.setenv("FAB_PROJ_LANG", language.upper())
     init_context(project_path)
+    use_core_only_plugins(monkeypatch)
     cli = FABulousREPL(
         language,
         force=False,
@@ -285,7 +287,7 @@ def run_fabulous_commands_with_logging(
             # run_fab commands:
             "gen_io_fabric",
             "gen_fabric",
-            "gen_bitStream_spec",
+            "gen_bitstream_spec",
             "gen_top_wrapper",
             "gen_routing_model",
             "gen_geometry",
@@ -375,7 +377,7 @@ def run_shell_commands(
         cwd = project_path / cwd_rel if cwd_rel else project_path
         logger.info(f"Running shell command: {cmd} (cwd={cwd})")
 
-        result = subprocess.run(
+        result = subprocess.run(  # noqa: S602
             cmd,
             shell=True,
             capture_output=True,
@@ -402,3 +404,53 @@ def run_shell_commands(
                 break
 
     return failures
+
+
+def generate_project(
+    project_path: Path,
+    language: HDLType,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    pre_fab_commands: list[dict[str, str]] | None,
+    fab_commands: list[str] | None,
+) -> FABulousREPL:
+    """Run the pre-fab shell commands, then the FABulous commands, in a project.
+
+    Parameters
+    ----------
+    project_path : Path
+        Copy of the reference project to generate into.
+    language : HDLType
+        Language type for FABulous CLI ("verilog" or "vhdl").
+    caplog : pytest.LogCaptureFixture
+        Pytest log capture fixture for collecting log output.
+    monkeypatch : pytest.MonkeyPatch
+        Pytest monkeypatch fixture for environment management.
+    pre_fab_commands : list[dict[str, str]] | None
+        Shell commands to run first, as for `run_shell_commands`.
+    fab_commands : list[str] | None
+        FABulous commands, or `None` for the standard sequence.
+
+    Returns
+    -------
+    FABulousREPL
+        The CLI that ran the commands, holding any fabric they loaded.
+    """
+    if pre_fab_commands:
+        pre_failures = run_shell_commands(project_path, pre_fab_commands)
+        assert not pre_failures, (
+            f"pre_fab_commands failed for {project_path.name}: "
+            + "\n".join(
+                f"  {f['cmd']}: {f['error']}\n{f['output']}" for f in pre_failures
+            )
+        )
+
+    cli, execution_info = run_fabulous_commands_with_logging(
+        project_path, language, caplog, monkeypatch, commands=fab_commands
+    )
+    assert not execution_info["commands_failed"], (
+        f"Commands failed for {project_path.name}: "
+        f"{execution_info['commands_failed']}"
+        f"\nErrors: {execution_info['errors']}"
+    )
+    return cli

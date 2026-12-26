@@ -40,7 +40,7 @@ class TestFABulousTileVerilogMacroFlowInit:
         io_pin_config: Path,
         mock_pdk_root: dict[str, Any],
         opt_mode: OptMode | None = OptMode.FIND_MIN_WIDTH,
-        **kwargs: dict,
+        **kwargs: object,
     ) -> FABulousTileVerilogMacroFlow:
         """Create a flow with shared defaults used across tests."""
         flow_kwargs: dict[str, Any] = {
@@ -498,7 +498,7 @@ class TestFABulousTileVerilogMacroFlowInit:
             mock_pdk_root=mock_pdk_root,
         )
 
-        expected_dir: Path = mock_tile.tileDir.parent / "macro" / "find_min_width"
+        expected_dir: Path = mock_tile.tile_dir.parent / "macro" / "find_min_width"
         assert expected_dir.exists()
 
     def test_design_dir_custom(

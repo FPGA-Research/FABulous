@@ -124,7 +124,7 @@ class TestBuildMacros:
 
         assert set(macros) == {"LUT4AB"}
         macro = macros["LUT4AB"]
-        assert [p.name for p in macro.gds] == ["LUT4AB.gds"]
+        assert [Path(p).name for p in macro.gds] == ["LUT4AB.gds"]
         assert macro.lef == [str(macro_dir / "lef" / "LUT4AB.lef")]
         assert macro.vh == [str(macro_dir / "vh" / "LUT4AB.vh")]
         assert macro.nl == [str(macro_dir / "nl" / "LUT4AB.nl.v")]
@@ -229,7 +229,7 @@ class TestCollectFabricVerilog:
 class TestFABulousFabricInitAdapter:
     """Integration test for `FABulousFabric.__init__` adapter logic.
 
-    Mocks `parseFabricCSV` so we do not depend on the CSV parser schema,
+    Mocks `parse_fabric_csv` so we do not depend on the CSV parser schema,
     and verifies the wrapper builds `fabric`, `macros`, `tile_sizes`
     from config variables and populates derived keys.
     """
@@ -245,9 +245,9 @@ class TestFABulousFabricInitAdapter:
         mock_fabric = mocker.MagicMock()
         mock_fabric.name = "MyFab"
         mocker.patch.object(
-            plugin_fabric_flow, "parseFabricCSV", return_value=mock_fabric
+            plugin_fabric_flow, "parse_fabric_csv", return_value=mock_fabric
         )
-        mocker.patch.object(plugin_fabric_flow, "generateFabric")
+        mocker.patch.object(plugin_fabric_flow, "generate_fabric")
 
         flow = FABulousFabric(
             config={
@@ -280,9 +280,9 @@ class TestFABulousFabricInitAdapter:
         mock_fabric = mocker.MagicMock()
         mock_fabric.name = "MyFab"
         mocker.patch.object(
-            plugin_fabric_flow, "parseFabricCSV", return_value=mock_fabric
+            plugin_fabric_flow, "parse_fabric_csv", return_value=mock_fabric
         )
-        mocker.patch.object(plugin_fabric_flow, "generateFabric")
+        mocker.patch.object(plugin_fabric_flow, "generate_fabric")
 
         flow = FABulousFabric(
             config={
@@ -303,7 +303,7 @@ class TestFABulousFabricInitAdapter:
         self, mocker: MockerFixture, tmp_path: Path
     ) -> None:
         macro_dir: Path = _write_macro_dir(tmp_path, "LUT4AB")
-        mocker.patch.object(plugin_fabric_flow, "parseFabricCSV")
+        mocker.patch.object(plugin_fabric_flow, "parse_fabric_csv")
 
         with pytest.raises(FlowException, match="does not exist"):
             FABulousFabric(
@@ -327,9 +327,9 @@ class TestFABulousFabricInitAdapter:
         mock_fabric = mocker.MagicMock()
         mock_fabric.name = "MyFab"
         mocker.patch.object(
-            plugin_fabric_flow, "parseFabricCSV", return_value=mock_fabric
+            plugin_fabric_flow, "parse_fabric_csv", return_value=mock_fabric
         )
-        mocker.patch.object(plugin_fabric_flow, "generateFabric")
+        mocker.patch.object(plugin_fabric_flow, "generate_fabric")
 
         with pytest.raises(FlowException, match="FABULOUS_TILE_MACROS is empty"):
             FABulousFabric(
@@ -386,20 +386,20 @@ class TestAutoDiscoveryIncludesSuperTiles:
 
         regular = mocker.MagicMock()
         regular.name = "LUT4AB"
-        regular.partOfSuperTile = False
+        regular.part_of_super_tile = False
         subtile = mocker.MagicMock()
         subtile.name = "DSP_top"
-        subtile.partOfSuperTile = True
+        subtile.part_of_super_tile = True
 
         mock_fabric = mocker.MagicMock()
         mock_fabric.name = "MyFab"
-        mock_fabric.tileDic = {"LUT4AB": regular, "DSP_top": subtile}
-        mock_fabric.superTileDic = {"DSP": mocker.MagicMock()}
+        mock_fabric.tile_dic = {"LUT4AB": regular, "DSP_top": subtile}
+        mock_fabric.super_tile_dic = {"DSP": mocker.MagicMock()}
 
         mocker.patch.object(
-            plugin_fabric_flow, "parseFabricCSV", return_value=mock_fabric
+            plugin_fabric_flow, "parse_fabric_csv", return_value=mock_fabric
         )
-        mocker.patch.object(plugin_fabric_flow, "generateFabric")
+        mocker.patch.object(plugin_fabric_flow, "generate_fabric")
         discover = mocker.patch.object(
             plugin_fabric_flow,
             "_discover_tile_macros",

@@ -5,6 +5,7 @@ This module exposes utilities used by the GDS generator flows.
 
 import fnmatch
 from collections import defaultdict
+from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -109,10 +110,10 @@ def round_die_area(config: Config) -> Config:
     # Round width (X) and height (Y) to the next multiple of the
     # respective minimum pitches using pure Decimal arithmetic
 
-    mWidth = int(config["FABULOUS_TILE_LOGICAL_WIDTH"])
-    mHeight = int(config["FABULOUS_TILE_LOGICAL_HEIGHT"])
-    width_rounded = round_die_dimension(width, x_pitch, mWidth)
-    height_rounded = round_die_dimension(height, y_pitch, mHeight)
+    m_width = int(config["FABULOUS_TILE_LOGICAL_WIDTH"])
+    m_height = int(config["FABULOUS_TILE_LOGICAL_HEIGHT"])
+    width_rounded = round_die_dimension(width, x_pitch, m_width)
+    height_rounded = round_die_dimension(height, y_pitch, m_height)
     info(
         f"Rounding DIE_AREA from ({width}, {height}) to "
         f"({width_rounded}, {height_rounded}) "
@@ -193,7 +194,7 @@ def get_routing_obstructions(
 
 def merge_layered_substitutions(
     config_sources: list[Any],
-) -> SubstitutionsObject | None:
+) -> SubstitutionsObject:
     """Merge `meta.substituting_steps` across layered config sources.
 
     `Config.load()` overwrites `Config.meta` wholesale for each source in its
@@ -226,7 +227,7 @@ def merge_layered_substitutions(
             else meta.substituting_steps
         )
         merged.extend(items)
-    return merged or None
+    return merged
 
 
 def _substitute_one(
@@ -286,7 +287,7 @@ def _substitute_one(
 
 
 def apply_step_substitutions(
-    steps: list[type[Step]],
+    steps: Sequence[type[Step]],
     substitutions: SubstitutionsObject,
 ) -> list[type[Step]]:
     """Apply LibreLane-style step substitutions to a nested step list.
@@ -299,7 +300,7 @@ def apply_step_substitutions(
 
     Parameters
     ----------
-    steps : list[type[Step]]
+    steps : Sequence[type[Step]]
         The loop body to substitute into. Not mutated; a copy is returned.
     substitutions : SubstitutionsObject
         A dict or list of (id, step) tuples, using the same syntax as

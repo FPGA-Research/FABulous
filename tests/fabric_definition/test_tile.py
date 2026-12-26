@@ -11,16 +11,16 @@ from fabulous.fabric_definition.tile import Tile
 
 
 def _mk_tile(ports: list[TilePort]) -> Tile:
-    """Construct a Tile with only portsInfo set — enough for get_port_count tests."""
+    """Construct a Tile with only ports_info set — enough for get_port_count tests."""
     return Tile(
         name="T",
         ports=ports,
         bels=[],
-        tileDir=Path(),
+        tile_dir=Path(),
         switch_matrix=SwitchMatrix(matrix_file=Path(), connections={}),
         config_mem=empty_config_mem(Path("ConfigMem.csv")),
         gen_ios=[],
-        userCLK=False,
+        user_clk=False,
     )
 
 

@@ -33,8 +33,8 @@ dependencies = [
   "typer>=0.20.0",
   "FABulous-bit-gen>=0.4.0",
   'PyYAML>=6.0.0',
-  # ihp-sg13cmos5l needs ciel 3; 3.1.0.dev4 is the first PyPI librelane with it.
-  "librelane>=3.1.0.dev4",
+  # librelane.steps.common first ships in 3.1.0.dev8.
+  "librelane>=3.1.0.dev8",
   "pick>=2.4.0",
   "pymoo>=0.6.1.5",
   "numpy>=2.5.1",
@@ -45,6 +45,9 @@ dependencies = [
   "go-task-bin>=3.40.0",
   "jinja2>=3.1.6",
   "cocotbext-uart>=0.1.4",
+  # Drives `FABulous plugins install/uninstall`.
+  "uv>=0.11.19",
+  "pluggy>=1.6.0",
 ]
 
 [project.urls]
@@ -66,7 +69,7 @@ local_scheme = "node-and-date"
 # Version stamped into git-less builds (Nix, sdist) where setuptools_scm cannot
 # read a git tag. release-please bumps this to the release version inside the
 # release PR via the toml extra-files updater in release-please-config.json.
-fallback_version = "2.2.0"
+fallback_version = "2.3.1"
 
 [tool.setuptools.packages.find]
 include = ["fabulous*", "fabulous_nix*", "librelane_plugin_fabulous*"]
@@ -128,6 +131,7 @@ dev = [
   "ruff>=0.12.7",
   "pyyaml>=6.0.0",
   "interrogate>=1.7.0",
+  "ty>=0.0.112",
 ]
 
 [tool.coverage.run]
@@ -178,6 +182,28 @@ DEP002 = ["go-task-bin", "FABulous-bit-gen", "cocotbext-uart"]
 
 [tool.deptry.package_module_name_map]
 FABulous-bit-gen = "FABulous_bit_gen"
+
+[tool.ty.src]
+# `gds_generator/script` runs inside OpenROAD's embedded interpreter, where
+# `odb`/`utl` are injected builtins that do not exist in the project venv.
+# Same exclusion deptry and interrogate already apply.
+exclude = [
+  "fabulous/fabric_generator/gds_generator/script",
+  "docs",
+  "build_hooks.py",
+  "scripts/render_wavedrom.py",
+]
+
+[tool.ty.rules]
+# LibreLane's `Flow.factory.register()` and `Step.factory.register()` are
+# annotated as returning a bare `Callable`, so every class registered through
+# them loses its type and subclassing one is `unsupported-base`. Nothing on
+# this side can restore it; the fix has to happen upstream.
+unsupported-base = "ignore"
+
+[[tool.ty.overrides]]
+include = ["fabulous/plugins/hookspecs.py"]
+rules = { invalid-implicit-return-in-function-with-stub-body = "ignore" }
 
 [tool.uv.sources]
 sdf-timing = { git = "https://github.com/FPGA-Research/f4pga-sdf-timing.git" }

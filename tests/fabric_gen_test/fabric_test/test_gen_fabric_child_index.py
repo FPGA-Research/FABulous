@@ -1,4 +1,4 @@
-"""Regression tests for child-tile index bugs in generateFabric.
+"""Regression tests for child-tile index bugs in generate_fabric.
 
 These bugs existed before the supertile SJUMP feature and affect any
 multi-row or multi-column supertile in the legacy flow:
@@ -17,12 +17,14 @@ multi-row or multi-column supertile in the legacy flow:
 """
 
 from collections.abc import Callable
+from pathlib import Path
 
+from fabulous.fabric_definition.configmem import empty_config_mem
 from fabulous.fabric_definition.fabric import Fabric
 from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.tile import Tile
 from fabulous.fabric_generator.code_generator.code_generator import CodeGenerator
-from fabulous.fabric_generator.gen_fabric.gen_fabric import generateFabric
+from fabulous.fabric_generator.gen_fabric.gen_fabric import generate_fabric
 
 
 def test_supertile_bottom_child_usrclk_connects_to_global(
@@ -43,25 +45,26 @@ def test_supertile_bottom_child_usrclk_connects_to_global(
     """
     top = mk_tile("ST_top")
     bot = mk_tile("ST_bot")
-    top.partOfSuperTile = True
-    bot.partOfSuperTile = True
+    top.part_of_super_tile = True
+    bot.part_of_super_tile = True
     supertile = SuperTile(
         name="ST",
-        tileDir=top.tileDir,
+        tile_dir=top.tile_dir,
         tiles=[top, bot],
-        tileMap=[[top], [bot]],
+        tile_map=[[top], [bot]],
+        config_mem=empty_config_mem(Path("ConfigMem.csv")),
     )
     fabric = Fabric(
-        fabric_dir=top.tileDir,
+        fabric_dir=top.tile_dir,
         tile=[[top], [bot]],
-        numberOfRows=2,
-        numberOfColumns=1,
-        superTileDic={"ST": supertile},
+        number_of_rows=2,
+        number_of_columns=1,
+        super_tile_dic={"ST": supertile},
     )
 
     writer = code_generator_factory(".v", "eFPGA")
-    generateFabric(writer, fabric)
-    rtl = writer.outFileName.read_text()
+    generate_fabric(writer, fabric)
+    rtl = writer.out_file_name.read_text()
 
     # Bottom child (Tile_X0Y1) is at the fabric edge — must connect to global UserCLK.
     assert ".Tile_X0Y1_UserCLK(UserCLK)" in rtl

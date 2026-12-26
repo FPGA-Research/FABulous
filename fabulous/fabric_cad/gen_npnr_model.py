@@ -10,10 +10,9 @@ placement and routing for user designs.
 """
 
 import string
-from pathlib import Path
 
-from fabulous.custom_exception import InvalidState
-from fabulous.fabric_cad.timing_model.FABulous_timing_model_interface import (
+from fabulous.custom_exception import InvalidStateError
+from fabulous.fabric_cad.timing_model.fabulous_timing_model_interface import (
     FABulousTimingModelInterface,
 )
 from fabulous.fabric_cad.timing_model.models import (
@@ -112,16 +111,6 @@ PLACEMENT_ESTIMATE_TEXT: str = (
     + "\n"
 )
 
-# BEL types whose ports are exposed as fabric pins in the per-tile
-# loop; a matching BEL gets a `set_io` constraint line.
-IO_BEL_TYPES = (
-    "IO_1_bidirectional_frame_config_pass",
-    "InPass4_frame_config",
-    "OutPass4_frame_config",
-    "InPass4_frame_config_mux",
-    "OutPass4_frame_config_mux",
-)
-
 
 def _bel_timing_lines(timing: BelTiming) -> list[str]:
     """Serialize characterized BEL timing arcs into `bel.v3` lines.
@@ -159,7 +148,7 @@ def _bel_timing_lines(timing: BelTiming) -> list[str]:
     return lines
 
 
-def belLines(
+def bel_lines(
     bel: Bel,
     letter: str,
     x: int,
@@ -192,14 +181,16 @@ def belLines(
         `(v1_line, v2_lines, v3_lines, constrain_lines)` - the legacy bel.txt
         line, the bel.v2/bel.v3 block lines, and zero or one `set_io` line.
     """
-    cType = bel.name
+    c_type = bel.name
     if bel.name in ("LUT4c_frame_config", "LUT4c_frame_config_dffesr"):
-        cType = "FABULOUS_LC"
+        c_type = "FABULOUS_LC"
+    bel_inputs = [p.name for p in bel.input_ports]
+    bel_outputs = [p.name for p in bel.output_ports]
     v1_line = (
-        f"X{x}Y{y},X{x},Y{y},{letter},{cType},{','.join(bel.inputs + bel.outputs)}"
+        f"X{x}Y{y},X{x},Y{y},{letter},{c_type},{','.join(bel_inputs + bel_outputs)}"
     )
-    inputs = [p.removeprefix(bel.prefix) for p in bel.inputs]
-    outputs = [p.removeprefix(bel.prefix) for p in bel.outputs]
+    inputs = [p.removeprefix(bel.prefix) for p in bel_inputs]
+    outputs = [p.removeprefix(bel.prefix) for p in bel_outputs]
 
     def block(timing: bool) -> list[str]:
         """Build one block with optional timing information.
@@ -214,20 +205,20 @@ def belLines(
         list[str]
             Serialized BEL block lines.
         """
-        lines = [f"BelBegin,X{x}Y{y},{letter},{cType},{bel.prefix}"]
-        for inp, stripped in zip(bel.inputs, inputs, strict=True):
+        lines = [f"BelBegin,X{x}Y{y},{letter},{c_type},{bel.prefix}"]
+        for inp, stripped in zip(bel_inputs, inputs, strict=True):
             lines.append(f"I,{stripped},X{x}Y{y}.{inp}")
-        for outp, stripped in zip(bel.outputs, outputs, strict=True):
+        for outp, stripped in zip(bel_outputs, outputs, strict=True):
             lines.append(f"O,{stripped},X{x}Y{y}.{outp}")
-        for feat, _cfg in sorted(bel.belFeatureMap.items(), key=lambda x: x[0]):
+        for feat, _cfg in sorted(bel.bel_feature_map.items(), key=lambda x: x[0]):
             lines.append(f"CFG,{feat}")
         if timing and bel_timing is not None:
             lines.extend(_bel_timing_lines(bel_timing))
-        elif timing and cType == "FABULOUS_LC":
-            lutInputs = [p for p in inputs if p.startswith("I") and p[1:].isdigit()]
+        elif timing and c_type == "FABULOUS_LC":
+            lut_inputs = [p for p in inputs if p.startswith("I") and p[1:].isdigit()]
             lines.append("Clock,CLK,FF=1")
             # Combinational (LUT) mode: active when the FF is disabled.
-            for p in lutInputs:
+            for p in lut_inputs:
                 lines.append(f"Delay,{p},O,{LUT_DELAY},FF=0")
             lines.append(f"Delay,Ci,O,{LUT_DELAY},FF=0&I0MUX=1")
             # Carry chain: active when carry-in or carry-out is connected.
@@ -235,21 +226,22 @@ def belLines(
             lines.append(f"Delay,I1,Co,{CARRY_I_DELAY},Ci/Co?")
             lines.append(f"Delay,I2,Co,{CARRY_I_DELAY},Ci/Co?")
             # Registered (FF) mode.
-            for p in lutInputs:
+            for p in lut_inputs:
                 lines.append(f"SetupHold,{p},CLK,{FF_SETUP},{FF_HOLD},FF=1")
             lines.append(f"SetupHold,Ci,CLK,{FF_SETUP},{FF_HOLD},FF=1&I0MUX=1")
             # Q is the cell's renamed FF output (pack.cc renames O -> Q when
             # used); clock-to-Q is BEL-internal, not derivable from pip delay.
             lines.append(f"ClkToOut,Q,CLK,{FF_CLK_TO_Q},FF=1")
-        elif timing and cType.startswith("OutPass4_frame_config"):
-            for p in inputs:
-                if p.startswith("I") and p[1:].isdigit():
-                    lines.append(f"SetupHold,{p},CLK,{IO_SETUP},{IO_HOLD}")
-        elif timing and cType.startswith("InPass4_frame_config"):
-            for p in outputs:
-                if p.startswith("O") and p[1:].isdigit():
-                    lines.append(f"ClkToOut,{p},CLK,{IO_CLK_TO_OUT}")
-        if bel.withUserCLK:
+        elif timing and bel.is_io:
+            if bel.external_output_ports:
+                for p in inputs:
+                    if p.startswith("I") and p[1:].isdigit():
+                        lines.append(f"SetupHold,{p},CLK,{IO_SETUP},{IO_HOLD}")
+            if bel.external_input_ports:
+                for p in outputs:
+                    if p.startswith("O") and p[1:].isdigit():
+                        lines.append(f"ClkToOut,{p},CLK,{IO_CLK_TO_OUT}")
+        if bel.with_user_clk:
             # only v3 carries the arrival time; v2 uses nextpnr's default
             lines.append(f"GlobalClk,{CLOCK_DELAY}" if timing else "GlobalClk")
         lines.append("BelEnd")
@@ -259,15 +251,13 @@ def belLines(
     v3_lines = block(timing=True)
 
     constrain_lines = (
-        [f"set_io Tile_X{x}Y{y}_{letter} Tile_X{x}Y{y}.{letter}"]
-        if bel.name in IO_BEL_TYPES
-        else []
+        [f"set_io Tile_X{x}Y{y}_{letter} Tile_X{x}Y{y}.{letter}"] if bel.is_io else []
     )
 
     return v1_line, v2_lines, v3_lines, constrain_lines
 
 
-def genNextpnrModel(
+def gen_nextpnr_model(
     fabric: Fabric,
     delay_model: FABulousTimingModelInterface | None = None,
     *,
@@ -287,63 +277,65 @@ def genNextpnrModel(
     Returns
     -------
     tuple[str, str, str, str, str]
-        - pipStr: A string with tile-internal and tile-external pip descriptions.
-        - belStr: A string with old style BEL definitions.
-        - belv2Str: A string with new style BEL definitions.
-        - belv3Str: A string with new style BEL definitions including timing.
-        - constrainStr: A string with constraint definitions.
+        - pip_str: A string with tile-internal and tile-external pip descriptions.
+        - bel_str: A string with old style BEL definitions.
+        - belv2_str: A string with new style BEL definitions.
+        - belv3_str: A string with new style BEL definitions including timing.
+        - constrain_str: A string with constraint definitions.
 
     Raises
     ------
-    InvalidState
+    InvalidStateError
         If a wire in a tile points to an invalid tile outside the fabric bounds.
+    ValueError
+        If a supertile is placed where the fabric grid holds no tile.
     """
     target = TimingModelTarget(target)
-    pipStr = []
-    belStr = []
-    belv2Str = []
-    belv3Str = []
-    belStr.append(
+    pip_str = []
+    bel_str = []
+    belv2_str = []
+    belv3_str = []
+    bel_str.append(
         f"# BEL descriptions: top left corner Tile_X0Y0,"
-        f" bottom right Tile_X{fabric.numberOfColumns}Y{fabric.numberOfRows}"
+        f" bottom right Tile_X{fabric.number_of_columns}Y{fabric.number_of_rows}"
     )
-    belv2Str.append(
+    belv2_str.append(
         f"# BEL descriptions: top left corner Tile_X0Y0, "
-        f"bottom right Tile_X{fabric.numberOfColumns}Y{fabric.numberOfRows}"
+        f"bottom right Tile_X{fabric.number_of_columns}Y{fabric.number_of_rows}"
     )
-    belv3Str.append(
+    belv3_str.append(
         f"# BEL descriptions: top left corner Tile_X0Y0, "
-        f"bottom right Tile_X{fabric.numberOfColumns}Y{fabric.numberOfRows}"
+        f"bottom right Tile_X{fabric.number_of_columns}Y{fabric.number_of_rows}"
     )
-    constrainStr = []
+    constrain_str = []
 
     for y, row in enumerate(fabric.tile):
         for x, tile in enumerate(row):
             if tile is None:
                 continue
-            pipStr.append(f"#Tile-internal pips on tile X{x}Y{y}:")
-            for source, sinkList in tile.switch_matrix.connections.items():
-                for sink in sinkList:
+            pip_str.append(f"#Tile-internal pips on tile X{x}Y{y}:")
+            for source, sink_list in tile.switch_matrix.connections.items():
+                for sink in dict.fromkeys(sink_list):
                     delay: float = DUMMY_PIP_DELAY
                     if delay_model is not None and target in (
                         TimingModelTarget.PIPS,
                         TimingModelTarget.BOTH,
                     ):
                         delay = delay_model.pip_delay(tile.name, sink, source)
-                    pipStr.append(
+                    pip_str.append(
                         f"X{x}Y{y},{sink},X{x}Y{y},{source},{delay},{sink}.{source}"
                     )
 
-            pipStr.append(f"#Tile-external pips on tile X{x}Y{y}:")
-            for wire in tile.wireList:
-                xDst = x + wire.x_offset
-                yDst = y + wire.y_offset
-                if (not (0 <= xDst <= fabric.numberOfColumns)) or (
-                    not (0 <= yDst <= fabric.numberOfRows)
+            pip_str.append(f"#Tile-external pips on tile X{x}Y{y}:")
+            for wire in tile.wire_list:
+                x_dst = x + wire.x_offset
+                y_dst = y + wire.y_offset
+                if (not (0 <= x_dst <= fabric.number_of_columns)) or (
+                    not (0 <= y_dst <= fabric.number_of_rows)
                 ):
-                    raise InvalidState(
+                    raise InvalidStateError(
                         f"Wire {wire} in tile X{x}Y{y} points to an invalid tile "
-                        f"X{xDst}Y{yDst}. "
+                        f"X{x_dst}Y{y_dst}. "
                         "Please check your tile CSV file for unmatching wires/offsets!"
                     )
 
@@ -357,7 +349,7 @@ def genNextpnrModel(
                         wire.source,
                         wire.destination,
                     )
-                pipStr.append(
+                pip_str.append(
                     f"X{x}Y{y},{wire.source},"
                     f"X{x + wire.x_offset}Y{y + wire.y_offset},{wire.destination},"
                     f"{delay},"
@@ -365,9 +357,9 @@ def genNextpnrModel(
                 )
 
             # BEL definitions: legacy v1, and new-style v2 / v3 (with timing arcs).
-            belStr.append(f"#Tile_X{x}Y{y}")
-            belv2Str.append(f"#Tile_X{x}Y{y}")
-            belv3Str.append(f"#Tile_X{x}Y{y}")
+            bel_str.append(f"#Tile_X{x}Y{y}")
+            belv2_str.append(f"#Tile_X{x}Y{y}")
+            belv3_str.append(f"#Tile_X{x}Y{y}")
             for i, bel in enumerate(tile.bels):
                 letter = string.ascii_uppercase[i]
                 timing = None
@@ -376,17 +368,14 @@ def genNextpnrModel(
                     TimingModelTarget.BOTH,
                 ):
                     timing = delay_model.bel_timing(tile.name, bel)
-                v1_line, v2_lines, v3_lines, constrain_lines = belLines(
+                v1_line, v2_lines, v3_lines, constrain_lines = bel_lines(
                     bel, letter, x, y, timing
                 )
-                belStr.append(v1_line)
-                belv2Str.extend(v2_lines)
-                belv3Str.extend(v3_lines)
-                constrainStr.extend(constrain_lines)
+                bel_str.append(v1_line)
+                belv2_str.extend(v2_lines)
+                belv3_str.extend(v3_lines)
+                constrain_str.extend(constrain_lines)
 
-    # Supertile BEL and switch-matrix PIP emission.
-    # SJUMP PIPs live in tile.wireList (added by Fabric.__post_init__) and are
-    # already emitted by the per-tile loop above.
     for base_fx, base_fy, super_tile in fabric.iter_super_tile_placements():
         if not super_tile.bels and super_tile.supertile_matrix_dir is None:
             continue
@@ -395,10 +384,16 @@ def genNextpnrModel(
         ftx = base_fx + tx_local
         fty = base_fy + ty_local
 
-        bel_offset = len(fabric.tile[fty][ftx].bels)
-        belStr.append(f"#SuperTile_{super_tile.name}_X{ftx}Y{fty}")
-        belv2Str.append(f"#SuperTile_{super_tile.name}_X{ftx}Y{fty}")
-        belv3Str.append(f"#SuperTile_{super_tile.name}_X{ftx}Y{fty}")
+        master_tile = fabric.tile[fty][ftx]
+        if master_tile is None:
+            raise ValueError(
+                f"SuperTile {super_tile.name} is placed at X{ftx}Y{fty}, "
+                "but the fabric grid holds no tile there."
+            )
+        bel_offset = len(master_tile.bels)
+        bel_str.append(f"#SuperTile_{super_tile.name}_X{ftx}Y{fty}")
+        belv2_str.append(f"#SuperTile_{super_tile.name}_X{ftx}Y{fty}")
+        belv3_str.append(f"#SuperTile_{super_tile.name}_X{ftx}Y{fty}")
         for i, bel in enumerate(super_tile.bels):
             letter = string.ascii_uppercase[bel_offset + i]
             timing = None
@@ -406,83 +401,74 @@ def genNextpnrModel(
                 TimingModelTarget.BELS,
                 TimingModelTarget.BOTH,
             ):
-                timing = delay_model.bel_timing(fabric.tile[fty][ftx].name, bel)
-            v1_line, v2_lines, v3_lines, constrain_lines = belLines(
+                timing = delay_model.bel_timing(master_tile.name, bel)
+            v1_line, v2_lines, v3_lines, constrain_lines = bel_lines(
                 bel, letter, ftx, fty, timing
             )
-            belStr.append(v1_line)
-            belv2Str.extend(v2_lines)
-            belv3Str.extend(v3_lines)
-            constrainStr.extend(constrain_lines)
+            bel_str.append(v1_line)
+            belv2_str.extend(v2_lines)
+            belv3_str.extend(v3_lines)
+            constrain_str.extend(constrain_lines)
 
         if super_tile.switch_matrix is not None:
             for sink, sources in super_tile.switch_matrix.connections.items():
-                for src in sources:
+                for src in dict.fromkeys(sources):
                     delay: float = DUMMY_PIP_DELAY
                     if delay_model is not None and target in (
                         TimingModelTarget.PIPS,
                         TimingModelTarget.BOTH,
                     ):
                         delay = delay_model.pip_delay(super_tile.name, sink, src)
-                    pipStr.append(
+                    pip_str.append(
                         f"X{ftx}Y{fty},{src},X{ftx}Y{fty},{sink},{delay},{src}.{sink}"
                     )
 
     return (
-        "\n".join(pipStr),
-        "\n".join(belStr),
-        "\n".join(belv2Str),
-        "\n".join(belv3Str),
-        "\n".join(constrainStr),
+        "\n".join(pip_str),
+        "\n".join(bel_str),
+        "\n".join(belv2_str),
+        "\n".join(belv3_str),
+        "\n".join(constrain_str),
     )
 
 
-def writeNextpnrPipFile(
+def generate_nextpnr_model(
     fabric: Fabric,
-    outputFile: Path,
-    delay_model: FABulousTimingModelInterface = None,
-) -> None:
-    """Write the nextpnr pip file for the given fabric.
+    delay_model: FABulousTimingModelInterface | None = None,
+    target: TimingModelTarget = TimingModelTarget.BOTH,
+) -> dict[str, str | bytes]:
+    """Build the nextpnr model as a mapping of file name to file content.
+
+    This is the `PnRModelProvider.generate` entry point for the nextpnr
+    backend. With a `delay_model`, the delays `target` selects are
+    characterized: pip delays land in `pips.txt` and BEL timing arcs in
+    `bel.v3.txt`. Anything not selected keeps its untimed default.
 
     Parameters
     ----------
     fabric : Fabric
         Fabric object containing tile information.
-    outputFile : Path
-        File to write the pip information to.
-    delay_model : FABulousTimingModelInterface
-        Timing model interface to provide delay information, by default None.
-    """
-    pip_str, *_ = genNextpnrModel(fabric, delay_model, target=TimingModelTarget.PIPS)
-    outputFile.write_text(pip_str, encoding="utf-8")
-
-
-def write_nextpnr_timing_files(
-    fabric: Fabric,
-    pip_output_file: Path,
-    bel_output_file: Path,
-    delay_model: FABulousTimingModelInterface,
-    target: TimingModelTarget = TimingModelTarget.BOTH,
-) -> None:
-    """Generate and write the selected nextpnr timing files.
-
-    Parameters
-    ----------
-    fabric : Fabric
-        Fabric whose timing data is generated.
-    pip_output_file : Path
-        Destination for characterized routing delays.
-    bel_output_file : Path
-        Destination for characterized BEL timing blocks.
-    delay_model : FABulousTimingModelInterface
-        Timing-model interface used for the selected calculations.
+    delay_model : FABulousTimingModelInterface | None
+        Timing model interface providing real delays. Defaults to None,
+        which generates an untimed model.
     target : TimingModelTarget
-        Select whether pip timing, BEL timing, or both are generated.
-    """
-    target = TimingModelTarget(target)
-    pip_str, _, _, bel_v3_str, _ = genNextpnrModel(fabric, delay_model, target=target)
+        Which delays to take from `delay_model`: pips, BELs, or both.
+        Defaults to both. Ignored without a delay model.
 
-    if target in (TimingModelTarget.PIPS, TimingModelTarget.BOTH):
-        pip_output_file.write_text(pip_str, encoding="utf-8")
-    if target in (TimingModelTarget.BELS, TimingModelTarget.BOTH):
-        bel_output_file.write_text(bel_v3_str, encoding="utf-8")
+    Returns
+    -------
+    dict[str, str | bytes]
+        The model's file names, relative to the output directory, mapped to
+        their content.
+    """
+    pip_str, bel_str, bel_v2_str, bel_v3_str, constrain_str = gen_nextpnr_model(
+        fabric, delay_model, target=target
+    )
+    return {
+        "pips.txt": pip_str,
+        "bel.txt": bel_str,
+        "bel.v2.txt": bel_v2_str,
+        "bel.v3.txt": bel_v3_str,
+        "template.pcf": constrain_str,
+        "placement_estimate.txt": PLACEMENT_ESTIMATE_TEXT,
+    }

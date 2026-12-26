@@ -1,20 +1,21 @@
 """Config-driven LibreLane plugin adapter for the FABulous tile flow."""
 
+from collections.abc import Iterable
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
-from librelane.common import GenericDict
+from librelane.config.config import Config
 from librelane.config.variable import Variable
-from librelane.flows.flow import Flow, FlowException
+from librelane.flows.flow import FlowException
 from librelane.flows.sequential import SequentialFlow
 from librelane.state.state import State
 from librelane.steps.step import Step
 from loguru import logger
 
 from fabulous.custom_exception import (
-    InvalidSupertileDefinition,
-    InvalidTileDefinition,
+    InvalidSupertileDefinitionError,
+    InvalidTileDefinitionError,
 )
 from fabulous.fabric_definition.define import (
     FRAME_BITS_PER_ROW,
@@ -25,34 +26,35 @@ from fabulous.fabric_definition.define import (
 )
 from fabulous.fabric_definition.supertile import SuperTile
 from fabulous.fabric_definition.tile import Tile
-from fabulous.fabric_generator.code_generator.code_generator_Verilog import (
+from fabulous.fabric_generator.code_generator.code_generator_verilog import (
     VerilogCodeGenerator,
 )
 from fabulous.fabric_generator.gds_generator.flows.tile_macro_flow import (
     FABulousTileVerilogMacroFlow,
 )
 from fabulous.fabric_generator.gds_generator.gen_io_pin_config_yaml import (
-    generate_IO_pin_order_config,
+    generate_io_pin_order_config,
 )
 from fabulous.fabric_generator.gds_generator.helper import (
     get_pitch,
     get_routing_obstructions,
     round_die_area,
 )
+from fabulous.fabric_generator.gds_generator.registry import register_flow
 from fabulous.fabric_generator.gds_generator.steps.tile_area_opt import OptMode
 from fabulous.fabric_generator.gen_fabric.gen_configmem import (
     generate_tile_config_mem,
 )
-from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import genTileSwitchMatrix
+from fabulous.fabric_generator.gen_fabric.gen_switchmatrix import gen_tile_switch_matrix
 from fabulous.fabric_generator.gen_fabric.gen_tile import (
-    generateSuperTile,
-    generateTile,
+    generate_super_tile,
+    generate_tile,
 )
 from fabulous.fabric_generator.parser.parse_csv import parse_tile_from_dir
 from fabulous.fabulous_settings import get_context, init_context
 
 
-@Flow.factory.register()
+@register_flow
 class FABulousTile(SequentialFlow):
     """Drop-in replacement for `librelane_plugin_fabulous.FABulousTile`."""
 
@@ -105,6 +107,10 @@ class FABulousTile(SequentialFlow):
     def run(
         self,
         initial_state: State,
+        frm: str | None = None,
+        to: str | None = None,
+        skip: Iterable[str] | None = None,
+        reproducible: str | None = None,
         **kwargs: object,
     ) -> tuple[State, list[Step]]:
         """Prepare FABulous inputs, then run the tile macro pipeline."""
@@ -138,8 +144,8 @@ class FABulousTile(SequentialFlow):
             )
         except (
             FileNotFoundError,
-            InvalidTileDefinition,
-            InvalidSupertileDefinition,
+            InvalidTileDefinitionError,
+            InvalidSupertileDefinitionError,
         ) as exc:
             raise FlowException(str(exc)) from exc
 
@@ -170,6 +176,8 @@ class FABulousTile(SequentialFlow):
             pin_yaml = Path(user_pin_yaml)
         elif tile_pin_yaml.is_file():
             pin_yaml = tile_pin_yaml
+        elif self.run_dir is None:
+            raise FlowException("Flow run directory is not set.")
         else:
             pin_yaml = Path(self.run_dir) / "io_pin_order.yaml"
             logger.warning(
@@ -178,7 +186,7 @@ class FABulousTile(SequentialFlow):
                 "`gen_all_io_pin_config` in the project to generate it with the "
                 "fabric's channel order."
             )
-            generate_IO_pin_order_config(
+            generate_io_pin_order_config(
                 tile,
                 pin_yaml,
                 external_port_side=external_port_side,
@@ -194,7 +202,7 @@ class FABulousTile(SequentialFlow):
             generated_files = []
 
         for concrete_tile in concrete_tiles:
-            concrete_tile_dir = concrete_tile.tileDir.parent
+            concrete_tile_dir = concrete_tile.tile_dir.parent
             generated_files.extend(
                 [
                     concrete_tile_dir / f"{concrete_tile.name}.v",
@@ -234,7 +242,14 @@ class FABulousTile(SequentialFlow):
                 ROUTING_OBSTRUCTIONS=get_routing_obstructions(self.config)
             )
 
-        return super().run(initial_state, **kwargs)
+        return super().run(
+            initial_state,
+            frm=frm,
+            to=to,
+            skip=skip,
+            reproducible=reproducible,
+            **kwargs,
+        )
 
 
 # PIP delay only annotates the switch-matrix for simulation timing; it does not
@@ -252,7 +267,7 @@ def _emit_tile_verilog(
     """Generate switch-matrix, config-mem, and tile Verilog into `tile_dir`."""
     if isinstance(tile, SuperTile):
         for sub_tile in tile.tiles:
-            sub_dir = sub_tile.tileDir.parent
+            sub_dir = sub_tile.tile_dir.parent
             _emit_regular_tile_verilog(
                 writer,
                 sub_tile,
@@ -260,8 +275,8 @@ def _emit_tile_verilog(
                 config_bit_mode,
                 multiplexer_style,
             )
-        writer.outFileName = tile_dir / f"{tile.name}.v"
-        generateSuperTile(
+        writer.out_file_name = tile_dir / f"{tile.name}.v"
+        generate_super_tile(
             writer,
             tile,
             disable_user_clk=True,
@@ -288,8 +303,8 @@ def _emit_regular_tile_verilog(
     """Generate Verilog artefacts for one concrete tile."""
     switch_matrix_debug_signal = get_context().switch_matrix_debug_signal
 
-    writer.outFileName = tile_dir / f"{tile.name}_switch_matrix.v"
-    genTileSwitchMatrix(
+    writer.out_file_name = tile_dir / f"{tile.name}_switch_matrix.v"
+    gen_tile_switch_matrix(
         writer,
         tile,
         switch_matrix_debug_signal,
@@ -297,8 +312,8 @@ def _emit_regular_tile_verilog(
         default_pip_delay=_SWITCH_MATRIX_PIP_DELAY,
     )
     generate_tile_config_mem(writer, tile, config_bit_mode=config_bit_mode)
-    writer.outFileName = tile_dir / f"{tile.name}.v"
-    generateTile(
+    writer.out_file_name = tile_dir / f"{tile.name}.v"
+    generate_tile(
         writer,
         tile,
         disable_user_clk=True,
@@ -307,9 +322,9 @@ def _emit_regular_tile_verilog(
 
 
 def _apply_tile_die_area_config(
-    config: GenericDict[str, object],
+    config: Config,
     tile_type: Tile | SuperTile,
-) -> GenericDict[str, object]:
+) -> Config:
     """Populate plugin tile `DIE_AREA` using patchable local helper imports."""
     x_pitch, y_pitch = get_pitch(config)
     min_x, min_y = tile_type.get_min_die_area(

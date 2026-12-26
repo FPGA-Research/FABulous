@@ -20,20 +20,9 @@ from loguru import logger
 from pytest_mock import MockerFixture
 
 from fabulous.fabulous import main
-from fabulous.fabulous_api import FABulous_API
 from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
-from fabulous.fabulous_repl.helper import setup_logger
+from fabulous.fabulous_repl.helper import clone_git_repo, setup_logger
 from fabulous.fabulous_settings import init_context, reset_context
-
-
-@pytest.fixture(autouse=True)
-def stub_fabric_loading(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Skip the real fabric load for every test in this module."""
-
-    def stub(*_args: object) -> None:
-        raise RuntimeError("Fabric loading is stubbed out in the argument tests")
-
-    monkeypatch.setattr(FABulous_API, "loadFabric", stub)
 
 
 @pytest.mark.parametrize(
@@ -445,6 +434,15 @@ def test_debug_mode(
     assert exc_info.value.code == expected_code
 
 
+@pytest.fixture
+def subprocess_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Point `HOME` at a temp folder so a `FABulous` subprocess skips `~/.fabulous`."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    return home
+
+
 @pytest.mark.parametrize(
     ("argv_base", "commands_or_script", "expected_count", "search_text"),
     [
@@ -478,6 +476,7 @@ def test_debug_mode(
         ),
     ],
 )
+@pytest.mark.usefixtures("subprocess_home")
 def test_force_flag(
     project: Path,
     tmp_path: Path,
@@ -585,8 +584,8 @@ def test_install_oss_cad_suite(
         def __exit__(self, *_args: object) -> None:
             pass
 
-        def extractall(self, path: str) -> None:  # noqa: ARG002
-            pass
+        def extractall(self, path: str, filter: str) -> None:  # noqa: ARG002, A002
+            assert filter == "data"
 
     def mock_open(*_args: object, **_kwargs: object) -> MockTarFile:
         return MockTarFile()
@@ -1001,42 +1000,25 @@ def test_run_variants(
 
 
 @pytest.mark.parametrize(
-    "argv",
+    "dotenv_flags",
     [
+        pytest.param([("-gde", "global_dotenv_file")], id="short-gde"),
+        pytest.param([("-pde", "project_dotenv_file")], id="short-pde"),
         pytest.param(
-            ["FABulous", "-gde", "/tmp/global.env", "run", "help"], id="short-gde"
-        ),
-        pytest.param(
-            ["FABulous", "-pde", "/tmp/project.env", "run", "help"], id="short-pde"
-        ),
-        pytest.param(
-            [
-                "FABulous",
-                "-gde",
-                "/tmp/global.env",
-                "-pde",
-                "/tmp/project.env",
-                "run",
-                "help",
-            ],
+            [("-gde", "global_dotenv_file"), ("-pde", "project_dotenv_file")],
             id="both-short",
         ),
     ],
 )
 def test_short_dotenv_flags(
-    project_directories: dict[str, Path], argv: list[str]
+    project_directories: dict[str, Path], dotenv_flags: list[tuple[str, str]]
 ) -> None:
     """Test short flag versions of dotenv options (-gde, -pde)"""
     dirs = project_directories
-    # Replace placeholder paths with actual test files
-    for i, arg in enumerate(argv):
-        if arg == "/tmp/global.env":
-            argv[i] = str(dirs["global_dotenv_file"])
-        elif arg == "/tmp/project.env":
-            argv[i] = str(dirs["project_dotenv_file"])
+    dotenv_args = [arg for flag, key in dotenv_flags for arg in (flag, str(dirs[key]))]
 
     result = run(
-        argv,
+        ["FABulous", *dotenv_args, "run", "help"],
         capture_output=True,
         text=True,
         cwd=str(dirs["default_dir"]),
@@ -1298,6 +1280,7 @@ def test_run_command_pipeline_error(
     assert exc_info.value.code != 0
 
 
+@pytest.mark.usefixtures("subprocess_home")
 def test_legacy_logging_default_filename(project: Path) -> None:
     """Using legacy -log without path should create FABulous.log in CWD."""
     result = run(
@@ -1318,6 +1301,7 @@ def test_legacy_logging_default_filename(project: Path) -> None:
     assert log_file.stat().st_size > 0
 
 
+@pytest.mark.usefixtures("subprocess_home")
 def test_global_option_after_subcommand(project: Path) -> None:
     """Global option placed after subcommand should raise usage error (exit 2)."""
     result = run(
@@ -1371,6 +1355,130 @@ def test_install_nix(
     assert config_path.exists()
     assert len(config_path.read_text().split("\n")) == 3
     assert exc_info.value.code == 0
+
+
+@pytest.mark.parametrize(
+    ("verbose", "which", "build_code", "expected_code"),
+    [
+        pytest.param([], "mvn", 0, 0, id="build-ok"),
+        pytest.param(["-v"], "mvn", 0, 0, id="verbose"),
+        pytest.param([], "mvn", 1, 1, id="build-fails"),
+        pytest.param([], None, 0, 1, id="no-maven"),
+    ],
+)
+def test_install_fabulator_builds(
+    monkeypatch: pytest.MonkeyPatch,
+    mocker: MockerFixture,
+    tmp_path: Path,
+    verbose: list[str],
+    which: str | None,
+    build_code: int,
+    expected_code: int,
+) -> None:
+    """Install clones, then builds with Maven; -v lets the build output through."""
+    clone = mocker.patch("fabulous.fabulous_repl.helper.clone_git_repo")
+    mocker.patch("fabulous.fabulous_repl.helper.shutil.which", return_value=which)
+    set_env = mocker.patch("fabulous.fabulous_repl.helper.add_var_to_global_env")
+    mvn = mocker.patch(
+        "fabulous.fabulous_repl.helper.subprocess.run",
+        return_value=run(["sh", "-c", f"exit {build_code}"]),
+    )
+    monkeypatch.setattr(
+        sys, "argv", ["FABulous", *verbose, "install", "fabulator", str(tmp_path)]
+    )
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+
+    assert exc_info.value.code == expected_code
+    assert set_env.called == (expected_code == 0)
+    if which is None:
+        assert not clone.called
+        assert not mvn.called
+        return
+    assert mvn.call_args.args[0][-1] == "compile"
+    assert (mvn.call_args.kwargs["stdout"] is None) == bool(verbose)
+
+
+@pytest.mark.parametrize(
+    ("origin", "updated"),
+    [
+        pytest.param("https://example.com/fork.git", False, id="foreign"),
+        pytest.param("git@github.com:FPGA-Research/FABulator.git", True, id="ssh"),
+    ],
+)
+def test_clone_git_repo_checks_origin(
+    tmp_path: Path, mocker: MockerFixture, origin: str, updated: bool
+) -> None:
+    """Only a checkout of the requested repository is updated, over any protocol."""
+    target = tmp_path / "FABulator"
+    run(["git", "init", "-q", str(target)], check=True)
+    run(["git", "remote", "add", "origin", origin], cwd=target, check=True)
+    real_run = run
+    pull = mocker.patch(
+        "fabulous.fabulous_repl.helper.subprocess.run",
+        side_effect=lambda cmd, **kw: (
+            real_run(["true"]) if cmd[1] == "pull" else real_run(cmd, **kw)
+        ),
+    )
+
+    url = "https://github.com/FPGA-Research/FABulator.git"
+    if updated:
+        clone_git_repo(url, target)
+    else:
+        with pytest.raises(FileExistsError, match="is a checkout of"):
+            clone_git_repo(url, target)
+
+    assert any(c.args[0][1] == "pull" for c in pull.call_args_list) == updated
+    assert target.exists()
+
+
+@pytest.mark.parametrize("failing", ["pull", "clone"])
+def test_clone_git_repo_git_failure_raises(
+    tmp_path: Path, mocker: MockerFixture, failing: str
+) -> None:
+    """A failed pull or clone raises, and a failed pull keeps the checkout."""
+    url = "https://github.com/FPGA-Research/FABulator.git"
+    target = tmp_path / "FABulator"
+    if failing == "pull":
+        run(["git", "init", "-q", str(target)], check=True)
+        run(["git", "remote", "add", "origin", url], cwd=target, check=True)
+        (target / "keep.txt").write_text("local work")
+    real_run = run
+    mocker.patch(
+        "fabulous.fabulous_repl.helper.subprocess.run",
+        side_effect=lambda cmd, **kw: (
+            real_run(["false"], **kw) if cmd[1] == failing else real_run(cmd, **kw)
+        ),
+    )
+
+    with pytest.raises(RuntimeError, match=f"git {failing}"):
+        clone_git_repo(url, target)
+
+    if failing == "pull":
+        assert (target / "keep.txt").read_text() == "local work"
+
+
+def test_install_fabulator_clone_failure(
+    monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, tmp_path: Path
+) -> None:
+    """A failed clone stops the install before Maven runs or settings change."""
+    mocker.patch(
+        "fabulous.fabulous_repl.helper.clone_git_repo",
+        side_effect=RuntimeError("git clone failed"),
+    )
+    mocker.patch("fabulous.fabulous_repl.helper.shutil.which", return_value="mvn")
+    set_env = mocker.patch("fabulous.fabulous_repl.helper.add_var_to_global_env")
+    mvn = mocker.patch("fabulous.fabulous_repl.helper.subprocess.run")
+    monkeypatch.setattr(
+        sys, "argv", ["FABulous", "install", "fabulator", str(tmp_path)]
+    )
+
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+
+    assert exc_info.value.code != 0
+    assert not mvn.called
+    assert not set_env.called
 
 
 def test_install_nix_skip(

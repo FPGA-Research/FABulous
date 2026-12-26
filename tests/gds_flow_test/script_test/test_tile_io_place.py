@@ -3,18 +3,17 @@
 
 import sys
 from decimal import Decimal
-from typing import TYPE_CHECKING
 
 import pytest
 from pytest_mock import MockerFixture
 
 # Mock external dependencies BEFORE importing the module under test
-from fabulous.fabric_definition.define import PinSortMode, Side
+from fabulous.fabric_definition.define import PinOrderConfig, PinSortMode, Side
 from fabulous.fabric_generator.gds_generator.gen_io_pin_config_yaml import (
     GENERATED_HASH_KEY,
-    PinOrderConfig,
 )
 from fabulous.fabric_generator.gds_generator.helper import round_die_dimension
+from fabulous.fabric_generator.gds_generator.script.odb_protocol import OdbBTermLike
 from fabulous.fabric_generator.gds_generator.script.tile_io_place import (
     PinPlacementPlan,
     SegmentInfo,
@@ -22,9 +21,6 @@ from fabulous.fabric_generator.gds_generator.script.tile_io_place import (
     filter_pin_tracks_by_stride_and_distance,
     grid_to_tracks,
 )
-
-if TYPE_CHECKING:
-    from fabulous.fabric_generator.gds_generator.script.odb_protocol import odbBTermLike
 
 
 @pytest.fixture(autouse=True)
@@ -63,7 +59,7 @@ class TestEquallySpacedSequence:
 
     def test_pins_equal_tracks(self, mocker: MockerFixture) -> None:
         """Test when number of pins equals number of tracks."""
-        mock_pins: list[int | odbBTermLike] = [
+        mock_pins: list[int | OdbBTermLike] = [
             mocker.Mock(getName=lambda i=i: f"pin{i}") for i in range(5)
         ]
         tracks = [0.0, 100.0, 200.0, 300.0, 400.0]
@@ -75,7 +71,7 @@ class TestEquallySpacedSequence:
 
     def test_pins_less_than_tracks(self, mocker: MockerFixture) -> None:
         """Test even spacing when pins < tracks."""
-        mock_pins: list[int | odbBTermLike] = [
+        mock_pins: list[int | OdbBTermLike] = [
             mocker.Mock(getName=lambda i=i: f"pin{i}") for i in range(3)
         ]
         tracks = [0.0, 100.0, 200.0, 300.0, 400.0, 500.0, 600.0]
@@ -98,7 +94,7 @@ class TestEquallySpacedSequence:
 
     def test_with_virtual_pins(self, mocker: MockerFixture) -> None:
         """Test spacing with virtual pins (integers in list)."""
-        mock_pins: list[int | odbBTermLike] = [
+        mock_pins: list[int | OdbBTermLike] = [
             mocker.Mock(getName=lambda: "pin0"),
             2,
             mocker.Mock(getName=lambda: "pin1"),
@@ -115,7 +111,7 @@ class TestEquallySpacedSequence:
 
     def test_too_many_pins(self, mocker: MockerFixture) -> None:
         """Test error when pins exceed available tracks."""
-        mock_pins: list[int | odbBTermLike] = [
+        mock_pins: list[int | OdbBTermLike] = [
             mocker.Mock(getName=lambda i=i: f"pin{i}") for i in range(10)
         ]
         tracks = [0.0, 100.0, 200.0]

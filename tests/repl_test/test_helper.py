@@ -6,16 +6,26 @@ from pathlib import Path
 
 import pytest
 from dotenv import set_key
+from loguru import logger
 from pytest_mock import MockerFixture
 
-from fabulous.custom_exception import EnvironmentNotSet, ProjectUpgradeError
+from fabulous.custom_exception import (
+    EnvironmentNotSetError,
+    InvalidFileTypeError,
+    PluginError,
+    ProjectUpgradeError,
+    UnsupportedToolVersionError,
+)
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
 from fabulous.fabulous_repl.helper import (
     create_project,
     register_tile_in_fabric_csv,
     run_task,
+    setup_logger,
+    unregister_tile_in_fabric_csv,
     update_project_version,
+    write_pnr_model,
 )
 from tests.conftest import normalize_and_check_for_errors, run_cmd
 
@@ -124,13 +134,20 @@ def test_update_project_version_major_mismatch(
 # --- run_task tests ---
 
 
-def test_run_task_basic(tmp_path: Path, mocker: MockerFixture) -> None:
-    """Test run_task calls subprocess.run with correct arguments."""
+def test_run_task_basic(
+    tmp_path: Path, mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Test run_task calls subprocess.run with correct arguments.
+
+    The interpreter's script directory goes last on PATH, so the Taskfiles find
+    `bit_gen` without it shadowing the user's own tools.
+    """
     mocker.patch("sys.executable", str(tmp_path / "python"))
     mocker.patch(
         "shutil.which",
         side_effect=lambda _, path=None: None if path else "/usr/bin/task",
     )
+    monkeypatch.setenv("PATH", "/usr/bin")
     m = mocker.patch("subprocess.run")
 
     run_task("run-simulation", task_dir=tmp_path)
@@ -139,7 +156,9 @@ def test_run_task_basic(tmp_path: Path, mocker: MockerFixture) -> None:
         ["/usr/bin/task", "run-simulation"],
         cwd=tmp_path,
         check=True,
+        env=mocker.ANY,
     )
+    assert m.call_args.kwargs["env"]["PATH"] == f"/usr/bin:{tmp_path}"
 
 
 def test_run_task_with_vars(tmp_path: Path, mocker: MockerFixture) -> None:
@@ -180,11 +199,11 @@ def test_run_task_verbose(tmp_path: Path, mocker: MockerFixture) -> None:
 
 
 def test_run_task_not_installed(tmp_path: Path, mocker: MockerFixture) -> None:
-    """Test run_task raises EnvironmentNotSet when task binary is missing."""
+    """Test run_task raises EnvironmentNotSetError when task binary is missing."""
     mocker.patch("sys.executable", str(tmp_path / "python"))
     mocker.patch("shutil.which", return_value=None)
 
-    with pytest.raises(EnvironmentNotSet, match="task"):
+    with pytest.raises(EnvironmentNotSetError, match="task"):
         run_task("run-simulation", task_dir=tmp_path)
 
 
@@ -317,11 +336,50 @@ def test_register_tile_in_fabric_csv(tmp_path: Path) -> None:
     dst_dir = tmp_path / "Tile" / "MY_TILE"
     dst_dir.mkdir(parents=True)
     (dst_dir / "MY_TILE.csv").touch()
+    (dst_dir / "rtl").mkdir()  # a plain folder is not a subtile
 
     register_tile_in_fabric_csv(csv_path, dst_dir)
 
     csv_text = csv_path.read_text(encoding="utf-8")
     assert f"Tile,./{Path('Tile', 'MY_TILE', 'MY_TILE.csv')!s}" in csv_text
+    assert "Supertile" not in csv_text
+
+
+def test_unregister_tile_in_fabric_csv(tmp_path: Path) -> None:
+    """Only the tile's own and its subtiles' entries are dropped."""
+    csv_path = tmp_path / "fabric.csv"
+    tile_dir = tmp_path / "Tile" / "DSP"
+    keep = [
+        "Tile,./Tile/LUT4AB/LUT4AB.csv,\n",
+        "Tile,./Tile/DSP_sub/DSP_sub.csv,\n",  # other tile with a similar name
+        "Tile,./Tile/DSP/DSP_subsystem/DSP_subsystem.csv,\n",  # not a subtile
+        "Supertile,./Tile/Other/Other.csv,\n",
+    ]
+    stale = [
+        "Tile,./Tile/DSP/DSP_sub0/DSP_sub0.csv,\n",
+        "Tile,./Tile/DSP/DSP_sub3/DSP_sub3.csv,\n",
+        "Supertile,./Tile/DSP/DSP.csv,\n",
+        "Tile,./Tile/DSP/DSP.csv,\n",  # registered while it was a single tile
+    ]
+    csv_path.write_text("".join(keep + stale) + "ParametersEnd\n")
+
+    assert unregister_tile_in_fabric_csv(csv_path, tile_dir)
+
+    assert csv_path.read_text() == "".join(keep) + "ParametersEnd\n"
+    # Nothing of the tile is left, so it no longer counts as registered.
+    assert not unregister_tile_in_fabric_csv(csv_path, tile_dir)
+
+
+def test_register_tile_needs_parameters_end(tmp_path: Path) -> None:
+    """Without a ParametersEnd line there is nowhere to register the tile."""
+    csv_path = tmp_path / "fabric.csv"
+    csv_path.write_text("FabricBegin\nFabricEnd\n")
+    (tmp_path / "Tile" / "T").mkdir(parents=True)
+
+    with pytest.raises(ValueError, match="ParametersEnd"):
+        register_tile_in_fabric_csv(csv_path, tmp_path / "Tile" / "T")
+
+    assert csv_path.read_text() == "FabricBegin\nFabricEnd\n"
 
 
 @pytest.mark.parametrize("src_kind", ["name", "absolute", "external"])
@@ -335,16 +393,16 @@ def test_clone_tile_various_src(
     if src_kind == "name":
         run_cmd(cli, "clone_tile LUT4AB MY_TILE")
     elif src_kind == "absolute":
-        src_path = str((cli.projectDir / "Tile" / "LUT4AB").resolve())
+        src_path = str((cli.project_dir / "Tile" / "LUT4AB").resolve())
         run_cmd(cli, f"clone_tile {src_path} MY_TILE")
     else:
         external_src = tmp_path / "external" / "LUT4AB"
-        shutil.copytree(cli.projectDir / "Tile" / "LUT4AB", external_src)
+        shutil.copytree(cli.project_dir / "Tile" / "LUT4AB", external_src)
         run_cmd(cli, f"clone_tile {external_src} MY_TILE")
 
     normalize_and_check_for_errors(caplog.text)
 
-    dst_dir = cli.projectDir / "Tile" / "MY_TILE"
+    dst_dir = cli.project_dir / "Tile" / "MY_TILE"
     assert dst_dir.is_dir()
     assert (dst_dir / "MY_TILE.csv").exists()
     assert not (dst_dir / "LUT4AB.csv").exists()
@@ -353,7 +411,7 @@ def test_clone_tile_various_src(
     assert "MY_TILE" in csv_content
     assert "LUT4AB" not in csv_content
 
-    fabric_csv = cli.csvFile.read_text(encoding="utf-8")
+    fabric_csv = cli.csv_file.read_text(encoding="utf-8")
     assert f"Tile,./{Path('Tile', 'MY_TILE', 'MY_TILE.csv')!s}" in fabric_csv
 
     lines = fabric_csv.splitlines()
@@ -371,7 +429,7 @@ def test_clone_supertile_creates_subtile_and_supertile_entries(
     run_cmd(cli, "clone_tile DSP MY_DSP")
     normalize_and_check_for_errors(caplog.text)
 
-    csv_text = cli.csvFile.read_text(encoding="utf-8")
+    csv_text = cli.csv_file.read_text(encoding="utf-8")
     assert (
         f"Tile,./{Path('Tile', 'MY_DSP', 'MY_DSP_bot', 'MY_DSP_bot.csv')!s}" in csv_text
     )
@@ -399,9 +457,9 @@ def test_clone_tile_error_cases(
 ) -> None:
     """Error cases log an ERROR with an informative message."""
     if "LUT4AB_copy" in cmd:
-        (cli.projectDir / "Tile" / "LUT4AB_copy").mkdir(parents=True)
+        (cli.project_dir / "Tile" / "LUT4AB_copy").mkdir(parents=True)
     if "EMPTY_DIR" in cmd:
-        (cli.projectDir / "Tile" / "EMPTY_DIR").mkdir(parents=True)
+        (cli.project_dir / "Tile" / "EMPTY_DIR").mkdir(parents=True)
 
     run_cmd(cli, cmd)
 
@@ -420,8 +478,8 @@ def test_clone_tile_dst_absolute_path(
     assert dst_path.is_dir()
     assert (dst_path / "MY_TILE.csv").exists()
 
-    csv_text = cli.csvFile.read_text(encoding="utf-8")
-    expected_rel = dst_path.relative_to(cli.projectDir.resolve(), walk_up=True)
+    csv_text = cli.csv_file.read_text(encoding="utf-8")
+    expected_rel = dst_path.relative_to(cli.project_dir.resolve(), walk_up=True)
     assert f"Tile,./{Path(expected_rel, 'MY_TILE.csv')!s}" in csv_text
 
 
@@ -429,14 +487,14 @@ def test_clone_tile_dst_path_with_separator(
     cli: FABulousREPL, caplog: pytest.LogCaptureFixture
 ) -> None:
     """A dst argument containing a path separator is treated as a path, not a name."""
-    dst_path = cli.projectDir / "Tile" / "subdir" / "MY_TILE"
+    dst_path = cli.project_dir / "Tile" / "subdir" / "MY_TILE"
     run_cmd(cli, f"clone_tile LUT4AB {dst_path}")
     normalize_and_check_for_errors(caplog.text)
 
     assert dst_path.is_dir()
     assert (dst_path / "MY_TILE.csv").exists()
 
-    csv_text = cli.csvFile.read_text(encoding="utf-8")
+    csv_text = cli.csv_file.read_text(encoding="utf-8")
     assert f"Tile,./{Path('Tile', 'subdir', 'MY_TILE', 'MY_TILE.csv')!s}" in csv_text
 
 
@@ -444,15 +502,114 @@ def test_clone_tile_no_register_skips_fabric_csv(
     cli: FABulousREPL, caplog: pytest.LogCaptureFixture
 ) -> None:
     """--no-register clones the tile directory but leaves fabric.csv unchanged."""
-    csv_before = cli.csvFile.read_text(encoding="utf-8")
+    csv_before = cli.csv_file.read_text(encoding="utf-8")
 
     run_cmd(cli, "clone_tile LUT4AB MY_TILE --no-register")
     normalize_and_check_for_errors(caplog.text)
 
-    dst_dir = cli.projectDir / "Tile" / "MY_TILE"
+    dst_dir = cli.project_dir / "Tile" / "MY_TILE"
     assert dst_dir.is_dir()
     assert (dst_dir / "MY_TILE.csv").exists()
 
-    csv_after = cli.csvFile.read_text(encoding="utf-8")
+    csv_after = cli.csv_file.read_text(encoding="utf-8")
     assert csv_after == csv_before
     assert "MY_TILE" not in csv_after
+
+
+@pytest.mark.parametrize("testing_format", [True, False])
+@pytest.mark.parametrize("verbosity", [0, 1])
+@pytest.mark.parametrize(
+    "message",
+    [
+        "expected ${YOSYS} -p synth_fabulous",
+        "positional {0} and {} fields",
+        "unbalanced } and { braces",
+        "markup-like <red>tag</red> and <module>",
+    ],
+)
+def test_setup_logger_prints_message_verbatim(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    message: str,
+    verbosity: int,
+    testing_format: bool,
+) -> None:
+    if not testing_format:
+        monkeypatch.delenv("FABULOUS_TESTING")
+    log_file = tmp_path / "fabulous.log"
+    setup_logger(verbosity=verbosity, debug=False, log_file=log_file)
+
+    logger.error(message)
+
+    record_line = log_file.read_text().rstrip("\n")
+    assert record_line.startswith("ERROR")
+    assert record_line.endswith(message)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        UnsupportedToolVersionError(
+            "GhdlTool version 6.0.0.dev0 at /usr/bin/ghdl does not match >=6.0.0."
+        ),
+        InvalidFileTypeError("Only .v and .sv files are supported, got design.vhdl"),
+    ],
+    ids=lambda error: type(error).__name__,
+)
+def test_failing_command_reports_original_exception(
+    cli: FABulousREPL,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mocker: MockerFixture,
+    error: Exception,
+) -> None:
+    """A failing command logs its own exception type and sets the exit code."""
+    monkeypatch.delenv("FABULOUS_TESTING")
+    log_file = tmp_path / "fabulous.log"
+    setup_logger(verbosity=0, debug=False, log_file=log_file)
+    mocker.patch.object(cli.fabulous_api, "load_fabric", side_effect=error)
+
+    cli.onecmd_plus_hooks("load_fabric")
+
+    log = log_file.read_text()
+    assert f"{type(error).__name__} | {error}" in log
+    assert "AttributeError" not in log
+    assert cli.exit_code == 1
+
+
+def test_write_pnr_model_writes_nested_artifacts(tmp_path: Path) -> None:
+    """A backend may name a subdirectory; it is created under the output dir."""
+    write_pnr_model({"models/arch.xml": "<arch/>", "bits.bin": b"\x01"}, tmp_path)
+
+    assert (tmp_path / "models" / "arch.xml").read_text(encoding="utf-8") == "<arch/>"
+    assert (tmp_path / "bits.bin").read_bytes() == b"\x01"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param("/etc/passwd", id="absolute"),
+        pytest.param("../escaped.txt", id="parent-relative"),
+        pytest.param("models/../../escaped.txt", id="parent-relative-nested"),
+    ],
+)
+def test_write_pnr_model_rejects_names_outside_out_dir(
+    tmp_path: Path, name: str
+) -> None:
+    """An artifact name is a relative path inside the output directory."""
+    out_dir = tmp_path / "out"
+
+    with pytest.raises(PluginError, match="outside the output directory"):
+        write_pnr_model({name: "x"}, out_dir)
+
+
+def test_write_pnr_model_writes_nothing_when_one_name_is_rejected(
+    tmp_path: Path,
+) -> None:
+    """Validation precedes writing, so a bad name leaves no partial output."""
+    out_dir = tmp_path / "out"
+
+    with pytest.raises(PluginError):
+        write_pnr_model({"good.txt": "x", "../bad.txt": "y"}, out_dir)
+
+    assert list(out_dir.iterdir()) == []

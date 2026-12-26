@@ -23,7 +23,7 @@ _CMD_MODULE = "fabulous.fabulous_repl.cmd_user_design"
 
 def _make_bitstream(cli: FABulousREPL) -> Path:
     """Create a dummy ``.bin`` bitstream inside the project."""
-    bitstream = cli.projectDir / "sequential_16bit_en.bin"
+    bitstream = cli.project_dir / "sequential_16bit_en.bin"
     bitstream.write_bytes(b"\x00\x00\x00\x00")
     return bitstream
 
@@ -66,9 +66,9 @@ def test_gl_branch_invokes_gl_task(cli: FABulousREPL, mocker: MockerFixture) -> 
     assert task_vars["WAVEFORM_TYPE"] == "fst"
     assert task_vars["DESIGN"] == "sequential_16bit_en"
     assert task_vars["GL_SOURCES"] == (
-        "/p/Fabric/macro/final_views/eFPGA.nl.v "
-        "/p/Tile/LUT4AB/macro/final_views/nl/LUT4AB.nl.v "
-        "/pdk/sg13g2_stdcell.v"
+        '"/p/Fabric/macro/final_views/eFPGA.nl.v" '
+        '"/p/Tile/LUT4AB/macro/final_views/nl/LUT4AB.nl.v" '
+        '"/pdk/sg13g2_stdcell.v"'
     )
 
 
@@ -86,7 +86,7 @@ def test_gl_sim_libs_forwarded(cli: FABulousREPL, mocker: MockerFixture) -> None
         f"run_simulation --gl fst {bitstream} --gl-sim-libs a/*.v --gl-sim-libs b.v",
     )
 
-    assert collect.call_args.args[0] == cli.projectDir
+    assert collect.call_args.args[0] == cli.project_dir
     assert collect.call_args.args[1] == ["a/*.v", "b.v"]
 
 
@@ -102,7 +102,7 @@ def test_gl_rejects_vhdl(
 
     run_cmd(cli, f"run_simulation --gl fst {bitstream}")
 
-    # cmd2 catches the raised InvalidFileType and reports it via exit_code + log.
+    # cmd2 catches the raised InvalidFileTypeError and reports it via exit_code + log.
     assert cli.exit_code != 0
     assert "Verilog-only" in caplog.text
     run_task.assert_not_called()
@@ -227,10 +227,10 @@ def test_resolve_sim_libs_override_no_match(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("pdk", "pdk_root", "match"),
+    ("pdk", "pdk_root_name", "match"),
     [
         (None, None, "set FAB_PDK"),
-        ("made_up_pdk", Path("/tmp/pdk"), "No default standard-cell"),
+        ("made_up_pdk", "pdk", "No default standard-cell"),
     ],
     ids=["no-pdk", "unknown-pdk"],
 )
@@ -238,10 +238,11 @@ def test_resolve_sim_libs_invalid_context(
     tmp_path: Path,
     mocker: MockerFixture,
     pdk: str | None,
-    pdk_root: Path | None,
+    pdk_root_name: str | None,
     match: str,
 ) -> None:
     """Without usable PDK context and no overrides, resolution fails clearly."""
+    pdk_root = None if pdk_root_name is None else tmp_path / pdk_root_name
     _patch_context(mocker, pdk, pdk_root)
     with pytest.raises(ValueError, match=match):
         cmd_user_design.resolve_sim_libs(tmp_path, [])

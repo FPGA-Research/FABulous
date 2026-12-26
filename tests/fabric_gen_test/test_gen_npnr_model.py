@@ -6,10 +6,13 @@ import pytest
 from pytest_mock import MockerFixture
 
 from fabulous.fabric_cad.gen_npnr_model import (
+    IO_CLK_TO_OUT,
+    IO_HOLD,
+    IO_SETUP,
     PLACEMENT_ESTIMATE_TEXT,
-    belLines,
-    genNextpnrModel,
-    write_nextpnr_timing_files,
+    bel_lines,
+    gen_nextpnr_model,
+    generate_nextpnr_model,
 )
 from fabulous.fabric_cad.timing_model.models import (
     BelDelayTiming,
@@ -19,19 +22,23 @@ from fabulous.fabric_cad.timing_model.models import (
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.define import IO
 from fabulous.fabric_definition.fabric import Fabric
+from fabulous.fabric_definition.port import BelPort
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
 from tests.conftest import make_empty_tile, make_fabric_from_grid
 
+NEXTPNR_ARTIFACTS = (
+    "pips.txt",
+    "bel.txt",
+    "bel.v2.txt",
+    "bel.v3.txt",
+    "template.pcf",
+    "placement_estimate.txt",
+)
+
 
 @pytest.fixture
-def lut_fabric() -> Fabric:
-    """Build one LUT tile without invoking an external HDL parser.
-
-    Returns
-    -------
-    Fabric
-        In-memory fabric containing one LUT tile and one switch-matrix connection.
-    """
+def lut_fabric(tmp_path: Path) -> Fabric:
+    """Build an in-memory fabric with one LUT tile and one switch-matrix connection."""
     bel = Bel(
         src=Path("LUT4c_frame_config_dffesr.v"),
         prefix="LA_",
@@ -48,34 +55,53 @@ def lut_fabric() -> Fabric:
             ("LA_Co", IO.OUTPUT),
         ],
         external=[],
-        configPort=[],
-        sharedPort=[("UserCLK", IO.INPUT)],
-        configBit=0,
-        belMap={},
-        userCLK=True,
+        config_port=[],
+        shared_port=[("UserCLK", IO.INPUT)],
+        config_bit=0,
+        bel_map={},
+        user_clk=True,
         ports_vectors={},
         carry={},
-        localShared={},
+        local_shared={},
     )
-    tile = make_empty_tile("LUT4AB", pinOrderConfig={})
+    tile = make_empty_tile("LUT4AB", pin_order_config={})
     tile.bels = [bel]
-    tile.withUserCLK = True
+    tile.with_user_clk = True
     tile.switch_matrix = SwitchMatrix(
         matrix_file=Path(), connections={"LA_O": ["J_BEG"]}
     )
-    return make_fabric_from_grid([[tile]])
+    return make_fabric_from_grid([[tile]], fabric_dir=tmp_path)
 
 
-def test_gen_routing_model_returns_five_with_timing(lut_fabric: Fabric) -> None:
-    """gen_routing_model emits a bel.v3 string with timing arcs alongside bel.v2.
+def test_generate_nextpnr_model_emits_the_full_artifact_set(lut_fabric: Fabric) -> None:
+    """The nextpnr backend emits its six model files with `gen_nextpnr_model`'s text.
+
+    The CLI writes these out verbatim, so a backend dropping or renaming a file
+    breaks downstream nextpnr invocations.
+    """
+    pips, bel, bel_v2, bel_v3, constraints = gen_nextpnr_model(lut_fabric)
+
+    assert generate_nextpnr_model(lut_fabric) == {
+        "pips.txt": pips,
+        "bel.txt": bel,
+        "bel.v2.txt": bel_v2,
+        "bel.v3.txt": bel_v3,
+        "template.pcf": constraints,
+        "placement_estimate.txt": PLACEMENT_ESTIMATE_TEXT,
+    }
+
+
+def test_generate_nextpnr_model_returns_bel_v3_with_timing(lut_fabric: Fabric) -> None:
+    """The nextpnr model emits a bel.v3 file with timing arcs alongside bel.v2.
 
     The bel.v3 block must mirror the bel.v2 structural lines and additionally
     carry the FABULOUS_LC timing arcs, while bel.v2 stays free of timing lines.
     """
-    model = genNextpnrModel(lut_fabric)
-    assert len(model) == 5
+    model = generate_nextpnr_model(lut_fabric)
 
-    belv2, belv3 = model[2], model[3]
+    belv2, belv3 = model["bel.v2.txt"], model["bel.v3.txt"]
+    assert isinstance(belv2, str)
+    assert isinstance(belv3, str)
 
     # The structural definition is shared between v2 and v3.
     assert "BelBegin,X0Y0,A,FABULOUS_LC,LA_" in belv2
@@ -101,20 +127,115 @@ def test_gen_routing_model_returns_five_with_timing(lut_fabric: Fabric) -> None:
         assert keyword not in belv2
 
 
-def test_belLines_unknown_type_emits_no_timing_arcs() -> None:
+def make_pin_bel(internal: list[tuple[str, IO]], external: list[tuple[str, IO]]) -> Bel:
+    """Build a clocked BEL called `MyPads` with prefix `A_`.
+
+    Parameters
+    ----------
+    internal : list[tuple[str, IO]]
+        Ports connected to the switch matrix, as `(prefixed name, direction)`.
+    external : list[tuple[str, IO]]
+        `EXTERNAL` ports, as `(prefixed name, direction)`.
+
+    Returns
+    -------
+    Bel
+        The BEL.
+    """
+    return Bel(
+        src=Path("MyPads.v"),
+        prefix="A_",
+        module_name="MyPads",
+        internal=internal,
+        external=external,
+        config_port=[],
+        shared_port=[("UserCLK", IO.INPUT)],
+        config_bit=0,
+        bel_map={},
+        user_clk=True,
+        ports_vectors={},
+        carry={},
+        local_shared={},
+    )
+
+
+def test_bel_lines_unknown_type_emits_no_timing_arcs() -> None:
     """BEL types that nextpnr does not time produce no timing arcs in bel.v3."""
     bel = Bel.__new__(Bel)
     bel.name = "IO_1_bidirectional_frame_config_pass"
     bel.prefix = "A_"
-    bel.inputs = ["A_I", "A_T"]
-    bel.outputs = ["A_O", "A_Q"]
-    bel.belFeatureMap = {}
-    bel.withUserCLK = False
+    bel.input_ports = [
+        BelPort("I", IO.INPUT, 1, prefix="A_"),
+        BelPort("T", IO.INPUT, 1, prefix="A_"),
+    ]
+    bel.output_ports = [
+        BelPort("O", IO.OUTPUT, 1, prefix="A_"),
+        BelPort("Q", IO.OUTPUT, 1, prefix="A_"),
+    ]
+    bel.external_input_ports = [
+        BelPort("O_top", IO.INPUT, 1, prefix="A_", external=True)
+    ]
+    bel.external_output_ports = [
+        BelPort("I_top", IO.OUTPUT, 1, prefix="A_", external=True),
+        BelPort("T_top", IO.OUTPUT, 1, prefix="A_", external=True),
+    ]
+    bel.bel_feature_map = {}
+    bel.with_user_clk = False
 
-    _, _, v3_lines, _ = belLines(bel, "A", 0, 0)
+    _, _, v3_lines, constraints = bel_lines(bel, "A", 0, 0)
 
     for keyword in ("Delay,", "SetupHold,", "ClkToOut,", "Clock,"):
         assert not any(line.startswith(keyword) for line in v3_lines)
+    assert constraints == ["set_io Tile_X0Y0_A Tile_X0Y0.A"]
+
+
+@pytest.mark.parametrize(
+    ("internal", "external", "arcs"),
+    [
+        (
+            [("A_O0", IO.OUTPUT), ("A_O1", IO.OUTPUT)],
+            [("A_I0", IO.INPUT), ("A_I1", IO.INPUT)],
+            [f"ClkToOut,O0,CLK,{IO_CLK_TO_OUT}", f"ClkToOut,O1,CLK,{IO_CLK_TO_OUT}"],
+        ),
+        (
+            [("A_I0", IO.INPUT)],
+            [("A_O0", IO.OUTPUT)],
+            [f"SetupHold,I0,CLK,{IO_SETUP},{IO_HOLD}"],
+        ),
+        (
+            [("A_I0", IO.INPUT), ("A_O0", IO.OUTPUT)],
+            [("A_PAD_I", IO.INPUT), ("A_PAD_O", IO.OUTPUT)],
+            [
+                f"SetupHold,I0,CLK,{IO_SETUP},{IO_HOLD}",
+                f"ClkToOut,O0,CLK,{IO_CLK_TO_OUT}",
+            ],
+        ),
+    ],
+)
+def test_io_bel_timing_follows_its_external_ports(
+    internal: list[tuple[str, IO]],
+    external: list[tuple[str, IO]],
+    arcs: list[str],
+) -> None:
+    """An I/O BEL of any name is timed and constrained by its external ports."""
+    bel = make_pin_bel(internal, external)
+
+    _, _, v3_lines, constraints = bel_lines(bel, "A", 0, 0)
+
+    assert [
+        line for line in v3_lines if line.startswith(("SetupHold,", "ClkToOut,"))
+    ] == arcs
+    assert constraints == ["set_io Tile_X0Y0_A Tile_X0Y0.A"]
+
+
+def test_bel_without_external_ports_is_not_constrained(lut_fabric: Fabric) -> None:
+    """Only I/O BELs get a `set_io` line."""
+    tile = lut_fabric.tile[0][0]
+    assert tile is not None
+
+    *_, constraints = bel_lines(tile.bels[0], "A", 0, 0)
+
+    assert constraints == []
 
 
 def test_placement_estimate_text_has_tunables_and_type_blocks() -> None:
@@ -156,7 +277,7 @@ def test_placement_estimate_text_has_tunables_and_type_blocks() -> None:
     assert "ClkToOut,O0,CLK,2.5" in text
 
 
-def test_genNextpnrModel_bel_timing_unaffected_by_real_pip_delay(
+def test_gen_nextpnr_model_bel_timing_unaffected_by_real_pip_delay(
     lut_fabric: Fabric, mocker: MockerFixture
 ) -> None:
     """bel.v3's BEL-internal timing arcs stay fixed regardless of pip delay.
@@ -168,7 +289,7 @@ def test_genNextpnrModel_bel_timing_unaffected_by_real_pip_delay(
     fake_model = mocker.Mock()
     fake_model.pip_delay.return_value = 6.0
 
-    _, _, _, belv3, _ = genNextpnrModel(
+    _, _, _, belv3, _ = gen_nextpnr_model(
         lut_fabric, fake_model, target=TimingModelTarget.PIPS
     )
 
@@ -183,19 +304,19 @@ def test_timing_model_result_replaces_hardcoded_bel_output(
     lut_fabric: Fabric, mocker: MockerFixture
 ) -> None:
     """An active timing model replaces rather than seeds hardcoded BEL timing."""
-    hardcoded_bel_v3 = genNextpnrModel(lut_fabric)[3]
+    hardcoded_bel_v3 = gen_nextpnr_model(lut_fabric)[3]
     fake_model = mocker.Mock()
     fake_model.bel_timing.return_value = BelTiming()
 
-    characterized_bel_v3 = genNextpnrModel(
+    characterized_bel_v3 = gen_nextpnr_model(
         lut_fabric, fake_model, target=TimingModelTarget.BELS
     )[3]
 
     assert "Delay,I0,O,3.0,FF=0" in hardcoded_bel_v3
     assert "Delay,I0,O,3.0,FF=0" not in characterized_bel_v3
-    fake_model.bel_timing.assert_called_once_with(
-        "LUT4AB", lut_fabric.tile[0][0].bels[0]
-    )
+    tile = lut_fabric.tile[0][0]
+    assert tile is not None
+    fake_model.bel_timing.assert_called_once_with("LUT4AB", tile.bels[0])
     fake_model.pip_delay.assert_not_called()
 
 
@@ -207,7 +328,7 @@ def test_timing_model_result_replaces_hardcoded_bel_output(
         pytest.param(TimingModelTarget.BOTH, True, True, id="both"),
     ],
 )
-def test_genNextpnrModel_computes_only_selected_timing(
+def test_gen_nextpnr_model_computes_only_selected_timing(
     lut_fabric: Fabric,
     mocker: MockerFixture,
     target: TimingModelTarget,
@@ -219,13 +340,13 @@ def test_genNextpnrModel_computes_only_selected_timing(
     fake_model.pip_delay.return_value = 6.0
     fake_model.bel_timing.return_value = BelTiming()
 
-    genNextpnrModel(lut_fabric, fake_model, target=target)
+    gen_nextpnr_model(lut_fabric, fake_model, target=target)
 
     assert bool(fake_model.pip_delay.call_count) is expect_pips
     assert bool(fake_model.bel_timing.call_count) is expect_bels
 
 
-def test_genNextpnrModel_serializes_timing_returned_by_model(
+def test_gen_nextpnr_model_serializes_timing_returned_by_model(
     lut_fabric: Fabric, mocker: MockerFixture
 ) -> None:
     """BEL values returned by the timing model are written into bel.v3."""
@@ -234,7 +355,7 @@ def test_genNextpnrModel_serializes_timing_returned_by_model(
         arcs=(BelDelayTiming(source="I0", sink="O", delay=9.75, condition="FF=0"),)
     )
 
-    _, _, _, bel_v3, _ = genNextpnrModel(
+    _, _, _, bel_v3, _ = gen_nextpnr_model(
         lut_fabric, fake_model, target=TimingModelTarget.BELS
     )
 
@@ -242,7 +363,7 @@ def test_genNextpnrModel_serializes_timing_returned_by_model(
     fake_model.pip_delay.assert_not_called()
 
 
-def test_genNextpnrModel_dispatches_custom_bels_to_timing_model(
+def test_gen_nextpnr_model_dispatches_custom_bels_to_timing_model(
     lut_fabric: Fabric, mocker: MockerFixture
 ) -> None:
     """Custom BELs are dispatched without requiring a predefined template."""
@@ -252,16 +373,18 @@ def test_genNextpnrModel_dispatches_custom_bels_to_timing_model(
         module_name="custom_accumulator",
         internal=[("ACC_A", IO.INPUT), ("ACC_Y", IO.OUTPUT)],
         external=[],
-        configPort=[],
-        sharedPort=[],
-        configBit=0,
-        belMap={},
-        userCLK=False,
+        config_port=[],
+        shared_port=[],
+        config_bit=0,
+        bel_map={},
+        user_clk=False,
         ports_vectors={},
         carry={},
-        localShared={},
+        local_shared={},
     )
-    lut_fabric.tile[0][0].bels.append(custom_bel)
+    tile = lut_fabric.tile[0][0]
+    assert tile is not None
+    tile.bels.append(custom_bel)
     fake_model = mocker.Mock()
 
     def characterize(_tile_name: str, bel: Bel) -> BelTiming:
@@ -285,7 +408,7 @@ def test_genNextpnrModel_dispatches_custom_bels_to_timing_model(
 
     fake_model.bel_timing.side_effect = characterize
 
-    _, _, _, bel_v3, _ = genNextpnrModel(
+    _, _, _, bel_v3, _ = gen_nextpnr_model(
         lut_fabric, fake_model, target=TimingModelTarget.BELS
     )
 
@@ -298,35 +421,43 @@ def test_genNextpnrModel_dispatches_custom_bels_to_timing_model(
 
 
 @pytest.mark.parametrize(
-    ("target", "pip_exists", "bel_exists"),
+    ("target", "expect_pips", "expect_bels"),
     [
         pytest.param(TimingModelTarget.PIPS, True, False, id="pips"),
         pytest.param(TimingModelTarget.BELS, False, True, id="bels"),
         pytest.param(TimingModelTarget.BOTH, True, True, id="both"),
     ],
 )
-def test_write_nextpnr_timing_files_writes_only_selected_outputs(
+def test_generate_nextpnr_model_forwards_target(
     lut_fabric: Fabric,
     mocker: MockerFixture,
-    tmp_path: Path,
     target: TimingModelTarget,
-    pip_exists: bool,
-    bel_exists: bool,
+    expect_pips: bool,
+    expect_bels: bool,
 ) -> None:
-    """The timing writer leaves unselected output files untouched."""
+    """The backend entry point characterizes only the timing `target` selects."""
     fake_model = mocker.Mock()
     fake_model.pip_delay.return_value = 6.0
     fake_model.bel_timing.return_value = BelTiming()
-    pip_path = tmp_path / "pips.txt"
-    bel_path = tmp_path / "bel.v3.txt"
 
-    write_nextpnr_timing_files(
-        lut_fabric,
-        pip_output_file=pip_path,
-        bel_output_file=bel_path,
-        delay_model=fake_model,
-        target=target,
+    artifacts = generate_nextpnr_model(lut_fabric, fake_model, target)
+
+    assert tuple(artifacts) == NEXTPNR_ARTIFACTS
+    assert bool(fake_model.pip_delay.call_count) is expect_pips
+    assert bool(fake_model.bel_timing.call_count) is expect_bels
+
+
+def test_gen_nextpnr_model_emits_a_repeated_constant_input_once(
+    lut_fabric: Fabric,
+) -> None:
+    """A mux padded with repeated `GND0` inputs has one pip per input name."""
+    tile = lut_fabric.tile_dic["LUT4AB"]
+    tile.switch_matrix = SwitchMatrix(
+        matrix_file=Path(), connections={"J_BEG": ["LA_O", "GND0", "GND0", "VCC0"]}
     )
-
-    assert pip_path.exists() is pip_exists
-    assert bel_path.exists() is bel_exists
+    pips = gen_nextpnr_model(lut_fabric)[0].splitlines()
+    assert [p.rsplit(",", 1)[1] for p in pips if not p.startswith("#")] == [
+        "LA_O.J_BEG",
+        "GND0.J_BEG",
+        "VCC0.J_BEG",
+    ]

@@ -3,17 +3,16 @@
 Launch the FABulator, OpenROAD, and KLayout GUIs.
 """
 
-import shutil
 import subprocess as sp
 import tempfile
 from pathlib import Path
 from typing import Annotated, cast
 
-from cmd2 import with_annotated, with_category
+from cmd2 import Choices, CompletionItem, with_annotated, with_category
 from cmd2.annotated import Argument, Option
 from loguru import logger
 
-from fabulous.custom_exception import CommandError, EnvironmentNotSet
+from fabulous.custom_exception import CommandError
 from fabulous.fabulous_repl.command_set_base import (
     CMD_GUI,
     CMD_TOOLS,
@@ -21,6 +20,7 @@ from fabulous.fabulous_repl.command_set_base import (
 )
 from fabulous.fabulous_repl.helper import (
     get_file_path,
+    start_fabulator,
 )
 from fabulous.fabulous_settings import get_context
 
@@ -45,52 +45,12 @@ class GuiCommandSet(ReplCommandSet):
     DEFAULT_CATEGORY = CMD_TOOLS
 
     @with_category(CMD_GUI)
-    def do_start_FABulator(self, *_ignored: str) -> None:
-        """Start FABulator if an installation can be found.
+    def do_start_fabulator(self, *_ignored: str) -> None:
+        """Start FABulator, failing with an install hint if it is not found.
 
-        If no installation can be found, a warning is produced.
+        Aliases: start_fabulator, fabulator
         """
-        repl = self._cmd
-        logger.info("Checking for FABulator installation")
-        fabulator_root = get_context().fabulator_root
-        if shutil.which("mvn") is None:
-            raise FileNotFoundError(
-                "Application mvn (Java Maven) not found in PATH",
-                " please install it to use FABulator",
-            )
-
-        if fabulator_root is None:
-            logger.warning("FABULATOR_ROOT environment variable not set.")
-            logger.warning(
-                "Install FABulator (https://github.com/FPGA-Research-Manchester/FABulator)"
-                " and set the FABULATOR_ROOT environment variable to the root directory"
-                " to use this feature."
-            )
-            return
-
-        if not Path(fabulator_root).exists():
-            raise EnvironmentNotSet(
-                f"FABULATOR_ROOT environment variable set to {fabulator_root} "
-                "but the directory does not exist."
-            )
-
-        logger.info(f"Found FABulator installation at {fabulator_root}")
-        logger.info("Trying to start FABulator...")
-
-        startup_cmd = ["mvn", "-f", f"{fabulator_root}/pom.xml", "javafx:run"]
-        try:
-            if repl.verbose:
-                # log FABulator output to the FABulous shell
-                sp.Popen(startup_cmd)
-            else:
-                # discard FABulator output
-                sp.Popen(startup_cmd, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
-
-        except sp.SubprocessError as e:
-            raise CommandError(
-                "Failed to start FABulator. Please ensure that the FABULATOR_ROOT "
-                "environment variable is set correctly and that FABulator is installed."
-            ) from e
+        start_fabulator(get_context())
 
     @with_annotated
     def do_start_openroad_gui(
@@ -101,9 +61,12 @@ class GuiCommandSet(ReplCommandSet):
             Option(
                 "--tile",
                 help_text="launch GUI to view a specific tile",
-                completer=lambda self: [
-                    tile.name for tile in self._cmd.fabulousAPI.getTiles()
-                ],
+                choices_provider=lambda self: Choices(
+                    [
+                        CompletionItem(tile.name)
+                        for tile in self._cmd.fabulous_api.get_tiles()
+                    ]
+                ),
             ),
         ] = None,
         fabric: Annotated[
@@ -116,10 +79,7 @@ class GuiCommandSet(ReplCommandSet):
             int, Option("--head", help_text="number of item to select from")
         ] = 10,
     ) -> None:
-        """Start OpenROAD GUI if an installation can be found.
-
-        If no installation can be found, a warning is produced.
-        """
+        """Start OpenROAD GUI if an installation can be found."""
         repl = self._cmd
         logger.info("Checking for OpenROAD installation")
         openroad = get_context().openroad_path
@@ -129,7 +89,7 @@ class GuiCommandSet(ReplCommandSet):
 
         if file is None:
             db_file: str = get_file_path(
-                repl.projectDir,
+                repl.project_dir,
                 "odb",
                 last_run=last_run,
                 fabric=fabric,
@@ -151,7 +111,8 @@ class GuiCommandSet(ReplCommandSet):
                     str(openroad),
                     "-gui",
                     str(file_name),
-                ]
+                ],
+                check=True,
             )
         finally:
             Path(file_name).unlink(missing_ok=True)
@@ -165,9 +126,12 @@ class GuiCommandSet(ReplCommandSet):
             Option(
                 "--tile",
                 help_text="launch GUI to view a specific tile",
-                completer=lambda self: [
-                    tile.name for tile in self._cmd.fabulousAPI.getTiles()
-                ],
+                choices_provider=lambda self: Choices(
+                    [
+                        CompletionItem(tile.name)
+                        for tile in self._cmd.fabulous_api.get_tiles()
+                    ]
+                ),
             ),
         ] = None,
         fabric: Annotated[
@@ -180,10 +144,7 @@ class GuiCommandSet(ReplCommandSet):
             int, Option("--head", help_text="number of item to select from")
         ] = 10,
     ) -> None:
-        """Start KLayout GUI if an installation can be found.
-
-        If no installation can be found, a warning is produced.
-        """
+        """Start KLayout GUI if an installation can be found."""
         repl = self._cmd
         logger.info("Checking for klayout installation")
         klayout = get_context().klayout_path
@@ -191,7 +152,7 @@ class GuiCommandSet(ReplCommandSet):
             raise CommandError("Please specify either --fabric or --tile, not both")
         if file is None:
             gds_file: str = get_file_path(
-                repl.projectDir,
+                repl.project_dir,
                 "gds",
                 last_run=last_run,
                 fabric=fabric,
@@ -200,8 +161,9 @@ class GuiCommandSet(ReplCommandSet):
             )
         else:
             gds_file = file
-        pdk_name = cast("str", get_context().pdk)
+        get_context().check_pdk()
         pdk_root = cast("Path", get_context().pdk_root)
+        pdk_name = cast("str", get_context().pdk)
         layer_file_name = KLAYOUT_LAYER_FILE_NAMES.get(pdk_name, f"{pdk_name}.lyp")
         layer_file = (
             pdk_root / pdk_name / "libs.tech" / "klayout" / "tech" / layer_file_name
@@ -214,5 +176,6 @@ class GuiCommandSet(ReplCommandSet):
                 "-l",
                 str(layer_file),
                 gds_file,
-            ]
+            ],
+            check=True,
         )

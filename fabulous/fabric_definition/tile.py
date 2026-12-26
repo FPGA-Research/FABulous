@@ -3,20 +3,21 @@
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from fabulous.fabric_definition.bel import Bel
 from fabulous.fabric_definition.configmem import ConfigMem
-from fabulous.fabric_definition.define import IO, Direction, PinSortMode, Side
-from fabulous.fabric_definition.gen_io import Gen_IO
+from fabulous.fabric_definition.define import (
+    IO,
+    Direction,
+    ExpandMode,
+    PinOrderConfig,
+    PinSortMode,
+    Side,
+)
+from fabulous.fabric_definition.gen_io import GenIO
 from fabulous.fabric_definition.port import TilePort
 from fabulous.fabric_definition.switch_matrix import SwitchMatrix
 from fabulous.fabric_definition.wire import Wire
-
-if TYPE_CHECKING:
-    from fabulous.fabric_generator.gds_generator.gen_io_pin_config_yaml import (
-        PinOrderConfig,
-    )
 
 
 def tile_directory(name: str, tile_dir: Path, matrix_file: Path) -> Path:
@@ -31,7 +32,7 @@ def tile_directory(name: str, tile_dir: Path, matrix_file: Path) -> Path:
     name : str
         The tile's name.
     tile_dir : Path
-        The CSV the tile is defined in, which `Tile.tileDir` holds.
+        The CSV the tile is defined in, which `Tile.tile_dir` holds.
     matrix_file : Path
         The tile's switch matrix file.
 
@@ -58,7 +59,7 @@ class Tile:
         List of ports for the tile
     bels : list[Bel]
         List of Basic Elements of Logic (BELs) in the tile
-    tileDir : Path
+    tile_dir : Path
         Directory path for the tile
     switch_matrix : SwitchMatrix
         Switch matrix of the tile, holding its source file, connectivity, and
@@ -66,11 +67,11 @@ class Tile:
     config_mem : ConfigMem
         The tile's configuration memory. It holds no bits until a mapping is
         read or generated, and never does on a FLIPFLOP_CHAIN fabric.
-    gen_ios : list[Gen_IO]
+    gen_ios : list[GenIO]
         List of general I/O components
-    userCLK : bool
+    user_clk : bool
         True if the tile uses a clk signal
-    pinOrderConfig : dict[Side, PinOrderConfig] | None
+    pin_order_config : dict[Side, PinOrderConfig] | None
         Configuration for pin ordering on each side of the tile. If None, defaults to
         BUS_MAJOR sorting on all sides.
 
@@ -78,7 +79,7 @@ class Tile:
     ----------
     name : str
         The name of the tile
-    portsInfo : list[TilePort]
+    ports_info : list[TilePort]
         The list of ports of the tile
     bels: list[Bel]
         The list of BELs of the tile
@@ -86,67 +87,63 @@ class Tile:
         The switch matrix of the tile
     config_mem : ConfigMem
         The tile's configuration memory
-    gen_ios : list[Gen_IO]
+    gen_ios : list[GenIO]
         The list of GEN_IOs of the tile
-    withUserCLK : bool
-        Whether the tile has a userCLK port. Default is False.
-    wireList : list[Wire]
+    with_user_clk : bool
+        Whether the tile has a user_clk port. Default is False.
+    wire_list : list[Wire]
         The list of wires of the tile
-    tileDir : Path
+    tile_dir : Path
         The path to the tile folder
-    partOfSuperTile : bool
+    part_of_super_tile : bool
         Whether the tile is part of a super tile. Default is False.
-    pinOrderConfig : dict
+    pin_order_config : dict
         Configuration for pin ordering on each side of the tile.
     """
 
     name: str
-    portsInfo: list[TilePort]
+    ports_info: list[TilePort]
     bels: list[Bel]
     switch_matrix: SwitchMatrix
     config_mem: ConfigMem
-    gen_ios: list[Gen_IO]
-    withUserCLK: bool = False
-    wireList: list[Wire] = field(default_factory=list)
-    tileDir: Path = Path()
-    partOfSuperTile: bool = False
-    pinOrderConfig: dict = field(default_factory=dict)
+    gen_ios: list[GenIO]
+    with_user_clk: bool = False
+    wire_list: list[Wire] = field(default_factory=list)
+    tile_dir: Path = Path()
+    part_of_super_tile: bool = False
+    pin_order_config: dict = field(default_factory=dict)
 
     def __init__(
         self,
         name: str,
         ports: list[TilePort],
         bels: list[Bel],
-        tileDir: Path,
+        tile_dir: Path,
         switch_matrix: SwitchMatrix,
         config_mem: ConfigMem,
-        gen_ios: list[Gen_IO],
-        userCLK: bool,
-        pinOrderConfig: dict[Side, "PinOrderConfig"] | None = None,
+        gen_ios: list[GenIO],
+        user_clk: bool,
+        pin_order_config: dict[Side, PinOrderConfig] | None = None,
     ) -> None:
         self.name = name
-        self.portsInfo = ports
+        self.ports_info = ports
         self.bels = bels
         self.gen_ios = gen_ios
         self.switch_matrix = switch_matrix
-        self.withUserCLK = userCLK
-        self.wireList = []
-        self.tileDir = tileDir
+        self.with_user_clk = user_clk
+        self.wire_list = []
+        self.tile_dir = tile_dir
         self.config_mem = config_mem
 
-        if pinOrderConfig is None:
-            from fabulous.fabric_generator.gds_generator.gen_io_pin_config_yaml import (
-                PinOrderConfig,
-            )
-
-            self.pinOrderConfig = {
+        if pin_order_config is None:
+            self.pin_order_config = {
                 Side.NORTH: PinOrderConfig(sort_mode=PinSortMode.BUS_MAJOR),
                 Side.EAST: PinOrderConfig(sort_mode=PinSortMode.BUS_MAJOR),
                 Side.SOUTH: PinOrderConfig(sort_mode=PinSortMode.BUS_MAJOR),
                 Side.WEST: PinOrderConfig(sort_mode=PinSortMode.BUS_MAJOR),
             }
         else:
-            self.pinOrderConfig = pinOrderConfig
+            self.pin_order_config = pin_order_config
 
     def __eq__(self, __o: object, /) -> bool:
         """Check equality between tiles based on their name.
@@ -165,7 +162,7 @@ class Tile:
             return False
         return self.name == __o.name
 
-    def getWestSidePorts(self) -> list[TilePort]:
+    def get_west_side_ports(self) -> list[TilePort]:
         """Get all ports physically located on the west side of the tile.
 
         Returns
@@ -175,11 +172,11 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.side_of_tile == Side.WEST and not p.name_is_null
         ]
 
-    def getEastSidePorts(self) -> list[TilePort]:
+    def get_east_side_ports(self) -> list[TilePort]:
         """Get all ports physically located on the east side of the tile.
 
         Returns
@@ -189,11 +186,11 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.side_of_tile == Side.EAST and not p.name_is_null
         ]
 
-    def getNorthSidePorts(self) -> list[TilePort]:
+    def get_north_side_ports(self) -> list[TilePort]:
         """Get all ports physically located on the north side of the tile.
 
         Returns
@@ -203,11 +200,11 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.side_of_tile == Side.NORTH and not p.name_is_null
         ]
 
-    def getSouthSidePorts(self) -> list[TilePort]:
+    def get_south_side_ports(self) -> list[TilePort]:
         """Get all ports physically located on the south side of the tile.
 
         Returns
@@ -217,11 +214,11 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.side_of_tile == Side.SOUTH and not p.name_is_null
         ]
 
-    def getNorthPorts(self, io: IO) -> list[TilePort]:
+    def get_north_ports(self, io: IO) -> list[TilePort]:
         """Get all ports with north wire direction filtered by I/O type.
 
         Parameters
@@ -236,13 +233,13 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.wire_direction == Direction.NORTH
             and not p.name_is_null
             and p.io_direction == io
         ]
 
-    def getSouthPorts(self, io: IO) -> list[TilePort]:
+    def get_south_ports(self, io: IO) -> list[TilePort]:
         """Get all ports with south wire direction filtered by I/O type.
 
         Parameters
@@ -257,13 +254,13 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.wire_direction == Direction.SOUTH
             and not p.name_is_null
             and p.io_direction == io
         ]
 
-    def getEastPorts(self, io: IO) -> list[TilePort]:
+    def get_east_ports(self, io: IO) -> list[TilePort]:
         """Get all ports with east wire direction filtered by I/O type.
 
         Parameters
@@ -278,13 +275,13 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.wire_direction == Direction.EAST
             and not p.name_is_null
             and p.io_direction == io
         ]
 
-    def getWestPorts(self, io: IO) -> list[TilePort]:
+    def get_west_ports(self, io: IO) -> list[TilePort]:
         """Get all ports with west wire direction filtered by I/O type.
 
         Parameters
@@ -299,7 +296,7 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.wire_direction == Direction.WEST
             and not p.name_is_null
             and p.io_direction == io
@@ -320,11 +317,11 @@ class Tile:
         """
         return [
             p
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.wire_direction == Direction.SJUMP and not p.name_is_null
         ]
 
-    def getTileInputNames(self) -> list[str]:
+    def get_tile_input_names(self) -> list[str]:
         """Get all input port destination names for the tile.
 
         Returns
@@ -335,13 +332,13 @@ class Tile:
         """
         return [
             p.destination_name
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.destination_name != "NULL"
             and p.wire_direction not in (Direction.JUMP, Direction.SJUMP)
             and p.is_input
         ]
 
-    def getTileOutputNames(self) -> list[str]:
+    def get_tile_output_names(self) -> list[str]:
         """Get all output port source names for the tile.
 
         Returns
@@ -352,7 +349,7 @@ class Tile:
         """
         return [
             p.source_name
-            for p in self.portsInfo
+            for p in self.ports_info
             if p.source_name != "NULL"
             and p.wire_direction not in (Direction.JUMP, Direction.SJUMP)
             and p.is_output
@@ -367,10 +364,10 @@ class Tile:
         Path
             What `tile_directory` returns for this tile.
         """
-        return tile_directory(self.name, self.tileDir, self.switch_matrix.matrix_file)
+        return tile_directory(self.name, self.tile_dir, self.switch_matrix.matrix_file)
 
     @property
-    def globalConfigBits(self) -> int:
+    def global_config_bits(self) -> int:
         """Get the total number of global configuration bits.
 
         Calculates the sum of switch matrix configuration bits
@@ -384,7 +381,7 @@ class Tile:
         ret = self.switch_matrix.no_config_bits
 
         for b in self.bels:
-            ret += b.configBit
+            ret += b.config_bit
 
         return ret
 
@@ -402,10 +399,10 @@ class Tile:
             Total number of expanded ports on the given side.
         """
         total = 0
-        for p in self.portsInfo:
+        for p in self.ports_info:
             if p.side_of_tile != side or p.name_is_null:
                 continue
-            inputs, outputs = p.expand_port_info("all")
+            inputs, outputs = p.expand_port_info(ExpandMode.ALL)
             if p.name == p.source_name:
                 total += len(inputs)
             elif p.name == p.destination_name:

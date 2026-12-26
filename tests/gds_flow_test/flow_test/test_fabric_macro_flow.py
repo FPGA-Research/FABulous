@@ -355,7 +355,7 @@ class TestValidateTileSizes:
     ) -> None:
         """Test validation also checks supertiles."""
         # Modify mock_fabric to include a supertile
-        mock_fabric.superTileDic = {"super1": mocker.MagicMock()}
+        mock_fabric.super_tile_dic = {"super1": mocker.MagicMock()}
 
         tile_sizes: dict[str, tuple[Decimal, Decimal]] = {
             "tile1": (Decimal(100), Decimal(200)),
@@ -455,8 +455,8 @@ class TestComputeRowAndColumnSizes:
     ) -> None:
         """Test that non-uniform tile sizes in a column raise error."""
         # Override fabric dimensions for this test
-        mock_fabric.numberOfRows = 2
-        mock_fabric.numberOfColumns = 1
+        mock_fabric.number_of_rows = 2
+        mock_fabric.number_of_columns = 1
 
         tile1: MagicMock = mocker.MagicMock()
         tile1.name = "tile1"
@@ -588,7 +588,7 @@ class TestFlowSubstitutionsAndAttributes:
 
     def test_io_placement_substitution(self) -> None:
         """Test IO placement substitution."""
-        from fabulous.fabric_generator.gds_generator.steps.fabric_IO_placement import (
+        from fabulous.fabric_generator.gds_generator.steps.fabric_io_placement import (
             FABulousFabricIOPlacement,
         )
 

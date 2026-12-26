@@ -20,7 +20,12 @@ from packaging.version import Version
 from pydantic import ValidationError
 from typer.main import get_command
 
-from fabulous.custom_exception import PipelineCommandError, ProjectUpgradeError
+from fabulous.custom_exception import (
+    CommandError,
+    EnvironmentNotSetError,
+    PipelineCommandError,
+    ProjectUpgradeError,
+)
 from fabulous.fabric_definition.define import HDLType
 from fabulous.fabulous_repl import FABulousREPL
 from fabulous.fabulous_repl.helper import (
@@ -30,14 +35,17 @@ from fabulous.fabulous_repl.helper import (
     install_fabulator,
     install_oss_cad_suite,
     setup_logger,
+    start_fabulator,
     update_project_version,
 )
 from fabulous.fabulous_settings import (
     FAB_USER_CONFIG_DIR,
     _log_settings_validation_error,
+    add_var_to_global_env,
     get_context,
     init_context,
 )
+from fabulous.plugins.manager import PluginManager
 
 APP_NAME = "FABulous"
 
@@ -65,7 +73,7 @@ def version_callback(value: bool) -> None:
         raise typer.Exit
 
 
-def validate_project_directory(value: str) -> Path | None:
+def validate_project_directory(value: str) -> Path:
     """Validate the project directory."""
     if not (Path(value) / ".FABulous").exists():
         raise ValueError(f"{value} is not a valid FABulous project")
@@ -96,6 +104,67 @@ WriterType = Annotated[
 
 ForceType = Annotated[bool, typer.Option("--force", help="Enable force mode")]
 
+PluginOptType = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--plugin",
+        "-m",
+        help="Load a session plugin (dotted module or directory). Repeatable.",
+    ),
+]
+
+SkipBrokenType = Annotated[
+    bool | None,
+    typer.Option(
+        "--skip-broken-plugins/--no-skip-broken-plugins",
+        help="Warn and continue when an optional plugin fails to load. "
+        "Defaults to the project's 'skip_broken_plugins' setting.",
+    ),
+]
+
+plugins_app = typer.Typer(help="Manage FABulous plugins.", no_args_is_help=True)
+app.add_typer(plugins_app, name="plugins")
+
+
+@plugins_app.callback()
+def plugins_callback(
+    ctx: typer.Context,
+    skip_broken_plugins: SkipBrokenType = None,
+) -> None:
+    """Carry the discovery policy to whichever `plugins` subcommand runs.
+
+    Only `list` and `info` need a discovered manager, so they run discovery
+    themselves. This lets `plugins uninstall` remove a plugin that fails to
+    import.
+    """
+    ctx.obj = skip_broken_plugins
+
+
+@plugins_app.command("list")
+def plugins_list_cmd(ctx: typer.Context) -> None:
+    """List discovered plugins."""
+    typer.echo(PluginManager.create(skip_broken=ctx.obj).get_installed_plugins_str())
+
+
+@plugins_app.command("info")
+def plugins_info_cmd(ctx: typer.Context, name: str) -> None:
+    """Show detail for a single plugin."""
+    typer.echo(PluginManager.create(skip_broken=ctx.obj).get_plugin_info_str(name))
+
+
+@plugins_app.command("install")
+def plugins_install_cmd(spec: str) -> None:
+    """Install a plugin package via uv."""
+    _, message = PluginManager.install(spec)
+    typer.echo(message)
+
+
+@plugins_app.command("uninstall")
+def plugins_uninstall_cmd(name: str) -> None:
+    """Uninstall a plugin package via uv."""
+    _, message = PluginManager.uninstall(name)
+    typer.echo(message)
+
 
 class NixShell(StrEnum):
     """Shell types supported by the nix development environment."""
@@ -103,13 +172,37 @@ class NixShell(StrEnum):
     BASH = "bash"
     FISH = "fish"
     ZSH = "zsh"
+    TCSH = "tcsh"
+    CSH = "csh"
 
-    @classmethod
-    def _missing_(cls, value: object) -> "NixShell":
-        logger.warning(
-            f"Unsupported shell '{value}', falling back to '{cls.BASH.value}'."
+
+def load_default_fabric(repl: FABulousREPL) -> None:
+    """Load the project's `fabric.csv` before `run` or `script` executes commands.
+
+    A project may name its definition differently and load it with an explicit
+    `load_fabric`, so a missing `fabric.csv` is skipped. A `fabric.csv` that
+    exists but fails to load stops the run.
+
+    Parameters
+    ----------
+    repl : FABulousREPL
+        The REPL that runs the commands.
+
+    Raises
+    ------
+    typer.Exit
+        If `fabric.csv` exists but fails to load.
+    """
+    if not repl.csv_file.exists():
+        logger.info(
+            f"{repl.csv_file} not found, skipping the automatic fabric load. "
+            "Load the fabric definition with `load_fabric <file>`."
         )
-        return cls.BASH
+        return
+    repl.onecmd_plus_hooks("load_fabric")
+    if repl.exit_code:
+        logger.error("Loading the fabric failed. Fix the fabric definition first.")
+        raise typer.Exit(repl.exit_code)
 
 
 class ScriptType(StrEnum):
@@ -154,6 +247,7 @@ def reorder_options(argv: list[str]) -> list[str]:
         return argv
 
     command_names = {c.name for c in app.registered_commands}
+    command_names |= {g.name for g in app.registered_groups}
 
     # Find first subcommand occurrence
     cmd_index = None
@@ -246,26 +340,59 @@ def common_options(
         return
 
     subcommand = ctx.invoked_subcommand
-    if subcommand and (
-        subcommand.startswith("install")
-        or subcommand in {"create-project", "c", "nix-env"}
-    ):
+    if subcommand in {"create-project", "c", "nix-env"}:
         return
 
     resolved_dir = project_dir or Path.cwd()
+    in_project = (resolved_dir / ".FABulous").is_dir()
+    # FABulator and the installers only need the global settings, so a project
+    # that fails to load must not stop them.
+    global_only = subcommand in {"start-fabulator", "fabulator", "install"} or (
+        subcommand == "plugins" and not in_project
+    )
     try:
         init_context(
             project_dir=resolved_dir,
             global_dot_env=global_dot_env,
             project_dot_env=project_dot_env,
+            api_mode=global_only,
         )
     except ValidationError as e:
         _log_settings_validation_error(e, resolved_dir)
         raise typer.Exit(1) from None
+    if verbose:
+        get_context().verbose = verbose
+
+    if platform.system() == "Windows":
+        confirm_windows_use()
 
     # update-project-version is how an outdated project gets current.
-    if subcommand != "update-project-version":
+    if not global_only and subcommand != "update-project-version":
         check_version_compatibility()
+
+
+def confirm_windows_use() -> None:
+    """Ask once whether to continue on native Windows, unless already acknowledged.
+
+    Raises
+    ------
+    typer.Exit
+        If the user chooses not to continue.
+    """
+    if get_context().windows_warning_acknowledged:
+        return
+    if not typer.confirm("Do you want to continue anyway?", default=False):
+        logger.info("Exiting. Please use WSL for the best experience.")
+        raise typer.Exit(0)
+    if typer.confirm(
+        "Do you want to remember this choice? (Will be saved to global .env)",
+        default=True,
+    ):
+        add_var_to_global_env("FAB_WINDOWS_WARNING_ACKNOWLEDGED", "true")
+        logger.info(
+            "Choice saved. You won't be prompted again, "
+            "but the warning will still be shown."
+        )
 
 
 def check_version_compatibility() -> None:
@@ -360,18 +487,33 @@ def install_fabulator_cmd(
         Path | None, typer.Argument(help="Directory to install FABulator in")
     ] = None,
 ) -> None:
-    """Install FABulator in the specified directory.
+    """Install and build FABulator in the specified directory.
 
-    This will create a new directory FABulator and install the suite there. If the
-    directory already exists, it will be replaced. This also automatically adds the
-    FABULATOR_ROOT env var in the global FABulous .env file.
+    This will create a new directory FABulator, install the suite there and build
+    it with Maven; `-v` shows the build output. An existing FABulator checkout is
+    updated and rebuilt; a checkout of another repository is refused. This also
+    automatically adds the FABULATOR_ROOT env var in the global FABulous .env file.
     """
     if directory is None:
-        directory = FAB_USER_CONFIG_DIR
+        directory = get_context().user_config_dir
 
-    install_fabulator(directory)
+    install_fabulator(directory, verbose=get_context().verbose >= 1)
 
     logger.info(f"FABulator installed successfully at {directory}")
+
+
+@app.command("start-fabulator")
+@app.command("fabulator", hidden=True)
+def start_fabulator_cmd() -> None:
+    """Start FABulator in the background; works inside or outside a project.
+
+    Alias: fabulator
+    """
+    try:
+        start_fabulator(get_context())
+    except (EnvironmentNotSetError, CommandError) as e:
+        logger.error(e)
+        raise typer.Exit(1) from None
 
 
 @install_app.command("nix")
@@ -388,8 +530,10 @@ def install_nix_cmd() -> None:
         return
 
     try:
-        subprocess.run(
-            "curl -L https://nixos.org/nix/install | sh", shell=True, check=True
+        subprocess.run(  # noqa: S602
+            "curl -L https://nixos.org/nix/install | sh",  # noqa: S607
+            shell=True,
+            check=True,
         )
         logger.info("Nix installed successfully")
         config_path = Path().home() / ".config" / "nix" / "nix.conf"
@@ -430,7 +574,7 @@ def nix_env_cmd(
             "--shell",
             "-s",
             help=(
-                "Shell to use (bash, fish, zsh). "
+                "Shell to use (bash, fish, zsh, tcsh, csh). "
                 "Auto-detected from $SHELL if not specified."
             ),
             case_sensitive=False,
@@ -450,7 +594,8 @@ def nix_env_cmd(
     and sourced from the Nix store. Use --no-check to skip the verification step.
     """
     # Check nix is installed
-    if not shutil.which("nix"):
+    nix = shutil.which("nix")
+    if nix is None:
         logger.error("Nix is not installed. Run `FABulous install nix` to install it.")
         raise typer.Exit(1)
 
@@ -476,11 +621,13 @@ def nix_env_cmd(
         selected_shell = (
             configured_shell or Path(os.environ.get("SHELL", "/bin/bash")).name
         )
+        if selected_shell not in NixShell:
+            raise ValueError(
+                f"Shell '{selected_shell}' is not supported by the nix environment. "
+                f"Pass --shell {'|'.join(NixShell)} or set FAB_NIX_SHELL."
+            )
         shell = NixShell(selected_shell)
 
-    # Tell the nix-env shellHook which shell to exec into after setup.
-    # The shellHook handles PATH setup, venv deactivation, and for fish
-    # uses -C to re-prepend nix paths after config (nix-darwin#1607).
     logger.info(f"Entering Nix environment with {shell.value} shell...")
 
     env = os.environ.copy()
@@ -489,8 +636,8 @@ def nix_env_cmd(
     if repo_root is not None:
         env["REPO_ROOT"] = str(repo_root)
 
-    os.execvpe(
-        "nix",
+    os.execvpe(  # noqa: S606
+        nix,
         [
             "nix",
             "develop",
@@ -538,6 +685,8 @@ def script_cmd(
         ),
     ] = None,
     force: ForceType = False,
+    plugin: PluginOptType = None,
+    skip_broken_plugins: SkipBrokenType = None,
 ) -> None:
     """Execute a script file with auto-detection of script type.
 
@@ -562,14 +711,15 @@ def script_cmd(
                 raise typer.Exit(1)
 
     repl = FABulousREPL(
-        writerType=get_context().proj_lang,
+        writer_type=get_context().proj_lang,
         force=force,
         debug=get_context().debug,
+        extra_plugins=plugin,
+        skip_broken_plugins=skip_broken_plugins,
     )
     # Change to project directory
 
-    # Try to load fabric, but don't fail if it's not a valid FABulous project
-    repl.onecmd_plus_hooks("load_fabric")
+    load_default_fabric(repl)
 
     # Check if script file exists before trying to execute
     if not script_file.exists():
@@ -599,7 +749,11 @@ def script_cmd(
 
 @app.command("start")
 @app.command("s", hidden=True)
-def start_cmd(force: ForceType = False) -> None:
+def start_cmd(
+    force: ForceType = False,
+    plugin: PluginOptType = None,
+    skip_broken_plugins: SkipBrokenType = None,
+) -> None:
     """Start FABulous in interactive mode. Alias: s.
 
     This is the main command for running FABulous in interactive mode or with scripts.
@@ -611,6 +765,8 @@ def start_cmd(force: ForceType = False) -> None:
         interactive=True,
         verbose=get_context().verbose >= 2,
         debug=get_context().debug,
+        extra_plugins=plugin,
+        skip_broken_plugins=skip_broken_plugins,
     )
     repl.onecmd_plus_hooks("load_fabric")
     repl.cmdloop()
@@ -633,6 +789,8 @@ def run_cmd(
         ),
     ] = None,
     force: ForceType = False,
+    plugin: PluginOptType = None,
+    skip_broken_plugins: SkipBrokenType = None,
 ) -> None:
     """Run commands directly in a FABulous project.
 
@@ -644,11 +802,13 @@ def run_cmd(
         interactive=True,
         verbose=get_context().verbose >= 2,
         debug=get_context().debug,
+        extra_plugins=plugin,
+        skip_broken_plugins=skip_broken_plugins,
     )
 
     # Change to project directory
     logger.info(f"Setting current working directory to: {get_context().proj_dir}")
-    repl.onecmd_plus_hooks("load_fabric")
+    load_default_fabric(repl)
     # Ensure commands is a list
     if isinstance(commands, str):
         commands = [commands]
@@ -689,8 +849,6 @@ def main() -> None:
     """Entry point for the application."""
     # Check for Windows and show warning (before any command processing)
     if platform.system() == "Windows":
-        from pydantic_settings import BaseSettings, SettingsConfigDict
-
         # Always show warning for Windows systems
         logger.warning(
             "FABulous is not officially supported on native Windows. "
@@ -698,46 +856,6 @@ def main() -> None:
             "For the best experience, please use Windows Subsystem for Linux (WSL).\n"
             "For more information, visit: https://docs.microsoft.com/en-us/windows/wsl/install"
         )
-
-        # Since the init_context of FABulousSettings context happens
-        # only on actual command execution, but we want this to be executed
-        # for every run on Windows, we create a minimal settings here,
-        # to check if the user has already acknowledged the warning.
-        class MinimalSettings(BaseSettings):
-            model_config = SettingsConfigDict(
-                env_prefix="FAB_",
-                case_sensitive=False,
-                env_file=str(FAB_USER_CONFIG_DIR / ".env"),
-                env_file_encoding="utf-8",
-            )
-            windows_warning_acknowledged: bool = False
-
-        settings = MinimalSettings()
-
-        if not settings.windows_warning_acknowledged:
-            # Ask user if they want to continue
-            continue_anyway = typer.confirm(
-                "Do you want to continue anyway?", default=False
-            )
-
-            if not continue_anyway:
-                logger.info("Exiting. Please use WSL for the best experience.")
-                sys.exit(0)
-
-            # Ask if they want to remember this choice
-            remember = typer.confirm(
-                "Do you want to remember this choice? (Will be saved to global .env)",
-                default=True,
-            )
-
-            if remember:
-                from fabulous.fabulous_settings import add_var_to_global_env
-
-                add_var_to_global_env("FAB_WINDOWS_WARNING_ACKNOWLEDGED", "true")
-                logger.info(
-                    "Choice saved. You won't be prompted again, "
-                    "but the warning will still be shown."
-                )
 
     try:
         if len(sys.argv) == 1:
@@ -756,7 +874,7 @@ def main() -> None:
     except typer.Exit as e:
         sys.exit(e.exit_code)
     except Exception as e:  # noqa: BLE001 General overall capture
-        logger.error(f"Unexpected error: {e}")
+        logger.opt(exception=e).error(f"Unexpected error: {e}")
         sys.exit(1)
 
 
@@ -875,11 +993,7 @@ def convert_legacy_args_with_deprecation_warning() -> None:
         "--verbose",
         default=False,
         action="count",
-        help=(
-            "Show detailed log information including function and line number. For -vv "
-            "additionally output from FABulator is logged to the shell for the "
-            "start_FABulator command"
-        ),
+        help="Show detailed log information including function and line number.",
     )
 
     parser.add_argument(

@@ -27,8 +27,10 @@ from packaging.version import Version
 from pick import pick
 
 from fabulous.custom_exception import (
-    EnvironmentNotSet,
+    CommandError,
+    EnvironmentNotSetError,
     PipelineCommandError,
+    PluginError,
     ProjectUpgradeError,
 )
 from fabulous.fabric_definition.define import HDLType
@@ -39,8 +41,10 @@ if TYPE_CHECKING:
     from loguru import Record
 
     from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
+    from fabulous.fabulous_settings import GlobalSettings
 
 MAX_BITBYTES = 16384
+REQUEST_TIMEOUT_S = 60
 # Angle brackets would be read as loguru colour tags when logged.
 PRE_2_PROJECT_MIGRATION = (
     "Create a new project with `FABulous create-project NEW_PROJECT_DIR -w verilog` "
@@ -89,29 +93,30 @@ def setup_logger(verbosity: int, debug: bool, log_file: Path = Path()) -> None:
         Returns
         -------
         str
-            Formatted log message string
+            Loguru format template that references record fields by key, so
+            braces and markup tags inside the message are printed verbatim.
         """
-        # Construct the standard part of the log message based on verbosity
-        level = f"<level>{record['level'].name}</level> | "
-        time = f"<cyan>[{record['time']:DD-MM-YYYY HH:mm:ss}]</cyan> | "
-        name = f"<green>[{record['name']}</green>"
-        func = f"<green>{record['function']}</green>"
-        line = f"<green>{record['line']}</green>"
-        msg = f"<level>{record['message']}</level>"
+        if os.getenv("FABULOUS_TESTING", None):
+            return "{level}: {message}\n"
+
+        level = "<level>{level}</level> | "
+        time = "<cyan>[{time:DD-MM-YYYY HH:mm:ss}]</cyan> | "
+        location = (
+            "<green>[{name}</green>:<green>{function}</green>:<green>{line}</green>"
+        )
+        msg = "<level>{message}</level>"
         exc = ""
         if record["exception"] and record["exception"].type:
-            exc = (
-                f"<bg red><white>{record['exception'].type.__name__}</white>"
-                f"</bg red> | "
-            )
+            # Loguru replaces `exception` with the formatted traceback string
+            # before filling the template, so `{exception.type}` cannot be
+            # referenced there. A class name has no braces or markup tags,
+            # so interpolating it is safe.
+            exc_name = record["exception"].type.__name__
+            exc = f"<bg red><white>{exc_name}</white></bg red> | "
 
-        final_log = f"{level}{exc}{msg}\n"
         if verbosity >= 1:
-            final_log = f"{level}{time}{name}:{func}:{line} - {exc}{msg}\n"
-
-        if os.getenv("FABULOUS_TESTING", None):
-            final_log = f"{record['level'].name}: {record['message']}\n"
-        return final_log
+            return f"{level}{time}{location} - {exc}{msg}\n"
+        return f"{level}{exc}{msg}\n"
 
     # Determine the log level for the sink
     log_level_to_set = "DEBUG" if debug else "INFO"
@@ -238,7 +243,7 @@ def _resolve_task_binary() -> Path:
 
     Raises
     ------
-    EnvironmentNotSet
+    EnvironmentNotSetError
         If the `task` binary can be found neither next to the running
         interpreter nor on ``PATH``.
     """
@@ -252,10 +257,10 @@ def _resolve_task_binary() -> Path:
 
     on_path = shutil.which("task")
     if on_path is None:
-        raise EnvironmentNotSet(
+        raise EnvironmentNotSetError(
             "The 'task' command (go-task) was found neither in the Python "
-            f"environment ({script_dir}) nor on PATH. It ships with FABulous; "
-            "reinstall with 'uv tool install FABulous-FPGA'."
+            f"environment ({script_dir}) nor on PATH. It ships with FABulous "
+            "through the go-task-bin dependency, so reinstall FABulous."
         )
     return Path(on_path)
 
@@ -292,7 +297,14 @@ def run_task(
         cmd.extend(f"{key}={value}" for key, value in task_vars.items())
 
     logger.info(f"Running: {' '.join(cmd)} (in {task_dir})")
-    subprocess.run(cmd, cwd=task_dir, check=True)
+    # The Taskfiles run `bit_gen`, which sits beside the interpreter and is not
+    # on PATH after a `uv tool install` without `--with-executables-from`.
+    # Appending keeps the user's own tools, such as `python3`, ahead of the
+    # environment's.
+    script_dir = Path(sys.executable).parent
+    env = os.environ.copy()
+    env["PATH"] = os.pathsep.join([env.get("PATH", ""), str(script_dir)])
+    subprocess.run(cmd, cwd=task_dir, check=True, env=env)
 
 
 _TEXT_CLONE_EXTENSIONS = {
@@ -369,13 +381,98 @@ def resolve_tile(arg: str, tile_dir: Path) -> Path:
     return tile_dir / arg
 
 
+def confirm_overwrite(repl: "FABulousREPL", items: list[str], overwrite: bool) -> bool:
+    """Ask whether to replace `items`, or fail when nobody can answer.
+
+    Parameters
+    ----------
+    repl : FABulousREPL
+        The REPL to ask through; a non-interactive one cannot answer.
+    items : list[str]
+        What would be replaced, as paths or descriptions.
+    overwrite : bool
+        Replace without asking.
+
+    Returns
+    -------
+    bool
+        True if the command may go ahead.
+
+    Raises
+    ------
+    CommandError
+        If `items` exist, `overwrite` is not given and the shell is not
+        interactive.
+    """
+    if not items or overwrite:
+        return True
+    listing = "\n".join(f"  {item}" for item in items)
+    if not repl.interactive:
+        raise CommandError(
+            f"This would replace:\n{listing}\nRerun with --overwrite to do so."
+        )
+    answer = repl.read_input(f"This replaces:\n{listing}\nContinue? [y/N] ")
+    if answer.strip().lower() in ("y", "yes"):
+        return True
+    logger.info("Nothing was changed.")
+    return False
+
+
+def unregister_tile_in_fabric_csv(csv_path: Path, tile_dir: Path) -> bool:
+    """Drop the entries of the tile or supertile in `tile_dir` from `csv_path`.
+
+    Removes the `Tile` or `Supertile` entry for `<tile_dir>/<name>.csv` and
+    every `Tile` entry inside a `<name>_sub<N>` folder, so a regenerated tile
+    can be registered again, as a tile or a supertile, without its earlier
+    subtiles. Other entries stay.
+
+    Parameters
+    ----------
+    csv_path : Path
+        Path to the fabric CSV file to update.
+    tile_dir : Path
+        Directory of the tile.
+
+    Returns
+    -------
+    bool
+        True if a `Tile` or `Supertile` entry for `<tile_dir>/<name>.csv` was
+        removed, i.e. the tile was registered.
+    """
+    tile_dir = tile_dir.resolve()
+    project_dir = csv_path.parent.resolve()
+    tile_csv = tile_dir / f"{tile_dir.name}.csv"
+
+    def entry_path(line: str) -> Path | None:
+        kind, _, rest = line.partition(",")
+        if kind not in ("Tile", "Supertile"):
+            return None
+        return (project_dir / rest.split(",")[0]).resolve()
+
+    def is_stale(line: str) -> bool:
+        path = entry_path(line)
+        if path is None:
+            return False
+        return path == tile_csv or (
+            path.parent.parent == tile_dir
+            and bool(
+                re.fullmatch(rf"{re.escape(tile_dir.name)}_sub\d+", path.parent.name)
+            )
+        )
+
+    lines = csv_path.read_text(encoding="utf-8").splitlines(keepends=True)
+    kept = [ln for ln in lines if not is_stale(ln.strip())]
+    csv_path.write_text("".join(kept), encoding="utf-8")
+    return any(entry_path(ln.strip()) == tile_csv for ln in lines)
+
+
 def register_tile_in_fabric_csv(csv_path: Path, dst_dir: Path) -> None:
     """Append Tile/Supertile entries for `dst_dir` to `csv_path` before ParametersEnd.
 
     The CSV paths are written relative to the directory containing `csv_path`
     (i.e. the project root), so `dst_dir` may be anywhere on the filesystem.
-    Detects whether `dst_dir` is a supertile by checking for sub-directories
-    (excluding `macro`) inside it.
+    Detects whether `dst_dir` is a supertile by checking for subtile folders,
+    i.e. sub-directories `<sub>` that hold a `<sub>/<sub>.csv`.
 
     Parameters
     ----------
@@ -383,6 +480,11 @@ def register_tile_in_fabric_csv(csv_path: Path, dst_dir: Path) -> None:
         Path to the fabric CSV file to update.
     dst_dir : Path
         Directory of the cloned tile.
+
+    Raises
+    ------
+    ValueError
+        If `csv_path` has no `ParametersEnd` line to insert the entries before.
     """
     dst_dir = dst_dir.resolve()
     dst_name = dst_dir.name
@@ -390,7 +492,7 @@ def register_tile_in_fabric_csv(csv_path: Path, dst_dir: Path) -> None:
     tile_rel = dst_dir.relative_to(project_dir, walk_up=True).as_posix()
 
     sub_tile_names = sorted(
-        f.name for f in dst_dir.iterdir() if f.is_dir() and f.name != "macro"
+        f.name for f in dst_dir.iterdir() if (f / f"{f.name}.csv").is_file()
     )
     lines = csv_path.read_text(encoding="utf-8").splitlines(keepends=True)
     ref_line = next((ln for ln in lines if ln.startswith("Tile,")), "")
@@ -408,6 +510,11 @@ def register_tile_in_fabric_csv(csv_path: Path, dst_dir: Path) -> None:
     else:
         new_entries.append(f"Tile,./{Path(tile_rel, f'{dst_name}.csv')!s}{trailing}\n")
 
+    if not any(line.strip().startswith("ParametersEnd") for line in lines):
+        raise ValueError(
+            f"{csv_path} has no ParametersEnd line to register {dst_name} before; "
+            "add the entries by hand."
+        )
     result: list[str] = []
     for line in lines:
         if line.strip().startswith("ParametersEnd"):
@@ -416,10 +523,50 @@ def register_tile_in_fabric_csv(csv_path: Path, dst_dir: Path) -> None:
     csv_path.write_text("".join(result), encoding="utf-8")
 
 
+def write_pnr_model(artifacts: dict[str, str | bytes], out_dir: Path) -> None:
+    """Write a place-and-route model's files into `out_dir`.
+
+    The backend owns the file names and the file contents, so this only
+    decides where they land and logs each one. A name may contain directories,
+    which are created under `out_dir`.
+
+    Parameters
+    ----------
+    artifacts : dict[str, str | bytes]
+        File names, relative to `out_dir`, mapped to their content.
+    out_dir : Path
+        Directory the files are written to. Created if it does not exist.
+
+    Raises
+    ------
+    PluginError
+        If an artifact name resolves outside `out_dir`.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    root = out_dir.resolve()
+    paths: dict[str, Path] = {}
+    for name in artifacts:
+        path = (root / name).resolve()
+        if Path(name).is_absolute() or not path.is_relative_to(root):
+            raise PluginError(
+                f"Place-and-route backend returned the artifact name '{name}', "
+                f"which resolves outside the output directory '{out_dir}'. "
+                "Artifact names must be relative paths within it."
+            )
+        paths[name] = path
+
+    for name, content in artifacts.items():
+        path = paths[name]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        logger.info(f"output file: {path}")
+        if isinstance(content, bytes):
+            path.write_bytes(content)
+        else:
+            path.write_text(content, encoding="utf-8")
+
+
 def make_hex(binfile: Path, outfile: Path) -> None:
     """Convert a binary file into hex file.
-
-    If the binary file exceeds MAX_BITBYTES, logs error.
 
     Parameters
     ----------
@@ -427,13 +574,20 @@ def make_hex(binfile: Path, outfile: Path) -> None:
         Path to binary file.
     outfile : Path
         Path to ouput hex file.
+
+    Raises
+    ------
+    ValueError
+        If the binary file exceeds MAX_BITBYTES.
     """
     with Path(binfile).open("rb") as f:
         bindata = f.read()
 
     if len(bindata) > MAX_BITBYTES:
-        logger.error("Binary file too big.")
-        return
+        raise ValueError(
+            f"{binfile} holds {len(bindata)} bytes, more than the "
+            f"{MAX_BITBYTES} bytes the hex file can hold."
+        )
 
     with Path(outfile).open("w") as f:
         for i in range(MAX_BITBYTES):
@@ -480,7 +634,7 @@ def wrap_with_except_handling(fun_to_wrap: Callable) -> Callable:
 
             traceback.print_exc()
             logger.error("TCL command failed. Please check the logs for details.")
-            raise Exception from Exception  # noqa: TRY002 - Raising a new exception with the original traceback
+            raise
 
     return inter
 
@@ -517,7 +671,7 @@ def install_oss_cad_suite(destination_folder: Path, update: bool = False) -> Non
             "https://api.github.com/repos/YosysHQ/oss-cad-suite-build/releases/tags/"
             f"{OSS_CAD_SUITE_VERSION}"
         )
-    response = requests.get(github_releases_url)
+    response = requests.get(github_releases_url, timeout=REQUEST_TIMEOUT_S)
     system = platform.system().lower()
     machine = platform.machine().lower()
     url = None
@@ -584,7 +738,7 @@ def install_oss_cad_suite(destination_folder: Path, update: bool = False) -> Non
     # Download the file
     ocs_archive = destination_folder / url.split("/")[-1]
     logger.info(f"Downloading OSS-CAD-Suite {url}")
-    response = requests.get(url, stream=True)
+    response = requests.get(url, stream=True, timeout=REQUEST_TIMEOUT_S)
 
     if response.status_code == 200:
         with Path(ocs_archive).open("wb") as file:
@@ -596,7 +750,7 @@ def install_oss_cad_suite(destination_folder: Path, update: bool = False) -> Non
     logger.info(f"Extracting OSS-CAD-Suite to {destination_folder.absolute()}")
     if ocs_archive.suffix in [".tar.gz", ".tgz"]:
         with tarfile.open(ocs_archive, "r:gz") as tar:
-            tar.extractall(path=destination_folder)
+            tar.extractall(path=destination_folder, filter="data")
     else:
         raise ValueError(
             f"Unsupported file format. Please extract {ocs_archive} manually."
@@ -739,8 +893,8 @@ class CommandPipeline:
         return self.final_exit_code
 
 
-def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> bool:
-    """Clone or update a GitHub repository.
+def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> None:
+    """Clone `repo_url` at `branch` into `target_dir`, or pull an existing clone.
 
     Parameters
     ----------
@@ -751,121 +905,220 @@ def clone_git_repo(repo_url: str, target_dir: Path, branch: str = "main") -> boo
     branch : str
         Git branch to checkout (default: "main")
 
-    Returns
-    -------
-    bool
-        True if successful, False otherwise
-
     Raises
     ------
     FileNotFoundError
         If git application not found in PATH
+    FileExistsError
+        If `target_dir` exists but is not a checkout of `repo_url`.
+    RuntimeError
+        If `git pull` or `git clone` fails.
     """
-    if shutil.which("git") is None:
+    git = shutil.which("git")
+    if git is None:
         raise FileNotFoundError("Application git not found in PATH")
 
-    try:
-        logger.info(f"Cloning repo {repo_url} (branch: {branch}) into {target_dir}")
+    logger.info(f"Cloning repo {repo_url} (branch: {branch}) into {target_dir}")
 
-        if target_dir.exists():
-            # If directory exists, try to update it
-            if (target_dir / ".git").exists():
-                logger.info("Updating existing repository...")
-                result = subprocess.run(
-                    ["git", "pull", "origin", branch],
-                    cwd=target_dir,
-                    capture_output=True,
-                    text=True,
-                    timeout=60,
-                )
-                if result.returncode != 0:
-                    logger.warning(f"Git pull failed: {result.stderr}")
-                    logger.info("Attempting fresh clone...")
-                    shutil.rmtree(target_dir)
-                else:
-                    logger.info("✓ Repository updated successfully")
-                    return True
-            else:
-                logger.error(
-                    f"Target directory {target_dir} exists but is not a git repository."
-                    " Please remove or specify a different directory.",
-                )
-                return False
-
-        if not target_dir.exists():
-            # Fresh clone
-            logger.info("Cloning repository...")
-            target_dir.parent.mkdir(parents=True, exist_ok=True)
-
-            result = subprocess.run(
-                [
-                    "git",
-                    "clone",
-                    "--branch",
-                    branch,
-                    "--depth",
-                    "1",
-                    repo_url,
-                    str(target_dir),
-                ],
-                capture_output=True,
-                text=True,
-                timeout=120,
+    if target_dir.exists():
+        if not (target_dir / ".git").exists():
+            raise FileExistsError(
+                f"Target directory {target_dir} exists but is not a git repository. "
+                "Remove it or choose a different directory."
             )
+        # Callers may run code from the checkout (FABulator's Maven
+        # build), so only update a checkout of the requested repository.
+        origin = subprocess.run(
+            [git, "remote", "get-url", "origin"],
+            cwd=target_dir,
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
 
-            if result.returncode != 0:
-                logger.error(f"Failed to clone repository: {result.stderr}")
-                return False
+        # A user may have cloned over SSH, so compare owner/repo only.
+        def repo_id(url: str) -> str:
+            url = re.sub(r"^(https://|git@)github\.com[:/]", "", url)
+            return url.removesuffix(".git").lower()
 
-            logger.info("✓ Repository cloned successfully")
-            return True
+        if repo_id(origin) != repo_id(repo_url):
+            raise FileExistsError(
+                f"{target_dir} is a checkout of {origin or 'an unknown remote'}, "
+                f"not {repo_url}. Remove it or choose a different directory."
+            )
+        logger.info("Updating existing repository...")
+        result = subprocess.run(
+            [git, "pull", "origin", branch],
+            cwd=target_dir,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(
+                f"git pull in {target_dir} failed: {result.stderr}. "
+                "Resolve the repository state or remove the directory to re-clone."
+            )
+        logger.info("✓ Repository updated successfully")
+        return
 
-    except subprocess.TimeoutExpired:
-        logger.error("Git operation timed out")
-        return False
-    except Exception as e:  # noqa: BLE001
-        logger.error(f"Failed to download reference projects: {e}")
-        return False
+    logger.info("Cloning repository...")
+    target_dir.parent.mkdir(parents=True, exist_ok=True)
+    result = subprocess.run(
+        [
+            git,
+            "clone",
+            "--branch",
+            branch,
+            "--depth",
+            "1",
+            repo_url,
+            str(target_dir),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"git clone of {repo_url} failed: {result.stderr}")
+    logger.info("✓ Repository cloned successfully")
 
-    return False
 
+def install_fabulator(install_dir: Path, verbose: bool = False) -> Path:
+    """Install and build FABulator and set FABULATOR_ROOT environment variable.
 
-def install_fabulator(install_dir: Path) -> None:
-    """Install FABulator and set FABULATOR_ROOT environment variable.
-
-    Clones FABulator into the specified directory by downloading the latest release
-    and sets the FAB_FABULATOR_ROOT environment variable in the global .env file.
+    Clones FABulator into the specified directory, builds it with Maven and sets
+    the FAB_FABULATOR_ROOT environment variable in the global .env file.
 
     Parameters
     ----------
     install_dir : Path
         The directory where FABulator will be installed.
+    verbose : bool
+        If True, show Maven's output while building.
+
+    Returns
+    -------
+    Path
+        The absolute path of the FABulator installation.
 
     Raises
     ------
     RuntimeError
-        If the installation fails.
+        If Maven is missing or the build fails. A failed clone raises from
+        `clone_git_repo`.
     """
-    fabulator_dir = install_dir / "FABulator"
+    fabulator_dir = (install_dir / "FABulator").absolute()
     repo_url = "https://github.com/FPGA-Research/FABulator.git"
+
+    mvn = shutil.which("mvn")
+    if mvn is None:
+        raise RuntimeError(
+            "Application mvn (Java Maven) not found in PATH, "
+            "please install it to build FABulator."
+        )
 
     if not install_dir.exists():
         logger.info(f"Creating installation directory {install_dir}")
         install_dir.mkdir(parents=True, exist_ok=True)
 
-    logger.info(f"Installing FABulator in {fabulator_dir.absolute()}")
+    logger.info(f"Installing FABulator in {fabulator_dir}")
 
     # TODO: Update branch to main, when new release available
-    if not clone_git_repo(repo_url, fabulator_dir, "develop"):
-        raise RuntimeError("Failed to install FABulator. Please install manually.")
+    clone_git_repo(repo_url, fabulator_dir, "develop")
 
-    if shutil.which("mvn") is None:
-        logger.warning(
-            "Application mvn (Java Maven) not found in PATH."
-            "FABulator may not work correctly."
+    logger.info("Building FABulator with Maven, this may take a while")
+    # Maven reports build errors on stdout, so without -v the output is
+    # kept for the error message instead of being dropped.
+    result = subprocess.run(
+        [mvn, "-f", str(fabulator_dir / "pom.xml"), "compile"],
+        stdout=None if verbose else subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"Building FABulator failed:\n{result.stdout or 'see output above'}"
         )
 
-    add_var_to_global_env("FAB_FABULATOR_ROOT", str(fabulator_dir.absolute()))
+    add_var_to_global_env("FAB_FABULATOR_ROOT", str(fabulator_dir))
+    return fabulator_dir
+
+
+def start_fabulator(settings: "GlobalSettings") -> None:
+    """Start FABulator detached, with its output in a log file.
+
+    Runs the checkout in `fabulator_root` through Maven or, when that is not set,
+    the `FABulator` command that the Nix package provides.
+
+    FABulator runs until its window closes, so FABulous does not wait for it;
+    a failure after the start only shows up in the log.
+
+    Parameters
+    ----------
+    settings : GlobalSettings
+        Supplies `fabulator_root` and the user config directory for the log.
+
+    Raises
+    ------
+    EnvironmentNotSetError
+        If no FABulator installation is found, or Maven is missing to run it.
+    CommandError
+        If the process cannot be started.
+    """
+    fabulator_root = settings.fabulator_root
+    bundled = shutil.which("FABulator") if fabulator_root is None else None
+    mvn = shutil.which("mvn")
+    if bundled is not None:
+        startup_cmd = [bundled]
+    elif mvn is None:
+        raise EnvironmentNotSetError(
+            "Application mvn (Java Maven) not found in PATH, "
+            "please install it to use FABulator."
+        )
+    elif fabulator_root is None:
+        raise EnvironmentNotSetError(
+            "FABulator installation not found (FAB_FABULATOR_ROOT not set). "
+            "Run `install_fabulator` (or `FABulous install fabulator`)."
+        )
+    elif not (fabulator_root / "pom.xml").is_file():
+        raise EnvironmentNotSetError(
+            f"FAB_FABULATOR_ROOT is set to {fabulator_root} but it contains no "
+            "FABulator pom.xml. Run `install_fabulator` (or "
+            "`FABulous install fabulator`)."
+        )
+    else:
+        startup_cmd = [mvn, "-f", str(fabulator_root / "pom.xml"), "javafx:run"]
+
+    logger.info(f"Found FABulator installation at {bundled or fabulator_root}")
+    settings.user_config_dir.mkdir(parents=True, exist_ok=True)
+    log_file = settings.user_config_dir / "fabulator.log"
+    try:
+        # The child keeps its own handle, so closing ours here is fine. A new
+        # session keeps Ctrl-C and a closing terminal from killing the GUI.
+        with log_file.open("w") as log:
+            subprocess.Popen(
+                startup_cmd,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL,
+                start_new_session=True,
+                # An AppImage unmounts itself once no process holds the file
+                # descriptors it handed us, so the GUI must inherit them.
+                close_fds=False,
+            )
+    except (OSError, subprocess.SubprocessError) as e:
+        raise CommandError(
+            "Failed to start FABulator. Please ensure that FABulator is "
+            "installed and that FAB_FABULATOR_ROOT, if set, is correct."
+        ) from e
+    logger.info(
+        "Starting FABulator in the background. If it does not open, "
+        f"check the log at {log_file}"
+    )
 
 
 def get_file_path(
@@ -944,7 +1197,7 @@ def get_file_path(
             file = get_option(project_dir / "Fabric", file_extension)
         elif tile is not None:
             file = get_option(project_dir / "Tile" / tile, file_extension)
-        elif tile is None and not fabric:
+        else:
             file = get_option(project_dir, file_extension)
 
     if not file:

@@ -22,8 +22,8 @@ let
     else
       pkgs.callPackage (./tools + "/${toolName}.nix") baseArgs;
 
-  # GHDL: pre-built binaries for both platforms
-  ghdl =
+  # GHDL: pre-built binaries where upstream provides them
+  ghdl-bin =
     let
       tarball =
         if pkgs.stdenv.isLinux then
@@ -38,15 +38,7 @@ let
     };
 in
 {
-  inherit ghdl;
-
-  # fab-yosys: bundles the ghdl-yosys-plugin (built in yosys.nix's postInstall)
-  # so `fab-yosys -m ghdl` works with no wrapper.
-  yosys = pkgs.callPackage ./tools/yosys.nix {
-    prefetchedSrc = srcs.yosys;
-    ghdl-bin = ghdl;
-    ghdlYosysPluginSrc = srcs.ghdl-yosys-plugin;
-  };
+  ghdl = if pkgs.stdenv.hostPlatform.system == "aarch64-linux" then pkgs.ghdl-llvm else ghdl-bin;
 
   nextpnr = buildTool "nextpnr";
   fabulator = buildTool "fabulator";

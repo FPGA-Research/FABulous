@@ -5,7 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from librelane.state.state import State
-from librelane.steps import openroad as OpenROAD
+from librelane.steps import OpenROAD
 from librelane.steps.step import MetricsUpdate, ViewsUpdate
 
 

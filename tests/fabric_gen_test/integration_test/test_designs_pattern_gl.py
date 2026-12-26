@@ -21,15 +21,12 @@ iverilog plus the PDK cell models (see the GL fixtures in this directory's
 
 import shutil
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
 
 import fabulous.fabric_files as _fab_template_pkg
+from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
 from tests.conftest import run_cmd
-
-if TYPE_CHECKING:
-    from fabulous.fabulous_repl.fabulous_repl import FABulousREPL
 
 _DEMO_NAME = "sequential_16bit_en"
 _DEMO_DESIGN = (
@@ -51,7 +48,7 @@ def test_gl_simulation_demo(
     ``fabulous_project`` override, so the ``Fabric/macro/final_views`` netlists
     in that copy are what ``run_simulation --gl`` resolves.
     """
-    project = cli.projectDir
+    project = cli.project_dir
     user_design_dir = project / "user_design"
     user_design_dir.mkdir(exist_ok=True)
     shutil.copy(_DEMO_DESIGN, user_design_dir / f"{_DEMO_NAME}.v")
