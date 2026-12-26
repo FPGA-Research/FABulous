@@ -86,7 +86,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--repo-url",
         action="store",
-        default="https://github.com/FPGA-Research/FABulous-demo-projects.git",
+        default="https://github.com/MrAbhi19/FABulous-demo-projects.git",
         help="GitHub repository URL for reference projects",
     )
     parser.addoption(
