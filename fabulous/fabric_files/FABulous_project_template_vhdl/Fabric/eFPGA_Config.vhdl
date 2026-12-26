@@ -19,8 +19,8 @@ entity eFPGA_Config is
     desync_flag     : integer range 0 to 31 := 20
   );
   port (
-    CLK     : in    std_logic;
-    reset_n : in    std_logic;
+    CLK    : in    std_logic;
+    resetn : in    std_logic;
     -- UART configuration port
     Rx         : in    std_logic;
     ComActive  : out   std_logic;
@@ -149,7 +149,7 @@ begin
     )
     port map (
       CLK                    => CLK,
-      reset_n                => reset_n,
+      reset_n                => resetn,
       write_data             => UART_WriteData_Mux,
       write_strobe           => UART_WriteStrobe_Mux,
       fsm_reset              => fsm_reset,
@@ -161,7 +161,7 @@ begin
   inst_config_uart : component config_UART
     port map (
       CLK         => CLK,
-      reset_n     => reset_n,
+      reset_n     => resetn,
       Rx          => Rx,
       WriteData   => UART_WriteData,
       ComActive   => UART_ComActive,
@@ -178,7 +178,7 @@ begin
       data    => BitBangWriteData,
       active  => BitBangActive,
       clk     => CLK,
-      reset_n => reset_n
+      reset_n => resetn
     );
 
 end architecture from_verilog;

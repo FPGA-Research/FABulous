@@ -17,7 +17,7 @@ class eFPGAConfigProtocol(Protocol):
 
     # Inputs
     CLK: LogicObject  # System clock (handle)
-    reset_n: LogicObject  # Reset (active low) (handle)
+    resetn: LogicObject  # Reset (active low) (handle)
     Rx: LogicObject  # UART receive (handle)
     s_clk: LogicObject  # BitBang serial clock (handle)
     s_data: LogicObject  # BitBang serial data (handle)
@@ -80,12 +80,12 @@ async def cocotb_test_efpga_config_basic(dut: eFPGAConfigProtocol) -> None:
     dut.s_data.value = 0
     dut.SelfWriteData.value = 0
     dut.SelfWriteStrobe.value = 0
-    dut.reset_n.value = 0
+    dut.resetn.value = 0
 
     # Wait for reset
     await RisingEdge(dut.CLK)
     await RisingEdge(dut.CLK)
-    dut.reset_n.value = 1
+    dut.resetn.value = 1
     await RisingEdge(dut.CLK)
 
     # Check initial state
@@ -149,11 +149,11 @@ async def cocotb_test_efpga_config_uart_interface(dut: eFPGAConfigProtocol) -> N
     dut.s_data.value = 0
     dut.SelfWriteData.value = 0
     dut.SelfWriteStrobe.value = 0
-    dut.reset_n.value = 0
+    dut.resetn.value = 0
 
     # Reset
     await RisingEdge(dut.CLK)
-    dut.reset_n.value = 1
+    dut.resetn.value = 1
     await RisingEdge(dut.CLK)
 
     # UART is complex to test without proper bit timing
@@ -186,11 +186,11 @@ async def cocotb_test_efpga_config_bitbang_interface(dut: eFPGAConfigProtocol) -
     dut.s_data.value = 0
     dut.SelfWriteData.value = 0
     dut.SelfWriteStrobe.value = 0
-    dut.reset_n.value = 0
+    dut.resetn.value = 0
 
     # Reset
     await RisingEdge(dut.CLK)
-    dut.reset_n.value = 1
+    dut.resetn.value = 1
     await RisingEdge(dut.CLK)
 
     # Send activation pattern via bitbang interface (0xFAB1)
@@ -221,11 +221,11 @@ async def cocotb_test_efpga_config_multiple_interfaces(
     dut.s_data.value = 0
     dut.SelfWriteData.value = 0
     dut.SelfWriteStrobe.value = 0
-    dut.reset_n.value = 0
+    dut.resetn.value = 0
 
     # Reset
     await RisingEdge(dut.CLK)
-    dut.reset_n.value = 1
+    dut.resetn.value = 1
     await RisingEdge(dut.CLK)
 
     # Test that different interfaces can be used (not simultaneously)
@@ -269,12 +269,12 @@ async def cocotb_test_efpga_config_frame_strobe_generation(
     dut.s_data.value = 0
     dut.SelfWriteData.value = 0
     dut.SelfWriteStrobe.value = 0
-    dut.reset_n.value = 0
+    dut.resetn.value = 0
 
     # Reset
     await RisingEdge(dut.CLK)
     await RisingEdge(dut.CLK)
-    dut.reset_n.value = 1
+    dut.resetn.value = 1
     await RisingEdge(dut.CLK)
 
     # Send sync pattern to enter synched state

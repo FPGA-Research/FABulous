@@ -233,7 +233,7 @@ def generateTopWrapper(writer: CodeGenerator, fabric: Fabric) -> None:
         compInsName="eFPGA_Config_inst",
         portsPairs=[
             ("CLK", "CLK"),
-            ("reset_n", "resetn"),
+            ("resetn", "resetn"),
             ("Rx", "Rx"),
             ("ComActive", "ComActive"),
             ("ReceiveLED", "ReceiveLED"),
