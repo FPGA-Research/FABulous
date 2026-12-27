@@ -588,6 +588,14 @@ def test_fabric_geometry_layout_alignment_and_csv_export(tmp_path: Path) -> None
     assert fg.tile_geom_map["CLB"].border == Border.NONE
 
     # Columns share width, rows share height, and tile_locs tile the fabric.
+    tile_grid = [[fg.tile_geom_map[tile.name] for tile in row] for row in fabric.tile]
+    for row, tile_row in enumerate(tile_grid):
+        for col in range(len(tile_row)):
+            assert fg.tile_locs[row][col] == Location(
+                sum(tile.width for tile in tile_row[:col]),
+                sum(tiles[col].height for tiles in tile_grid[:row]),
+            )
+
     for col in range(fabric.number_of_columns):
         col_widths = {
             fg.tile_geom_map[tile.name].width
@@ -595,12 +603,6 @@ def test_fabric_geometry_layout_alignment_and_csv_export(tmp_path: Path) -> None
             if (tile := fabric.tile[row][col]) is not None
         }
         assert len(col_widths) == 1
-        col_xs = {
-            loc.x
-            for row in range(fabric.number_of_rows)
-            if (loc := fg.tile_locs[row][col]) is not None
-        }
-        assert len(col_xs) == 1
 
     for row in range(fabric.number_of_rows):
         row_heights = {
