@@ -88,11 +88,11 @@
         "nix-eda": "nix-eda"
       },
       "locked": {
-        "lastModified": 1796909186,
-        "narHash": "sha256-lfTDNg9n4SlKUKQO0RMcEeBYAOmWKZrQs3xaB4zZ4no=",
+        "lastModified": 1798041983,
+        "narHash": "sha256-D/vdSJfm3OCwjQdg14i/Vq9juytAiky3J6C0ogntaIo=",
         "owner": "librelane",
         "repo": "librelane",
-        "rev": "22d6368097ab36c5e3da253fbdefee67afd26df8",
+        "rev": "cd302443f93d957c684d30b2db6ad51341fba47e",
         "type": "github"
       },
       "original": {
@@ -105,11 +105,11 @@
     "nextpnr-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1796917847,
-        "narHash": "sha256-Y2WK8J3MLd/t2yDDX3UvnqWb1exBzrDGtkKXpyzRNUE=",
+        "lastModified": 1798131783,
+        "narHash": "sha256-r3qeQpXV4aDSlwUqV5PSocZz3tKqUJ+y8ZrXB9/hjts=",
         "owner": "YosysHQ",
         "repo": "nextpnr",
-        "rev": "edee2e7cddfc8aec1dd8ac28424c3b86d59adf09",
+        "rev": "8ea7f13337bd69bb345a7d8b73f26404a466015c",
         "type": "github"
       },
       "original": {
@@ -123,27 +123,27 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1796234340,
-        "narHash": "sha256-aQQ1+iuk7FgWGTMvp5sYyxMGkvjKoKoIYlu8emcnLSo=",
+        "lastModified": 1797568370,
+        "narHash": "sha256-tnSeYseHkfcQcHu94uaMpRbGAMuooOh/DBNmUk2FzBQ=",
         "owner": "fossi-foundation",
         "repo": "nix-eda",
-        "rev": "c5fbb79555008ea7d14fd34c0dcc8d48d5a8a239",
+        "rev": "77f811cc35f4881af66246f75b3a1b2cdbbb08ea",
         "type": "github"
       },
       "original": {
         "owner": "fossi-foundation",
-        "ref": "8.0.0",
+        "ref": "8.2.1",
         "repo": "nix-eda",
         "type": "github"
       }
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1796009367,
-        "narHash": "sha256-gxzydX7Fzv05DYABur5VB/qZtNrj6lEris2qdD2IuaE=",
+        "lastModified": 1797992934,
+        "narHash": "sha256-87L3IbZXHiTMm++tTFFuX8MmiGxnsxYRj16TOZ4z6iw=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "8ffbc60b79e394393670d18a3c9a6b3d72aac6eb",
+        "rev": "a70507a5bf7d2cf17e49402ec3da4471a4d2867d",
         "type": "github"
       },
       "original": {
