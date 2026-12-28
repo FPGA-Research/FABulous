@@ -1279,7 +1279,7 @@ wheels = [
 
 [[package]]
 name = "librelane"
-version = "3.1.0rc1"
+version = "3.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ciel" },
@@ -1297,9 +1297,9 @@ dependencies = [
     { name = "semver" },
     { name = "yamlcore" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/94/fc/ecbfb10c6d4d2df5ea2dbc744618c45286c601ae832c624628ac5e2329b7/librelane-3.1.0rc1.tar.gz", hash = "sha256:c2dc0ec9a3742ad9acb1c67c4e1caf782bea701e6b59cd9cb5c2eb7e7080efa5", size = 320281, upload-time = "2026-12-07T14:42:39.803Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f8/2d/a622ee791f52f57130d8c49be94dfda3bb2459a7ea8757a0194f55533957/librelane-3.1.1.tar.gz", hash = "sha256:aca9ed6776f436c735ad5044765de2f93c8b07a5faf093553357721bcd4c425f", size = 322337, upload-time = "2026-12-24T18:32:31.602Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/28/9f/c3b1e37507b48cc6be6f5bd9dd96188c65af07cc7384d260fd9a35c01c2d/librelane-3.1.0rc1-py3-none-any.whl", hash = "sha256:d7475c0515764cf084f8c1c69a8cb05df00381b399bde928fd0af5f1fe4a05bb", size = 442958, upload-time = "2026-12-07T14:42:38.22Z" },
+    { url = "https://files.pythonhosted.org/packages/43/7a/784f98715ccb3eb10043caec487e00e13fb19dd2e4b74adbc005651973c3/librelane-3.1.1-py3-none-any.whl", hash = "sha256:9ab56c7a8d923112350058e3b31b490059cfff132ea936a95e2e96567e655b14", size = 446975, upload-time = "2026-12-24T18:32:30.178Z" },
 ]
 
 [[package]]
