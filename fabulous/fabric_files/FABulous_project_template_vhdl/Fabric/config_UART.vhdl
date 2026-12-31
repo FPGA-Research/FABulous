@@ -563,9 +563,10 @@ begin
 
     if (falling_edge(resetn) or rising_edge(CLK)) then
       if ((not resetn) = '1') then
-        CRCReg    <= x"4FB00";
-        b_counter <= x"4FB00";
-        blink     <= "00000000000000000000000";
+        CRCReg         <= x"4FB00";
+        b_counter      <= x"4FB00";
+        blink          <= "00000000000000000000000";
+        ReceiveLED_Reg <= '0';
       else
         if (Resize(PresentState, 32) = x"00000004") then
           CRCReg    <= x"00000";

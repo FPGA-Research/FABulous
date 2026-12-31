@@ -29,6 +29,7 @@ class ConfigUartProtocol(Protocol):
     # Outputs
     WriteData: LogicObject  # [31:0] configuration word (handle)
     WriteStrobe: LogicObject  # High for one clock per word (handle)
+    ReceiveLED: LogicObject  # Receive status (handle)
 
 
 def test_config_uart_verilog_rtl(cocotb_runner: CocotbRunner) -> None:
@@ -56,6 +57,7 @@ async def setup_dut(dut: ConfigUartProtocol) -> list[int]:
     dut.Rx.value = 1
     reset.value = 0
     await ClockCycles(dut.CLK, 4)
+    assert dut.ReceiveLED.value == 0
     reset.value = 1
     await ClockCycles(dut.CLK, 4)
 

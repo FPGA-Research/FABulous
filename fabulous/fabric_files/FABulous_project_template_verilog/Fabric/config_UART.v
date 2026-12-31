@@ -450,6 +450,7 @@ module config_UART #(
         begin
             crc_reg <= TEST_FILE_CHECKSUM;
             blink <= 23'b0;
+            ReceiveLED <= 1'b0;
         end
         else
         begin
